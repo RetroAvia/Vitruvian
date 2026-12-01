@@ -11,8 +11,9 @@ export interface DayAdherence {
   done: number
   swapped: number
   skipped: number
-  /** 0–1, null se nessun pasto registrato quel giorno */
+  /** 0–1, null se nessun pasto registrato quel giorno (o giorno protetto da festa/periodo) */
   ratio: number | null
+  paused?: boolean
 }
 
 function shift(iso: string, days: number) {
@@ -22,7 +23,14 @@ function shift(iso: string, days: number) {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
 }
 
-export function adherenceSeries(days: DayWithMeals[], logs: MealLog[], today: string, span: number, since?: string | null): DayAdherence[] {
+export function adherenceSeries(
+  days: DayWithMeals[],
+  logs: MealLog[],
+  today: string,
+  span: number,
+  since?: string | null,
+  pausedDates?: Set<string>,
+): DayAdherence[] {
   const mealToDay = new Map<string, DayWithMeals>()
   days.forEach((d) => d.meals.forEach((m) => mealToDay.set(m.id, d)))
   const out: DayAdherence[] = []
@@ -30,6 +38,7 @@ export function adherenceSeries(days: DayWithMeals[], logs: MealLog[], today: st
   for (let i = span - 1; i >= 0; i--) {
     const date = shift(today, -i)
     if (since && date < since) continue
+    const paused = Boolean(pausedDates?.has(date))
     const dayLogs = logs.filter((l) => l.log_date === date && mealToDay.has(l.meal_id))
     // Per piani con più "giorni tipo" (es. allenamento/riposo) usa il giorno dei pasti registrati
     const loggedDay = dayLogs[0] ? mealToDay.get(dayLogs[0].meal_id) : undefined
@@ -38,13 +47,21 @@ export function adherenceSeries(days: DayWithMeals[], logs: MealLog[], today: st
     const done = dayLogs.filter((l) => l.status === "done").length
     const swapped = dayLogs.filter((l) => l.status === "swapped").length
     const skipped = dayLogs.filter((l) => l.status === "skipped").length
+    // Nei giorni di festa/periodo protetto senza log completi la media non viene penalizzata
+    const ratio =
+      dayLogs.length === 0 || expected === 0
+        ? null
+        : paused && done + swapped * 0.5 < expected * 0.5
+          ? null
+          : Math.min(1, (done + swapped * 0.5) / expected)
     out.push({
       date,
       expected,
       done,
       swapped,
       skipped,
-      ratio: dayLogs.length === 0 || expected === 0 ? null : Math.min(1, (done + swapped * 0.5) / expected),
+      ratio,
+      paused,
     })
   }
   return out

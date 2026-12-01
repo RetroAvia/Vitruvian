@@ -121,7 +121,12 @@ export function clearTrainingStorage() {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i)
-      if (k && (k.startsWith("vitruvian-workout-draft") || k.startsWith("vitruvian-outbox-"))) localStorage.removeItem(k)
+      if (
+        k &&
+        (k.startsWith("vitruvian-workout-draft") || k.startsWith("vitruvian-workout-edit") || k.startsWith("vitruvian-outbox-"))
+      ) {
+        localStorage.removeItem(k)
+      }
     }
   } catch {
     /* ignore */

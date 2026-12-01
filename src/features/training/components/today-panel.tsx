@@ -3,6 +3,7 @@
 import { BedDouble, CheckCircle2, ChevronRight, Flame, Pencil, Play, Plus, Repeat2, Trophy } from "lucide-react"
 
 import { MuscleFigure } from "@/components/body/muscle-figure"
+import { useProfile } from "@/features/profile/api/profile"
 import { GlassCard } from "@/components/shared/glass-card"
 import { InsightList } from "@/components/shared/insight-list"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils"
 import { estimateMinutes, exerciseEmoji, isoWeekday, lastPerformance, resolveExercise, setsLabel } from "../engine/analysis"
 import type { TrainingReport } from "../engine/report"
 import { TECHNIQUES } from "../engine/techniques"
-import type { TrainingDay, WorkoutSummary } from "../types"
+import type { TrainingDay, Workout, WorkoutSummary } from "../types"
 
 const DOW_SHORT = ["L", "M", "M", "G", "V", "S", "D"]
 
@@ -22,6 +23,7 @@ type Report = TrainingReport
 export function TodayPanel({
   report,
   workouts,
+  recent = [],
   draft,
   onStart,
   onEdit,
@@ -31,6 +33,7 @@ export function TodayPanel({
 }: {
   report: Report
   workouts: WorkoutSummary[]
+  recent?: Workout[]
   draft: boolean
   onStart: (d: TrainingDay | null) => void
   onEdit: (w: WorkoutSummary) => void
@@ -38,6 +41,8 @@ export function TodayPanel({
   onShowHistory: () => void
   onShowAnalysis: () => void
 }) {
+  const { data: profile } = useProfile()
+  const figure = profile?.sex === "female" ? "female" : "male"
   const t = report.today
   const target = t.doneToday ? null : t.rest ? t.next : t.day
 
@@ -100,13 +105,13 @@ export function TodayPanel({
               <ol className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border bg-background/30">
                 {target.exercises.map((e, i) => {
                   const r = resolveExercise(e.exercise_code, e.name, e)
-                  const last = r.pattern === "cardio" ? null : lastPerformance(r.code, [], workouts)
+                  const last = r.pattern === "cardio" ? null : lastPerformance(r.code, recent, workouts)
                   const top = last?.sets[0]
                   return (
                     <li key={e.id} className="flex items-center gap-2.5 px-2.5 py-2">
                       <span className="w-4 shrink-0 text-center text-[11px] text-muted-foreground tabular">{i + 1}</span>
                       <span className="h-8 w-4 shrink-0">
-                        <MuscleFigure primary={r.primary} secondary={r.secondary} />
+                        <MuscleFigure primary={r.primary} secondary={r.secondary} figure={figure} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm"><Emoji e={exerciseEmoji(e.exercise_code, e.name, e)} className="mr-1" />{e.name}</span>
@@ -189,7 +194,8 @@ export function TodayPanel({
 function WeekCard({ report, workouts }: { report: Report; workouts: WorkoutSummary[] }) {
   const today = todayISO()
   const monday = shiftISO(today, -(isoWeekday(today) - 1))
-  const done = new Set(workouts.filter((w) => w.workout_date >= monday).map((w) => w.workout_date))
+  const sunday = shiftISO(monday, 6)
+  const done = new Set(workouts.filter((w) => w.workout_date >= monday && w.workout_date <= sunday).map((w) => w.workout_date))
   const planned = new Set((report.tree?.days ?? []).map((d) => d.day_of_week).filter(Boolean) as number[])
   const plannedPerWeek = report.plan?.sessionsPerWeek ?? null
   const weekDone = done.size

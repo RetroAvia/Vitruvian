@@ -1,6 +1,7 @@
 "use client"
 
-import { Check, ChevronLeft, ChevronRight, Repeat, X } from "lucide-react"
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Repeat, X } from "lucide-react"
+import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/shared/emoji"
@@ -10,6 +11,7 @@ import { foodEmoji, MEAL_SLOT_EMOJI } from "@/lib/emoji"
 import { formatDate, formatNumber, isNum, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { MealLogStatus } from "@/types/domain"
+import type { MealAlternative } from "@/types/domain"
 
 import { mealStructure, mealTotals } from "../engine/totals"
 import type { DayWithMeals, MealItem, MealLog } from "../types"
@@ -42,6 +44,7 @@ interface Props {
 }
 
 export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }: Props) {
+  const [openAlt, setOpenAlt] = useState<string | null>(null)
   const today = todayISO()
   const dayLogs = new Map(logs.filter((l) => l.log_date === date).map((l) => [l.meal_id, l.status]))
   const done = day.meals.filter((m) => dayLogs.get(m.id) === "done").length
@@ -151,6 +154,36 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
                 ))}
               </ul>
               {m.notes && <p className="mt-2 text-xs text-muted-foreground">{m.notes}</p>}
+              {Array.isArray(m.alternatives) && m.alternatives.length > 0 && (
+                <div className="mt-2.5 border-t pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setOpenAlt(openAlt === m.id ? null : m.id)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-neon hover:underline"
+                  >
+                    <ChevronDown className={cn("size-3.5 transition-transform", openAlt === m.id && "rotate-180")} />
+                    Varianti equimacro ({m.alternatives.length})
+                  </button>
+                  {openAlt === m.id && (
+                    <div className="mt-2 space-y-2">
+                      {(m.alternatives as unknown as MealAlternative[]).map((alt, idx) => (
+                        <div key={idx} className="rounded-lg bg-background/50 p-2.5 text-xs ring-1 ring-inset ring-border/70">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="font-semibold">{alt.title}</p>
+                            {isNum(alt.kcal) && <span className="tabular text-muted-foreground">{formatNumber(alt.kcal, 0)} kcal</span>}
+                          </div>
+                          {alt.items?.length > 0 && (
+                            <p className="mt-1 text-muted-foreground">
+                              {alt.items.map((x) => `${x.food}${isNum(x.quantity) ? ` ${formatNumber(x.quantity, 0)} ${x.unit ?? "g"}` : ""}`).join(" · ")}
+                            </p>
+                          )}
+                          {alt.notes && <p className="mt-0.5 italic text-muted-foreground">{alt.notes}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </li>
           )
         })}

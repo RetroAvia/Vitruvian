@@ -4,6 +4,7 @@ import { Search, Trophy } from "lucide-react"
 import { useDeferredValue, useMemo, useState } from "react"
 
 import { MuscleFigure } from "@/components/body/muscle-figure"
+import { useProfile } from "@/features/profile/api/profile"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -30,6 +31,8 @@ const norm = (s: string) =>
 
 /** Libreria esercizi: prima quelli che fai, con andamento; poi tutto il catalogo. */
 export function ExerciseLibrary({ progress, workouts }: { progress: ExerciseProgress[]; workouts: WorkoutSummary[] }) {
+  const { data: profile } = useProfile()
+  const figure = profile?.sex === "female" ? "female" : "male"
   const [q, setQ] = useState("")
   const [muscle, setMuscle] = useState<Muscle | "all">("all")
   const [open, setOpen] = useState<string | null>(null)
@@ -70,7 +73,7 @@ export function ExerciseLibrary({ progress, workouts }: { progress: ExerciseProg
           return (
             <button key={code} type="button" onClick={() => setOpen(code)} className="glass hover-lift flex items-center gap-3 rounded-2xl p-3 text-left">
               <span className="h-16 w-8 shrink-0">
-                <MuscleFigure primary={def.primary} secondary={def.secondary} />
+                <MuscleFigure primary={def.primary} secondary={def.secondary} figure={figure} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{name}</span>
@@ -95,14 +98,14 @@ export function ExerciseLibrary({ progress, workouts }: { progress: ExerciseProg
 
       <Dialog open={selected !== null} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-          {selected && <ExerciseDetail code={selected.code} name={selected.name} progress={byCode.get(selected.code) ?? null} workouts={workouts} />}
+          {selected && <ExerciseDetail code={selected.code} name={selected.name} progress={byCode.get(selected.code) ?? null} workouts={workouts} figure={figure} />}
         </DialogContent>
       </Dialog>
     </div>
   )
 }
 
-function ExerciseDetail({ code, name, progress, workouts }: { code: string; name: string; progress: ExerciseProgress | null; workouts: WorkoutSummary[] }) {
+function ExerciseDetail({ code, name, progress, workouts, figure }: { code: string; name: string; progress: ExerciseProgress | null; workouts: WorkoutSummary[]; figure: "male" | "female" }) {
   const def = resolveExercise(code, name)
   const history = useMemo(
     () =>
@@ -122,8 +125,8 @@ function ExerciseDetail({ code, name, progress, workouts }: { code: string; name
       </DialogHeader>
       <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
         <div className="flex h-44 justify-center gap-1 rounded-2xl bg-accent/30 p-2">
-          <MuscleFigure primary={def.primary} secondary={def.secondary} view="front" />
-          <MuscleFigure primary={def.primary} secondary={def.secondary} view="back" />
+          <MuscleFigure primary={def.primary} secondary={def.secondary} view="front" figure={figure} />
+          <MuscleFigure primary={def.primary} secondary={def.secondary} view="back" figure={figure} />
         </div>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Esecuzione</p>

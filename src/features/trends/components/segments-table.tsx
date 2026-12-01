@@ -37,20 +37,23 @@ export function SegmentsTable({ segments }: { segments: Segment[] }) {
           <tbody>
             {segments.map((s) => {
               const bia = s.checkups.filter((c) => isNum(c.fat_mass_kg) && isNum(c.ffm_kg))
-              const first = s.checkups[0]
-              const lastC = s.checkups[s.checkups.length - 1]
+              const weighted = s.checkups.filter((c) => isNum(c.weight_kg))
+              const waisted = s.checkups.filter((c) => isNum(c.waist_cm))
               const r = bia.length >= 2 ? classifyRecomposition(bia[0], bia[bia.length - 1] as Checkup) : null
+              const dWeight = weighted.length >= 2 ? delta(weighted[0], weighted[weighted.length - 1], (c) => c.weight_kg) : null
+              const dWaist = waisted.length >= 2 ? delta(waisted[0], waisted[waisted.length - 1], (c) => c.waist_cm) : null
+              const samePeriod = formatDate(s.start, "monthYear") === formatDate(s.end, "monthYear")
               return (
                 <tr key={s.index} className="border-t">
                   <td className="px-2 py-2.5 font-medium">{s.protocolName ?? "Non specificato"}</td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-muted-foreground">
-                    {formatDate(s.start, "monthYear")} → {formatDate(s.end, "monthYear")}
+                    {samePeriod ? formatDate(s.start, "monthYear") : `${formatDate(s.start, "monthYear")} → ${formatDate(s.end, "monthYear")}`}
                   </td>
                   <td className="px-2 py-2.5 text-right">{s.checkups.length}</td>
-                  <td className="px-2 py-2.5 text-right">{formatSigned(delta(first, lastC, (c) => c.weight_kg), 1)}</td>
-                  <td className="px-2 py-2.5 text-right">{formatSigned(r?.dFatKg, 1)}</td>
-                  <td className="px-2 py-2.5 text-right">{formatSigned(r?.dFfmKg, 1)}</td>
-                  <td className="px-2 py-2.5 text-right">{formatSigned(delta(first, lastC, (c) => c.waist_cm), 1)}</td>
+                  <td className="px-2 py-2.5 text-right">{formatSigned(dWeight, 1)}{dWeight !== null ? " kg" : ""}</td>
+                  <td className="px-2 py-2.5 text-right">{formatSigned(r?.dFatKg, 1)}{r?.dFatKg != null ? " kg" : ""}</td>
+                  <td className="px-2 py-2.5 text-right">{formatSigned(r?.dFfmKg, 1)}{r?.dFfmKg != null ? " kg" : ""}</td>
+                  <td className="px-2 py-2.5 text-right">{formatSigned(dWaist, 1)}{dWaist !== null ? " cm" : ""}</td>
                   <td className={cn("px-2 py-2.5 text-xs font-medium", r ? TONE[r.tone] : "text-muted-foreground")}>
                     {r?.title ?? "—"}
                   </td>

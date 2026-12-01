@@ -119,7 +119,7 @@ export function SupplementFormDialog({
         dose_label: v.dose_label.trim() || null,
         servings_per_day: servings,
         frequency: v.frequency,
-        days_per_week: v.days_per_week ? Number(v.days_per_week) : null,
+        days_per_week: v.frequency === "training_days" || v.frequency === "weekly" ? (v.days_per_week ? Number(v.days_per_week) : null) : null,
         timing: v.timing,
         purpose: v.purpose.trim() || null,
         start_date: v.start_date || null,

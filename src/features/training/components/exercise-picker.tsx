@@ -4,6 +4,7 @@ import { Plus, Search } from "lucide-react"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
 import { MuscleFigure } from "@/components/body/muscle-figure"
+import { useProfile } from "@/features/profile/api/profile"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -43,6 +44,8 @@ export function ExercisePicker({
   initialMuscle?: Muscle | null
   title?: string
 }) {
+  const { data: profile } = useProfile()
+  const figure = profile?.sex === "female" ? "female" : "male"
   const [q, setQ] = useState("")
   const [muscle, setMuscle] = useState<Muscle | "all" | "cardio">("all")
   useEffect(() => {
@@ -99,7 +102,7 @@ export function ExercisePicker({
             <li key={e.code}>
               <button type="button" onClick={() => pick(e)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none">
                 <span className="h-12 w-6 shrink-0">
-                  <MuscleFigure primary={e.primary} secondary={e.secondary} />
+                  <MuscleFigure primary={e.primary} secondary={e.secondary} figure={figure} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium"><Emoji e={exerciseEmoji(e.code, e.name)} className="mr-1" />{e.name}</span>

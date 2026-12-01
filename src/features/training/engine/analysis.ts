@@ -313,6 +313,30 @@ export interface LastPerformance {
   sets: CompactSet[]
   /** serie di riscaldamento (solo dalle sessioni complete) */
   warmups?: CompactSet[]
+  /** minuti (cardio) */
+  durationMin?: number | null
+  workoutTitle?: string
+  fromSamePlan?: boolean
+}
+
+export interface PlanScopeOptions {
+  planId: string | null
+  planDayId?: string | null
+  planDayIds?: Set<string>
+  beforeDate?: string
+  excludeWorkoutId?: string | null
+}
+
+/** Verifica se una sessione appartiene alla scheda indicata. */
+export function workoutBelongsToPlan(
+  w: Pick<WorkoutSummary, "plan_id" | "plan_day_id">,
+  planId: string | null,
+  planDayIds?: Set<string>,
+): boolean {
+  if (!planId) return true
+  if (w.plan_id) return w.plan_id === planId
+  if (w.plan_day_id && planDayIds?.has(w.plan_day_id)) return true
+  return false
 }
 
 /**
@@ -324,15 +348,125 @@ export function lastPerformance(code: string, recent: Workout[], summaries: Work
     if (beforeDate && w.workout_date > beforeDate) continue
     const e = w.exercises.find((x) => resolveExercise(x.c, x.n).code === code)
     const sets = e?.s?.filter((s) => s[3] !== 1) ?? []
-    if (sets.length) return { date: w.workout_date, sets, warmups: e?.s?.filter((s) => s[3] === 1) ?? [] }
+    if (sets.length) return { date: w.workout_date, sets, warmups: e?.s?.filter((s) => s[3] === 1) ?? [], durationMin: e?.m ?? null, workoutTitle: w.title }
+    if (isNum(e?.m) && e.m > 0) return { date: w.workout_date, sets: [], warmups: [], durationMin: e.m, workoutTitle: w.title }
   }
   for (const w of summaries) {
     if (beforeDate && w.workout_date > beforeDate) continue
     const e = w.summary.find((x) => resolveExercise(x.c, x.n).code === code)
-    if (e?.top) return { date: w.workout_date, sets: Array.from({ length: e.sets ?? 1 }, () => [e.top?.[1] ?? 0, e.top?.[0] ?? null, null, 0] as CompactSet) }
-    if (e?.maxr) return { date: w.workout_date, sets: Array.from({ length: e.sets ?? 1 }, () => [e.maxr ?? 0, null, null, 0] as CompactSet) }
+    if (isNum(e?.min) && e.min > 0 && !e?.top && !e?.maxr) return { date: w.workout_date, sets: [], durationMin: e.min, workoutTitle: w.title }
+    if (e?.top) return { date: w.workout_date, sets: Array.from({ length: e.sets ?? 1 }, () => [e.top?.[1] ?? 0, e.top?.[0] ?? null, null, 0] as CompactSet), durationMin: e.min ?? null, workoutTitle: w.title }
+    if (e?.maxr) return { date: w.workout_date, sets: Array.from({ length: e.sets ?? 1 }, () => [e.maxr ?? 0, null, null, 0] as CompactSet), durationMin: e.min ?? null, workoutTitle: w.title }
   }
   return null
+}
+
+/**
+ * Ultima esecuzione reale dell'esercizio nella STESSA SCHEDA attiva:
+ *  - non mescola MAI serie provenienti da altre schede quando `planId` è presente;
+ *  - dà priorità alle sessioni dello stesso giorno di scheda (`planDayId`), poi alla scheda intera;
+ *  - restituisce i carichi effettivi serie per serie dell'ultima seduta svolta.
+ */
+export function lastPerformanceInPlan(
+  code: string,
+  recent: Workout[],
+  summaries: WorkoutSummary[],
+  opts: PlanScopeOptions,
+): LastPerformance | null {
+  const { planId, planDayId, planDayIds, beforeDate, excludeWorkoutId } = opts
+  const valid = <T extends WorkoutSummary>(w: T) =>
+    w.id !== excludeWorkoutId &&
+    (!beforeDate || w.workout_date <= beforeDate) &&
+    workoutBelongsToPlan(w, planId, planDayIds)
+
+  const recentScoped = recent.filter(valid)
+  const summaryScoped = summaries.filter(valid)
+
+  // Priorità 1: stesso giorno della scheda, poi qualsiasi giorno della stessa scheda
+  const orderedRecent = planDayId
+    ? [...recentScoped.filter((w) => w.plan_day_id === planDayId), ...recentScoped.filter((w) => w.plan_day_id !== planDayId)]
+    : recentScoped
+  const orderedSummaries = planDayId
+    ? [...summaryScoped.filter((w) => w.plan_day_id === planDayId), ...summaryScoped.filter((w) => w.plan_day_id !== planDayId)]
+    : summaryScoped
+
+  const perf = lastPerformance(code, orderedRecent, orderedSummaries, beforeDate)
+  return perf ? { ...perf, fromSamePlan: Boolean(planId) } : null
+}
+
+export interface BestSetInPlan {
+  kind: "load" | "reps" | "duration"
+  weight: number | null
+  reps: number | null
+  rpe: number | null
+  e1rm: number | null
+  durationMin: number | null
+  date: string
+  workoutTitle: string
+}
+
+/**
+ * Singola serie migliore di sempre strettamente all'interno della scheda indicata.
+ * Se cambia la scheda, il record riparte per la nuova scheda e non confronta schemi incompatibili.
+ */
+export function bestSetInPlan(
+  code: string,
+  recent: Workout[],
+  summaries: WorkoutSummary[],
+  opts: PlanScopeOptions,
+): BestSetInPlan | null {
+  const { planId, planDayIds, excludeWorkoutId } = opts
+  const valid = <T extends WorkoutSummary>(w: T) => w.id !== excludeWorkoutId && workoutBelongsToPlan(w, planId, planDayIds)
+  const recentById = new Map(recent.filter(valid).map((w) => [w.id, w]))
+
+  let bestLoad: BestSetInPlan | null = null
+  let bestReps: BestSetInPlan | null = null
+  let bestDuration: BestSetInPlan | null = null
+
+  // 1. Scansiona le sessioni recenti complete per avere anche RPE e singoli set precisi
+  for (const w of recent.filter(valid)) {
+    const ex = w.exercises.find((x) => resolveExercise(x.c, x.n).code === code)
+    if (!ex) continue
+    if (isNum(ex.m) && ex.m > 0 && (!bestDuration || ex.m > (bestDuration.durationMin ?? 0))) {
+      bestDuration = { kind: "duration", weight: null, reps: null, rpe: null, e1rm: null, durationMin: ex.m, date: w.workout_date, workoutTitle: w.title }
+    }
+    for (const s of ex.s ?? []) {
+      if (s[3] === 1) continue
+      const reps = s[0]
+      const kg = s[1]
+      const rpe = s[2]
+      if (isNum(kg) && kg > 0 && reps > 0) {
+        const est = e1rm(kg, reps) ?? 0
+        const bestEst = bestLoad?.e1rm ?? 0
+        if (est > bestEst + 0.01 || (Math.abs(est - bestEst) <= 0.01 && kg > (bestLoad?.weight ?? 0))) {
+          bestLoad = { kind: "load", weight: kg, reps, rpe, e1rm: est, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+        }
+      } else if (reps > 0 && reps > (bestReps?.reps ?? 0)) {
+        bestReps = { kind: "reps", weight: null, reps, rpe, e1rm: null, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+      }
+    }
+  }
+
+  // 2. Scansiona anche i riepiloghi oltre le 8 settimane della stessa scheda
+  for (const w of summaries.filter(valid)) {
+    if (recentById.has(w.id)) continue
+    const e = w.summary.find((x) => resolveExercise(x.c, x.n).code === code)
+    if (!e) continue
+    if (isNum(e.min) && e.min > 0 && (!bestDuration || e.min > (bestDuration.durationMin ?? 0))) {
+      bestDuration = { kind: "duration", weight: null, reps: null, rpe: null, e1rm: null, durationMin: e.min, date: w.workout_date, workoutTitle: w.title }
+    }
+    if (e.top && isNum(e.top[0]) && isNum(e.top[1]) && e.top[0] > 0 && e.top[1] > 0) {
+      const est = e.e1rm ?? e1rm(e.top[0], e.top[1]) ?? 0
+      const bestEst = bestLoad?.e1rm ?? 0
+      if (est > bestEst + 0.01 || (Math.abs(est - bestEst) <= 0.01 && e.top[0] > (bestLoad?.weight ?? 0))) {
+        bestLoad = { kind: "load", weight: e.top[0], reps: e.top[1], rpe: null, e1rm: est, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+      }
+    } else if (isNum(e.maxr) && e.maxr > (bestReps?.reps ?? 0)) {
+      bestReps = { kind: "reps", weight: null, reps: e.maxr, rpe: null, e1rm: null, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+    }
+  }
+
+  return bestLoad ?? bestReps ?? bestDuration
 }
 
 /* -------------------------------- Costanza -------------------------------- */

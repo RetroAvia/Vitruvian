@@ -25,12 +25,25 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (patch: TablesUpdate<"profiles">) => {
-      const { data, error } = await createClient()
+      const client = createClient()
+      let { data, error } = await client
         .from("profiles")
         .update(patch)
         .eq("id", user.id)
         .select("*")
         .single()
+      // Fallback retrocompatibile se training_phase / checkin_cadence_days non sono ancora sul DB
+      if (error?.code === "42703") {
+        const rest = { ...patch } as Record<string, unknown>
+        delete rest.training_phase
+        delete rest.checkin_cadence_days
+        ;({ data, error } = await client
+          .from("profiles")
+          .update(rest as TablesUpdate<"profiles">)
+          .eq("id", user.id)
+          .select("*")
+          .single())
+      }
       if (error) throw new Error(error.message)
       return data
     },

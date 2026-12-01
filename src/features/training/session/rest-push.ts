@@ -74,13 +74,21 @@ async function swReady(): Promise<ServiceWorkerRegistration> {
   return Promise.race([navigator.serviceWorker.ready, timeout])
 }
 
-async function saveSubscription(sub: PushSubscription) {
+async function saveSubscription(userId: string, sub: PushSubscription) {
   const j = sub.toJSON()
   if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) throw new Error("Sottoscrizione incompleta")
   const device = `${isIos() ? "iPhone" : /android/i.test(navigator.userAgent) ? "Android" : "Browser"}${isStandalone() ? " · app" : ""}`
-  return createClient()
+  const client = createClient()
+  const res = await client
     .from("push_subscriptions")
-    .upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device }, { onConflict: "endpoint" })
+    .upsert({ user_id: userId, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device }, { onConflict: "user_id,endpoint" })
+  // Fallback retrocompatibile se la migrazione 20261017000001 (UNIQUE(user_id, endpoint)) non è ancora stata applicata
+  if (res.error?.code === "42P10") {
+    return client
+      .from("push_subscriptions")
+      .upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device }, { onConflict: "endpoint" })
+  }
+  return res
 }
 
 /** Chiede il permesso e registra questo dispositivo. */
@@ -100,12 +108,12 @@ export async function enablePush(userId: string) {
     sub = null
   }
   sub ??= await reg.pushManager.subscribe(opts)
-  let { error } = await saveSubscription(sub)
+  let { error } = await saveSubscription(userId, sub)
   if (error) {
     // sottoscrizione di un altro account sullo stesso telefono (o chiavi cambiate): se ne crea una nuova
     await sub.unsubscribe().catch(() => undefined)
     sub = await reg.pushManager.subscribe(opts)
-    ;({ error } = await saveSubscription(sub))
+    ;({ error } = await saveSubscription(userId, sub))
     if (error) throw new Error(error.message)
   }
   localStorage.setItem(key(userId), sub.endpoint)

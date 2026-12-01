@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { LoaderCircle, UserRound } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
@@ -15,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { ACTIVITY_LEVELS, SEX_LABELS } from "@/config/constants"
 import { ageAt } from "@/features/biometrics/engine/indices"
+import { TRAINING_PHASE_LABELS, type TrainingPhasePref } from "@/features/training/engine/phase"
 import { todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import type { ActivityLevel, Sex } from "@/types/domain"
@@ -28,6 +30,7 @@ import {
 } from "../schemas/profile-form"
 
 export function ProfileCard() {
+  const router = useRouter()
   const profileQ = useProfile()
   const update = useUpdateProfile()
 
@@ -59,11 +62,14 @@ export function ProfileCard() {
         birth_date: v.birth_date || null,
         height_cm: v.height_cm,
         activity_level: v.activity_level,
+        training_phase: v.training_phase,
+        checkin_cadence_days: v.checkin_cadence_days,
         goal: v.goal.trim() || null,
       })
       reset(profileToFormInput(saved))
       playSound("success")
       toast.success("Profilo aggiornato")
+      router.refresh()
     } catch (e) {
       playSound("error")
       toast.error("Salvataggio non riuscito", { description: e instanceof Error ? e.message : undefined })
@@ -116,12 +122,39 @@ export function ProfileCard() {
               label="Livello di attività"
               error={errors.activity_level?.message}
               hint={`${ACTIVITY_LEVELS[activity as ActivityLevel]?.hint ?? ""} · TDEE = BMR × ${ACTIVITY_LEVELS[activity as ActivityLevel]?.factor ?? "—"}`}
-              className="sm:col-span-2"
             >
               <NativeSelect id="p-activity" className="h-10 rounded-lg" {...register("activity_level")}>
                 {(Object.keys(ACTIVITY_LEVELS) as ActivityLevel[]).map((a) => (
                   <option key={a} value={a}>
                     {ACTIVITY_LEVELS[a].label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+            <FormField
+              id="p-phase"
+              label="Fase di allenamento"
+              error={errors.training_phase?.message}
+              hint="Calibra il rilevamento dello stallo e i consigli sui carichi."
+            >
+              <NativeSelect id="p-phase" className="h-10 rounded-lg" {...register("training_phase")}>
+                {(Object.keys(TRAINING_PHASE_LABELS) as TrainingPhasePref[]).map((ph) => (
+                  <option key={ph} value={ph}>
+                    {TRAINING_PHASE_LABELS[ph]}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+            <FormField
+              id="p-cadence"
+              label="Frequenza check-in benessere"
+              error={errors.checkin_cadence_days?.message}
+              hint="Promemoria in Dashboard per verificare dieta, palestra e stress."
+            >
+              <NativeSelect id="p-cadence" className="h-10 rounded-lg" {...register("checkin_cadence_days")}>
+                {[7, 10, 14, 21, 30].map((d) => (
+                  <option key={d} value={d}>
+                    Ogni {d} giorni{d === 14 ? " (consigliato)" : ""}
                   </option>
                 ))}
               </NativeSelect>

@@ -96,10 +96,15 @@ export interface WorkoutPayload {
   is_new?: boolean
   workout_date: string
   plan_day_id?: string | null
+  plan_id?: string | null
   title: string
   duration_min?: number | null
   session_rpe?: number | null
   notes?: string | null
+  started_at?: string | null
+  ended_at?: string | null
+  activity_type?: string | null
+  est_active_kcal?: number | null
   exercises: Array<{
     code: string
     name: string
@@ -127,6 +132,7 @@ export interface PlanPayload {
   notes?: string | null
   is_active?: boolean
   days: Array<{
+    id?: string | null
     label: string
     day_of_week?: number | null
     focus?: string | null

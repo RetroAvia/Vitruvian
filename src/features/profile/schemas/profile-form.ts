@@ -6,6 +6,8 @@ import type { Profile } from "@/types/domain"
 
 import { parseDecimal, toInputValue } from "@/features/checkups/schemas/checkup-form"
 
+const PHASES = ["auto", "bulk", "cut", "recomp", "maintenance", "deload"] as const
+
 export const profileFormSchema = z.object({
   display_name: z.string().trim().max(60, "Massimo 60 caratteri"),
   sex: z.enum(["", ...Constants.public.Enums.sex_type]),
@@ -22,19 +24,26 @@ export const profileFormSchema = z.object({
       .nullable(),
   ),
   activity_level: z.enum(Constants.public.Enums.activity_level),
+  training_phase: z.enum(PHASES),
+  checkin_cadence_days: z.coerce.number().int().min(7).max(30),
   goal: z.string().max(500, "Massimo 500 caratteri"),
 })
 
 export type ProfileFormInput = z.input<typeof profileFormSchema>
 export type ProfileFormValues = z.output<typeof profileFormSchema>
 
-export function profileToFormInput(p: Profile | null | undefined): ProfileFormInput {
+export function profileToFormInput(
+  p: (Profile & { training_phase?: string | null; checkin_cadence_days?: number | null }) | null | undefined,
+): ProfileFormInput {
+  const phase = PHASES.includes((p?.training_phase ?? "auto") as (typeof PHASES)[number]) ? (p?.training_phase as (typeof PHASES)[number]) : "auto"
   return {
     display_name: p?.display_name ?? "",
     sex: p?.sex ?? "",
     birth_date: p?.birth_date ?? "",
     height_cm: toInputValue(p?.height_cm),
     activity_level: p?.activity_level ?? "moderate",
+    training_phase: phase,
+    checkin_cadence_days: p?.checkin_cadence_days ?? 14,
     goal: p?.goal ?? "",
   }
 }

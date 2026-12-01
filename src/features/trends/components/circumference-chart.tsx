@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
 import type { Checkup } from "@/types/domain"
 
-const SITES: MetricKey[] = ["waist", "abdomen", "chest", "arm", "thigh"]
+const SITES: MetricKey[] = ["waist", "abdomen", "hips", "chest", "arm", "thigh"]
 /** Colore fisso per sito (segue l'entità, non la posizione) */
-const COLOR: Record<string, string> = Object.fromEntries(SITES.map((s, i) => [s, SERIES[i] as string]))
+const COLOR: Record<string, string> = Object.fromEntries(SITES.map((s, i) => [s, SERIES[i] ?? "var(--bia)"]))
 
 type Mode = "abs" | "delta"
 
@@ -119,6 +119,11 @@ export function CircumferenceChart({ checkups }: { checkups: Checkup[] }) {
       }
     >
       <div className="h-80">
+        {rows.length === 0 ? (
+          <div className="grid h-full place-items-center text-center text-xs text-muted-foreground">
+            Nessuna circonferenza registrata nel periodo selezionato.
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
             <defs>
@@ -178,6 +183,7 @@ export function CircumferenceChart({ checkups }: { checkups: Checkup[] }) {
             ))}
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </div>
     </ChartCard>
   )

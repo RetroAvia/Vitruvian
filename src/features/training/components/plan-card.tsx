@@ -18,6 +18,7 @@ import { exerciseEmoji, resolveExercise, setsLabel } from "../engine/analysis"
 import { MUSCLES } from "../engine/catalog"
 import { TECHNIQUES } from "../engine/techniques"
 import { GOAL_LABELS, type TrainingDay, type TrainingPlan, type TrainingTree } from "../types"
+import type { ExerciseAlternative } from "@/types/domain"
 
 const DOW = ["", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
 
@@ -41,6 +42,7 @@ export function PlanCard({
   const [confirm, setConfirm] = useState(false)
   const [open, setOpen] = useState<string | null>(tree.days[0]?.id ?? null)
   const p = tree.plan
+  const activeOpen = open && tree.days.some((d) => d.id === open) ? open : (tree.days[0]?.id ?? null)
 
   return (
     <GlassCard className="p-5">
@@ -95,7 +97,7 @@ export function PlanCard({
 
       <div className="space-y-2">
         {tree.days.map((d) => {
-          const isOpen = open === d.id
+          const isOpen = activeOpen === d.id
           const sets = d.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
           return (
             <div key={d.id} className="surface-inset overflow-hidden rounded-xl">
@@ -142,6 +144,11 @@ export function PlanCard({
                                 {e.name}
                                 {e.technique !== "straight" && <span className="ml-1.5 rounded bg-neon/10 px-1 text-[10px] text-neon">{TECHNIQUES[e.technique].short}</span>}
                                 {e.notes && <span className="block text-[10px] text-muted-foreground">{e.notes}</span>}
+                                {Array.isArray(e.alternatives) && e.alternatives.length > 0 && (
+                                  <span className="mt-0.5 block text-[10px] text-bia">
+                                    Varianti: {(e.alternatives as unknown as ExerciseAlternative[]).map((a) => a.name).join(" · ")}
+                                  </span>
+                                )}
                               </td>
                               <td className="hidden py-1.5 pr-2 text-muted-foreground sm:table-cell">{r.pattern === "cardio" ? "Cardio" : r.primary ? MUSCLES[r.primary] : "—"}</td>
                               <td className="whitespace-nowrap py-1.5 pr-2 text-right">

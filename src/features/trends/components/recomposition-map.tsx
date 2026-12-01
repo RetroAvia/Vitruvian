@@ -29,6 +29,19 @@ interface Point {
   latest: boolean
 }
 
+function RecompDot(props: { cx?: number; cy?: number; payload?: Point; fill?: string }) {
+  return (
+    <circle
+      cx={props.cx}
+      cy={props.cy}
+      r={props.payload?.latest ? 7 : 4.5}
+      fill={props.fill}
+      stroke={props.payload?.latest ? "var(--foreground)" : "var(--chart-surface)"}
+      strokeWidth={2}
+    />
+  )
+}
+
 /** Mappa della ricomposizione: ogni punto è un intervallo tra due visite (ΔFFM × ΔMG). */
 export function RecompositionMap({
   last,
@@ -40,7 +53,7 @@ export function RecompositionMap({
   segments: Segment[]
 }) {
   // Colore = strumento (identità), non esito: l'esito è nel testo e nel tooltip
-  const recent = segments.slice(-3)
+  const recent = useMemo(() => segments.slice(-3), [segments])
   const colorOf = (r: RecompResult) => {
     const idx = recent.findIndex((s) => s.checkups.some((c) => c.id === r.to.id))
     return idx >= 0 ? SERIES[[0, 2, 3][idx] ?? 0] : "var(--chart-axis)"
@@ -53,9 +66,10 @@ export function RecompositionMap({
     return recent.map((s) => ({ segment: s, points: pts.filter((p) => s.checkups.some((c) => c.id === p.r.to.id)) }))
   }, [intervals, recent, last])
 
+  const shownPoints = useMemo(() => series.flatMap((s) => s.points), [series])
   const extent = Math.max(
     3,
-    ...intervals.flatMap((r) => [Math.abs(r.dFatKg ?? 0), Math.abs(r.dFfmKg ?? 0)]),
+    ...shownPoints.flatMap((p) => [Math.abs(p.x), Math.abs(p.y)]),
   )
   const lim = Math.ceil(extent + 0.5)
 
@@ -69,7 +83,11 @@ export function RecompositionMap({
         L&apos;area in basso a destra è la ricomposizione ideale; l&apos;area grigia centrale è entro l&apos;errore di misura.
       </p>
 
-      {intervals.length > 0 && (
+      {shownPoints.length === 0 ? (
+        <p className="mt-6 py-8 text-center text-xs text-muted-foreground">
+          Servono almeno due visite BIA con lo stesso strumento nel periodo selezionato.
+        </p>
+      ) : (
         <>
           <div className="relative mt-5 h-80" role="img" aria-label="Mappa degli intervalli: variazione massa magra sull'asse orizzontale, variazione massa grassa su quello verticale">
             {/* Etichette dei quadranti */}
@@ -122,34 +140,27 @@ export function RecompositionMap({
                         date={p.r.to.checkup_date}
                         subtitle={`dal ${formatDate(p.r.from?.checkup_date)} · ${p.r.title}`}
                         items={[
-                          { label: "Δ Massa grassa", value: p.r.dFatKg, unit: "kg" },
-                          { label: "Δ Massa magra", value: p.r.dFfmKg, unit: "kg" },
-                          { label: "Δ Peso", value: p.r.dWeight, unit: "kg" },
+                          { label: "Δ Massa grassa", value: p.r.dFatKg, unit: "kg", signed: true },
+                          { label: "Δ Massa magra", value: p.r.dFfmKg, unit: "kg", signed: true },
+                          { label: "Δ Peso", value: p.r.dWeight, unit: "kg", signed: true },
                         ]}
                       />
                     )
                   }}
                 />
-                {series.map(({ segment, points }) => (
-                  <Scatter
-                    key={segment.index}
-                    data={points}
-                    fill={colorOf(points[0]?.r ?? intervals[0]!)}
-                    stroke="var(--chart-surface)"
-                    strokeWidth={2}
-                    shape={(props: { cx?: number; cy?: number; payload?: Point; fill?: string }) => (
-                      <circle
-                        cx={props.cx}
-                        cy={props.cy}
-                        r={props.payload?.latest ? 7 : 4.5}
-                        fill={props.fill}
-                        stroke={props.payload?.latest ? "var(--foreground)" : "var(--chart-surface)"}
-                        strokeWidth={2}
-                      />
-                    )}
-                    isAnimationActive={false}
-                  />
-                ))}
+                {series.map(({ segment, points }) =>
+                  points.length > 0 ? (
+                    <Scatter
+                      key={segment.index}
+                      data={points}
+                      fill={colorOf(points[0]!.r)}
+                      stroke="var(--chart-surface)"
+                      strokeWidth={2}
+                      shape={RecompDot}
+                      isAnimationActive={false}
+                    />
+                  ) : null,
+                )}
               </ScatterChart>
             </ResponsiveContainer>
           </div>

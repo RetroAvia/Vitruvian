@@ -109,8 +109,7 @@ export function GoalsCard() {
         <Skeleton className="h-48 rounded-xl" />
       ) : goalsUnavailable(profile) ? (
         <p className="surface-inset rounded-xl p-4 text-sm text-muted-foreground">
-          Per attivare gli obiettivi esegui nello SQL Editor di Supabase la migrazione{" "}
-          <code className="text-foreground">20261009000001_goals.sql</code>.
+          La sezione obiettivi non è ancora attiva su questo database: completa l&apos;aggiornamento dello schema per utilizzarla.
         </p>
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-4">

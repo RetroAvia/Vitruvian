@@ -36,6 +36,17 @@ export function roundLoad(kg: number): number {
   return kg < 20 ? Math.round(kg) : Math.round(kg / 2.5) * 2.5
 }
 
+const DUMBBELL_RE = /manubr|dumbbell|\bdb\b|hammer|alzat|croci|concentrat|kickback/i
+
+/** Arrotondamento realistico per attrezzo: manubri (step 2 kg), micro-isolamento (<12 kg -> 1 kg), bilanciere/macchine (2,5 kg). */
+export function roundLoadForEquipment(kg: number, exerciseName = "", pattern = ""): number {
+  if (kg <= 0) return 0
+  if (kg < 12) return Math.round(kg)
+  if (DUMBBELL_RE.test(exerciseName)) return Math.max(2, Math.round(kg / 2) * 2)
+  if (pattern === "isolation" && kg < 20) return Math.round(kg)
+  return Math.round(kg / 2.5) * 2.5
+}
+
 const kg = (x: number) => formatNumber(x, x % 1 ? 1 : 0)
 const rng = (a: number | null, b: number | null) => (a && b && a !== b ? `${a}–${b}` : a ? String(a) : b ? String(b) : "")
 
@@ -187,9 +198,23 @@ export function platesPerSide(total: number, bar = 20): { plates: number[]; rema
   return { plates, remainder: Math.round(side * 2 * 100) / 100 }
 }
 
-/** Serie di riscaldamento suggerite prima della prima serie pesante. */
+/** Serie di riscaldamento suggerite prima della prima serie pesante (anche per carichi leggeri < 40 kg). */
 export function warmupSets(work: number | null, strength: boolean): PlannedSet[] {
-  if (!strength || !isNum(work) || work < 40) return []
+  if (!strength) return []
+  if (!isNum(work) || work <= 0) {
+    return [
+      { label: "Riscaldamento", target: "10", reps: 10, weight: null, type: 1, rest: 60 },
+      { label: "Riscaldamento", target: "6", reps: 6, weight: null, type: 1, rest: 60 },
+    ]
+  }
+  if (work < 40) {
+    const w1 = Math.max(0, roundLoad(work * 0.5))
+    const w2 = Math.max(w1, roundLoad(work * 0.75))
+    return [
+      { label: "Riscaldamento", target: "8", reps: 8, weight: w1 || null, type: 1, rest: 45 },
+      { label: "Riscaldamento", target: "5", reps: 5, weight: w2 || null, type: 1, rest: 60 },
+    ]
+  }
   return [
     { label: "Riscaldamento", target: "10", reps: 10, weight: roundLoad(Math.max(20, work * 0.4)), type: 1, rest: 60 },
     { label: "Riscaldamento", target: "5", reps: 5, weight: roundLoad(work * 0.6), type: 1, rest: 60 },

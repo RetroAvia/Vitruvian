@@ -236,9 +236,9 @@ function hasNutrient(s: Supplement, code: string) {
   return s.ingredients.some((i) => (resolveNutrient(i.code) ?? resolveNutrient(i.name))?.code === code)
 }
 
-export function supplementInsights(supplements: Supplement[], totals: NutrientTotal[]): Insight[] {
+export function supplementInsights(supplements: Supplement[], totals: NutrientTotal[], today = "9999-12-31"): Insight[] {
   const out: Insight[] = []
-  const active = supplements.filter((s) => s.is_active)
+  const active = supplements.filter((s) => (today === "9999-12-31" ? s.is_active : isActiveOn(s, today)))
 
   for (const t of totals) {
     if (t.status === "over") {

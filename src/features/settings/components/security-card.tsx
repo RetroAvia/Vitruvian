@@ -11,7 +11,7 @@ import { GlassCard } from "@/components/shared/glass-card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { clearLocalData } from "@/lib/local-cache"
+import { clearLocalData, clearOfflineCacheOnly } from "@/lib/local-cache"
 import { playSound, useSound } from "@/lib/sound"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
@@ -60,61 +60,97 @@ export function SecurityCard() {
 
   async function startEnroll() {
     setBusy(true)
-    const client = createClient()
-    // pulizia di eventuali tentativi non completati
-    const { data: list } = await client.auth.mfa.listFactors()
-    for (const f of (list?.all ?? []).filter((x) => x.status === "unverified")) await client.auth.mfa.unenroll({ factorId: f.id })
-    const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: `Vitruvian ${new Date().toLocaleDateString("it-IT")}` })
-    setBusy(false)
-    if (error || !data) {
+    try {
+      const client = createClient()
+      const { data: list } = await client.auth.mfa.listFactors()
+      for (const f of (list?.all ?? []).filter((x) => x.status === "unverified")) await client.auth.mfa.unenroll({ factorId: f.id })
+      const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: `Vitruvian ${new Date().toLocaleDateString("it-IT")}` })
+      if (error || !data) {
+        play("error")
+        toast.error("Impossibile attivare la verifica", { description: error?.message })
+        return
+      }
+      setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
+      setCode("")
+    } catch (e) {
       play("error")
-      toast.error("Impossibile attivare la verifica", { description: error?.message })
-      return
+      toast.error("Impossibile attivare la verifica", { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setBusy(false)
     }
-    setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
+  }
+
+  async function cancelEnroll() {
+    const id = enroll?.id
+    setEnroll(null)
     setCode("")
+    if (id) {
+      await createClient().auth.mfa.unenroll({ factorId: id }).catch(() => undefined)
+    }
   }
 
   async function confirmEnroll() {
     if (!enroll) return
     setBusy(true)
-    const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: enroll.id, code: code.trim() })
-    setBusy(false)
-    if (error) {
+    try {
+      const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: enroll.id, code: code.trim() })
+      if (error) {
+        play("error")
+        toast.error("Codice non valido", { description: "Controlla l'ora del telefono e riprova con il codice nuovo." })
+        return
+      }
+      play("celebrate")
+      toast.success("Verifica in due passaggi attiva", { description: "Al prossimo accesso ti verrà chiesto il codice dell'app." })
+      setEnroll(null)
+      void load()
+    } catch (e) {
       play("error")
-      toast.error("Codice non valido", { description: "Controlla l'ora del telefono e riprova con il codice nuovo." })
-      return
+      toast.error("Verifica non riuscita", { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setBusy(false)
     }
-    play("celebrate")
-    toast.success("Verifica in due passaggi attiva", { description: "Al prossimo accesso ti verrà chiesto il codice dell'app." })
-    setEnroll(null)
-    void load()
   }
 
   async function disable() {
     setBusy(true)
-    const client = createClient()
-    for (const f of verified) {
-      const { error } = await client.auth.mfa.unenroll({ factorId: f.id })
-      if (error) {
-        setBusy(false)
-        toast.error("Disattivazione non riuscita", { description: error.message })
-        return
+    try {
+      const client = createClient()
+      for (const f of verified) {
+        const { error } = await client.auth.mfa.unenroll({ factorId: f.id })
+        if (error) {
+          toast.error("Disattivazione non riuscita", { description: error.message })
+          return
+        }
       }
+      await client.auth.refreshSession()
+      setConfirmOff(false)
+      toast.success("Verifica in due passaggi disattivata")
+      void load()
+    } catch (e) {
+      toast.error("Disattivazione non riuscita", { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setBusy(false)
     }
-    await client.auth.refreshSession()
-    setBusy(false)
-    setConfirmOff(false)
-    toast.success("Verifica in due passaggi disattivata")
-    void load()
   }
 
   async function signOutEverywhere() {
     setBusy(true)
-    await createClient().auth.signOut({ scope: "global" })
-    clearLocalData(qc)
-    router.replace("/login")
-    router.refresh()
+    try {
+      const { error } = await createClient().auth.signOut({ scope: "global" })
+      if (error) {
+        play("error")
+        toast.error("Disconnessione globale non riuscita", { description: error.message })
+        return
+      }
+      clearLocalData(qc)
+      router.replace("/login")
+      router.refresh()
+    } catch (e) {
+      play("error")
+      toast.error("Disconnessione globale non riuscita", { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -179,11 +215,11 @@ export function SecurityCard() {
                   {busy && <LoaderCircle className="size-4 animate-spin" />}
                   Conferma
                 </Button>
-                <Button variant="ghost" className="rounded-lg" onClick={() => setEnroll(null)}>
+                <Button variant="ghost" className="rounded-lg" onClick={() => void cancelEnroll()}>
                   Annulla
                 </Button>
               </div>
-              <p className="text-muted-foreground">Esegui anche la migrazione 0006 per far rispettare la verifica direttamente dal database.</p>
+              <p className="text-muted-foreground">La verifica in due passaggi protegge l&apos;accesso al tuo account anche a livello di database.</p>
             </div>
           </div>
         ) : (
@@ -232,7 +268,7 @@ export function SecurityCard() {
             label="Avvio istantaneo"
             onChange={(v) => {
               setOfflineCache(v)
-              if (!v) clearLocalData()
+              if (!v) clearOfflineCacheOnly()
             }}
           />
         </Row>
@@ -313,18 +349,24 @@ function PasswordChange() {
   async function save() {
     if (!valid) return
     setBusy(true)
-    const { error } = await createClient().auth.updateUser({ password: pwd })
-    setBusy(false)
-    if (error) {
+    try {
+      const { error } = await createClient().auth.updateUser({ password: pwd })
+      if (error) {
+        playSound("error")
+        toast.error("Password non aggiornata", { description: error.message })
+        return
+      }
+      playSound("success")
+      toast.success("Password aggiornata")
+      setPwd("")
+      setConfirm("")
+      setOpen(false)
+    } catch (e) {
       playSound("error")
-      toast.error("Password non aggiornata", { description: error.message })
-      return
+      toast.error("Password non aggiornata", { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setBusy(false)
     }
-    playSound("success")
-    toast.success("Password aggiornata")
-    setPwd("")
-    setConfirm("")
-    setOpen(false)
   }
 
   return (
@@ -351,18 +393,51 @@ function PasswordChange() {
             void save()
           }}
         >
-          <Input type="password" autoComplete="new-password" placeholder="Nuova password (min. 10 caratteri)" value={pwd} onChange={(e) => setPwd(e.target.value)} aria-invalid={tooShort} className="h-10 rounded-lg" />
-          <Input type="password" autoComplete="new-password" placeholder="Ripeti la password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch} className="h-10 rounded-lg" />
+          <Input
+            type="password"
+            autoComplete="new-password"
+            aria-label="Nuova password (minimo 10 caratteri)"
+            placeholder="Nuova password (min. 10 caratteri)"
+            value={pwd}
+            onChange={(e) => setPwd(e.target.value)}
+            aria-invalid={tooShort}
+            aria-describedby={tooShort || mismatch ? "pwd-error" : undefined}
+            className="h-10 rounded-lg"
+          />
+          <Input
+            type="password"
+            autoComplete="new-password"
+            aria-label="Ripeti la nuova password"
+            placeholder="Ripeti la password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            aria-invalid={mismatch}
+            aria-describedby={tooShort || mismatch ? "pwd-error" : undefined}
+            className="h-10 rounded-lg"
+          />
           <div className="flex gap-2">
             <Button type="submit" className="rounded-lg" disabled={!valid || busy}>
               {busy && <LoaderCircle className="size-4 animate-spin" />}
               Salva
             </Button>
-            <Button type="button" variant="ghost" className="rounded-lg" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-lg"
+              onClick={() => {
+                setPwd("")
+                setConfirm("")
+                setOpen(false)
+              }}
+            >
               Annulla
             </Button>
           </div>
-          {(tooShort || mismatch) && <p className="text-xs text-warn sm:col-span-3">{tooShort ? "Almeno 10 caratteri." : "Le due password non coincidono."}</p>}
+          {(tooShort || mismatch) && (
+            <p id="pwd-error" role="alert" className="text-xs text-warn sm:col-span-3">
+              {tooShort ? "Almeno 10 caratteri." : "Le due password non coincidono."}
+            </p>
+          )}
         </form>
       )}
     </div>

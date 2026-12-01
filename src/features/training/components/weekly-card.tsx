@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, CalendarDays } from "lucide-react"
 import { useMemo } from "react"
 
 import { GlassCard } from "@/components/shared/glass-card"
+import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
+import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { useHealthDays } from "@/features/health/api/health"
 import { formatMetric, metricValue } from "@/features/health/engine/health"
 import { formatNumber, isNum, todayISO } from "@/lib/format"
@@ -29,8 +31,10 @@ function Delta({ now, before, digits = 0 }: { now: number; before: number; digit
 export function WeeklySummaryCard({ className }: { className?: string }) {
   const { workouts, report, isPending } = useTraining()
   const healthQ = useHealthDays()
+  const periodsQ = useCalendarPeriods()
   const today = todayISO()
   const w = useMemo(() => weeklySummary(workouts, today), [workouts, today])
+  const periodCtx = useMemo(() => getActivePeriodContext(today, periodsQ.data ?? []), [today, periodsQ.data])
 
   const health = useMemo(() => {
     const rows = (healthQ.data ?? []).filter((r) => r.day >= w.current.from && r.day <= w.current.to)
@@ -116,7 +120,12 @@ export function WeeklySummaryCard({ className }: { className?: string }) {
             {health.sleep !== null && `😴 ${formatMetric("sleep_min", health.sleep)} di sonno`}
           </li>
         )}
-        {w.current.sessions === 0 && w.elapsed <= 2 && <li className="text-muted-foreground">Nuova settimana: il primo allenamento è quello che conta di più.</li>}
+        {w.current.sessions === 0 && w.elapsed <= 2 && !periodCtx.pauseStreaks && (
+          <li className="text-muted-foreground">Nuova settimana: il primo allenamento è quello che conta di più.</li>
+        )}
+        {periodCtx.bannerText && (
+          <li className="rounded-lg bg-bia/10 px-2.5 py-1.5 text-bia">🛡️ {periodCtx.bannerText}</li>
+        )}
       </ul>
     </GlassCard>
   )

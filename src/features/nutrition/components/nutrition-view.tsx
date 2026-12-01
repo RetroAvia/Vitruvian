@@ -22,11 +22,14 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
+import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
+import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { formatDate, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
 import { useActivatePlan, useDeletePlan, useDietPlans, useMealLogs, usePlanTree, useSetMealLog } from "../api/nutrition"
+import { useDietRecipes } from "../api/recipes"
 import { adherenceScore, adherenceSeries } from "../engine/adherence"
 import { energyBalance, perKg } from "../engine/balance"
 import { buildNutritionInsights } from "../engine/insights"
@@ -34,6 +37,7 @@ import { dayForDate, dayShortLabel, dayTotals } from "../engine/totals"
 import { AdherenceCard } from "./adherence-card"
 import { EnergyBalanceCard, MacroCard } from "./energy-macro-cards"
 import { MealChecklist } from "./meal-checklist"
+import { RecipesCard } from "./recipes-card"
 
 function daysAgo(n: number) {
   const d = new Date()
@@ -54,6 +58,8 @@ export function NutritionView() {
   const setLog = useSetMealLog(from)
   const activate = useActivatePlan()
   const del = useDeletePlan()
+  const recipesQ = useDietRecipes(planId)
+  const periodsQ = useCalendarPeriods()
   const { report } = useBiometricReport()
 
   const [date, setDate] = useState(todayISO())
@@ -76,7 +82,9 @@ export function NutritionView() {
     const ffm = report?.latestBia?.ffm_kg ?? null
     const protein = totals.protein_g > 0 ? totals.protein_g : plan.target_protein_g
     const since = plan.valid_from ?? plan.created_at.slice(0, 10)
-    const series = adherenceSeries(tree.days, logsQ.data ?? [], todayISO(), 14, since)
+    const today = todayISO()
+    const periodCtx = getActivePeriodContext(today, periodsQ.data ?? [])
+    const series = adherenceSeries(tree.days, logsQ.data ?? [], today, 14, since, periodCtx.pausedDates)
     const adh = adherenceScore(series)
     const insights = buildNutritionInsights({
       balance,
@@ -287,6 +295,8 @@ export function NutritionView() {
           </GlassCard>
           <AdherenceCard series={analysis.series} score={analysis.adh.score} tracked={analysis.adh.trackedDays} />
         </div>
+
+        {(recipesQ.data ?? []).length > 0 && <RecipesCard recipes={recipesQ.data ?? []} />}
       </div>
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>

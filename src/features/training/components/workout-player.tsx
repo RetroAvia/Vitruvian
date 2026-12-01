@@ -9,8 +9,10 @@ import {
   ChevronRight,
   CloudOff,
   Copy,
-  History,
+  Disc2,
   Flame,
+  HeartPulse,
+  History,
   Info,
   LoaderCircle,
   Minus,
@@ -31,15 +33,41 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Emoji } from "@/components/shared/emoji"
 import { parseDecimal } from "@/features/checkups/schemas/checkup-form"
+import { useProfile } from "@/features/profile/api/profile"
+import { PlateCalculator } from "./plate-calculator"
 import { formatNumber, formatSigned, isNum, relativeDay, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
+import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { useUiStore } from "@/stores/ui-store"
+import type { ExerciseAlternative } from "@/types/domain"
 
 import { useSaveWorkout, useWorkoutDetail } from "../api/training"
-import { e1rm, exerciseEmoji, exerciseProgress, lastPerformance, previousSet, resolveExercise, type ExerciseProgress, type LastPerformance } from "../engine/analysis"
+import {
+  APPLE_ACTIVITY_LABELS,
+  buildAppleFitnessShortcutUrl,
+  estimateActiveKcal,
+  inferActivityType,
+} from "../engine/apple-fitness"
+import {
+  bestSetInPlan,
+  e1rm,
+  exerciseEmoji,
+  lastPerformanceInPlan,
+  previousSet,
+  resolveExercise,
+  type BestSetInPlan,
+  type LastPerformance,
+} from "../engine/analysis"
 import { MUSCLES, type Muscle } from "../engine/catalog"
 import { exerciseCues } from "../engine/exercise-info"
-import { BARBELL_EXERCISES, planSets, platesPerSide, suggestLoad, TECHNIQUES, warmupSets, type Suggestion } from "../engine/techniques"
+import {
+  evaluateExerciseProgression,
+  exerciseHistoryInPlan,
+  type ExerciseProgressionAdvice,
+  type TrainingPhaseInfo,
+} from "../engine/phase"
+import { BARBELL_EXERCISES, planSets, platesPerSide, TECHNIQUES, warmupSets } from "../engine/techniques"
 import { isNetworkError, newId, queueWorkout, readDraftRaw, writeDraftRaw } from "../session/storage"
 import { useRestNotifications } from "../session/rest-push"
 import { useWorkoutSession } from "../session/workout-session"
@@ -76,8 +104,10 @@ interface PExercise {
   repsMax: number | null
   sets: PSet[]
   minutes: string
-  suggestion: Suggestion | null
+  progression: ExerciseProgressionAdvice | null
   last: LastPerformance | null
+  bestInPlan: BestSetInPlan | null
+  alternatives?: ExerciseAlternative[]
 }
 
 interface Draft {
@@ -89,6 +119,7 @@ interface Draft {
   rest: RestState | null
   date: string
   title: string
+  planId: string | null
   planDayId: string | null
   startedAt: number
   notes: string
@@ -121,13 +152,42 @@ interface Ctx {
   recent: Workout[]
   summaries: WorkoutSummary[]
   date: string
+  planId: string | null
+  planDayId: string | null
+  planDayIds?: Set<string>
+  phaseInfo: TrainingPhaseInfo
+}
+
+function prefillFromLast(last: LastPerformance | null, types: SetType[], idx: number, fallback: number | null): string {
+  const prev = previousSet(last, types, idx)
+  if (prev && isNum(prev[1]) && prev[1] > 0) return num(prev[1])
+  return num(fallback)
 }
 
 function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
   const r = resolveExercise(e.exercise_code, e.name, e)
-  const last = lastPerformance(r.code, ctx.recent, ctx.summaries, ctx.date)
-  const suggestion = r.pattern === "cardio" ? null : suggestLoad(last?.sets ?? null, { reps_min: e.reps_min, reps_max: e.reps_max, load_kg: e.load_kg }, { strength: r.strength })
-  const planned = r.pattern === "cardio" ? [] : planSets(e, suggestion?.weight ?? null, r.strength)
+  const scope = { planId: ctx.planId, planDayId: ctx.planDayId, planDayIds: ctx.planDayIds, beforeDate: ctx.date }
+  const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const progression =
+    r.pattern === "cardio"
+      ? null
+      : evaluateExerciseProgression({
+          name: e.name,
+          strength: r.strength,
+          pattern: r.pattern,
+          repsMin: e.reps_min,
+          repsMax: e.reps_max,
+          loadKg: e.load_kg,
+          historyInPlan,
+          phaseInfo: ctx.phaseInfo,
+        })
+  // Costruisce la struttura della scheda usando il carico base o l'ultima seduta:
+  // ogni serie viene poi precompilata ESATTAMENTE con il carico effettivo della settimana scorsa (mai con il massimo/suggerito).
+  const baseLoad = e.load_kg ?? last?.sets[0]?.[1] ?? null
+  const planned = r.pattern === "cardio" ? [] : planSets(e, baseLoad, r.strength)
+  const types = planned.map((p) => p.type)
   return {
     key: newKey(),
     code: r.code,
@@ -142,17 +202,42 @@ function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
     rest: e.rest_seconds ?? (r.strength ? 150 : 90),
     repsMin: e.reps_min,
     repsMax: e.reps_max,
-    sets: planned.map((p) => ({ label: p.label, target: p.target, reps: "", weight: num(p.weight), rpe: "", done: false, type: p.type, rest: p.rest })),
-    minutes: r.pattern === "cardio" ? num(e.duration_min) : "",
-    suggestion,
+    sets: planned.map((p, i) => ({
+      label: p.label,
+      target: p.target,
+      reps: "",
+      weight: prefillFromLast(last, types, i, p.weight),
+      rpe: "",
+      done: false,
+      type: p.type,
+      rest: p.rest,
+    })),
+    minutes: r.pattern === "cardio" ? num(last?.durationMin ?? e.duration_min) : "",
+    progression,
     last,
+    bestInPlan,
+    alternatives: Array.isArray(e.alternatives) ? (e.alternatives as unknown as ExerciseAlternative[]) : [],
   }
 }
 
 function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
   const r = resolveExercise(p.code, p.name, { muscle_primary: p.primary, muscles_secondary: p.secondary, pattern: p.pattern })
-  const last = lastPerformance(r.code, ctx.recent, ctx.summaries, ctx.date)
-  const suggestion = p.pattern === "cardio" ? null : suggestLoad(last?.sets ?? null, { reps_min: null, reps_max: null }, { strength: r.strength })
+  const scope = { planId: ctx.planId, planDayId: ctx.planDayId, planDayIds: ctx.planDayIds, beforeDate: ctx.date }
+  const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const progression =
+    p.pattern === "cardio"
+      ? null
+      : evaluateExerciseProgression({
+          name: p.name,
+          strength: r.strength,
+          pattern: r.pattern,
+          repsMin: null,
+          repsMax: null,
+          historyInPlan,
+          phaseInfo: ctx.phaseInfo,
+        })
   const count = Math.max(last?.sets.length ?? 3, 1)
   return {
     key: newKey(),
@@ -168,14 +253,28 @@ function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
     rest: r.strength ? 150 : 90,
     repsMin: null,
     repsMax: null,
-    sets: p.pattern === "cardio" ? [] : Array.from({ length: count }, (_, i) => ({ label: `Serie ${i + 1}`, target: last?.sets[i]?.[0] ? String(last.sets[i]?.[0]) : "", reps: "", weight: num(suggestion?.weight ?? last?.sets[i]?.[1] ?? null), rpe: "", done: false, type: 0 as SetType, rest: r.strength ? 150 : 90 })),
+    sets:
+      p.pattern === "cardio"
+        ? []
+        : Array.from({ length: count }, (_, i) => ({
+            label: `Serie ${i + 1}`,
+            target: last?.sets[i]?.[0] ? String(last.sets[i]?.[0]) : "",
+            reps: "",
+            weight: num(last?.sets[i]?.[1] ?? null),
+            rpe: "",
+            done: false,
+            type: 0 as SetType,
+            rest: r.strength ? 150 : 90,
+          })),
     minutes: "",
-    suggestion,
+    progression,
     last,
+    bestInPlan,
   }
 }
 
 function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
+  const scope = { planId: w.plan_id ?? ctx.planId, planDayId: w.plan_day_id, planDayIds: ctx.planDayIds, beforeDate: w.workout_date, excludeWorkoutId: w.id }
   return w.exercises.map((e) => {
     const r = resolveExercise(e.c, e.n)
     return {
@@ -194,18 +293,33 @@ function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
       repsMax: null,
       sets: (e.s ?? []).map((s, i) => ({ label: s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${i + 1}`, target: "", reps: num(s[0]), weight: num(s[1]), rpe: num(s[2]), done: true, type: s[3], rest: 90 })),
       minutes: num(e.m ?? null),
-      suggestion: null,
-      last: lastPerformance(r.code, ctx.recent.filter((x) => x.id !== w.id), ctx.summaries.filter((x) => x.id !== w.id), w.workout_date),
+      progression: null,
+      last: lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope),
+      bestInPlan: bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope),
     }
   })
 }
 
 /** "Ripeti sessione": stessi esercizi e serie, carichi di partenza = quelli dell'ultima volta. */
 function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
+  const scope = { planId: w.plan_id ?? ctx.planId, planDayId: w.plan_day_id, planDayIds: ctx.planDayIds, beforeDate: ctx.date }
   return w.exercises.map((e) => {
     const r = resolveExercise(e.c, e.n)
-    const last = lastPerformance(r.code, ctx.recent, ctx.summaries, ctx.date)
-    const suggestion = r.pattern === "cardio" ? null : suggestLoad(e.s ?? null, { reps_min: null, reps_max: null }, { strength: r.strength })
+    const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
+    const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
+    const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
+    const progression =
+      r.pattern === "cardio"
+        ? null
+        : evaluateExerciseProgression({
+            name: e.n,
+            strength: r.strength,
+            pattern: r.pattern,
+            repsMin: null,
+            repsMax: null,
+            historyInPlan,
+            phaseInfo: ctx.phaseInfo,
+          })
     const rest = r.strength ? 150 : 90
     let n = 0
     return {
@@ -233,8 +347,9 @@ function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
         rest: s[3] === 2 || s[3] === 3 ? 15 : s[3] === 1 ? 60 : rest,
       })),
       minutes: num(e.m ?? null),
-      suggestion,
+      progression,
       last,
+      bestInPlan,
     }
   })
 }
@@ -253,6 +368,12 @@ interface Result {
   queued: boolean
   /** id della sessione salvata (per riaprirla in modifica) */
   id: string
+  /** kcal stimate per Apple Fitness */
+  kcal: number | null
+  /** URL Comandi Rapidi iOS "Vitruvian Fitness" */
+  shortcutUrl: string
+  /** already synced (manual 1-tap or auto-launch) */
+  appleSynced: boolean
 }
 
 export function WorkoutPlayer({
@@ -261,6 +382,10 @@ export function WorkoutPlayer({
   onOpenChange,
   ready = true,
   day,
+  planId = null,
+  planDayIds,
+  phaseInfo,
+  weightKg = null,
   editId,
   repeatId = null,
   recent,
@@ -272,11 +397,19 @@ export function WorkoutPlayer({
   /** false finché i dati per costruire la sessione (es. scheda di oggi) non sono pronti */
   ready?: boolean
   day: TrainingDay | null
+  planId?: string | null
+  planDayIds?: Set<string>
+  phaseInfo: TrainingPhaseInfo
+  weightKg?: number | null
   editId: string | null
   repeatId?: string | null
   recent: Workout[]
   summaries: WorkoutSummary[]
 }) {
+  const { data: profile } = useProfile()
+  const figure = profile?.sex === "female" ? "female" : "male"
+  const autoLaunchApple = useUiStore((s) => s.autoLaunchAppleFitness)
+  const setAutoLaunchApple = useUiStore((s) => s.setAutoLaunchAppleFitness)
   const save = useSaveWorkout()
   const detailQ = useWorkoutDetail(open ? (editId ?? repeatId) : null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -290,6 +423,7 @@ export function WorkoutPlayer({
   /** esercizio da sostituire (macchina occupata): chiave nel registro */
   const [replacing, setReplacing] = useState<{ key: string; muscle: Muscle | null } | null>(null)
   const [showCues, setShowCues] = useState(false)
+  const [showPlates, setShowPlates] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
 
   useWakeLock(open && !result)
@@ -309,20 +443,50 @@ export function WorkoutPlayer({
         : "ultimo esercizio"
     return `${ex.name} · ${done}/${ex.sets.length} serie · ${nextTxt}`
   }, [draft, rest])
-  useRestNotifications(userId, rest, restInfo, open && !result && !draft?.id)
+  useRestNotifications(userId, rest, restInfo, Boolean(draft) && !result && !draft?.id)
 
   const build = useCallback((): Draft | null => {
     const date = todayISO()
-    const ctx: Ctx = { recent, summaries, date }
+    const baseCtx: Ctx = { recent, summaries, date, planId, planDayId: day?.id ?? null, planDayIds, phaseInfo }
     if (editId) {
       const w = detailQ.data
       if (!w) return null
-      return { version: 3, id: w.id, clientId: w.id, rest: null, date: w.workout_date, title: w.title, planDayId: w.plan_day_id, startedAt: Date.now(), notes: w.notes ?? "", sessionRpe: num(w.session_rpe), duration: num(w.duration_min), current: 0, exercises: fromWorkout(w, { ...ctx, date: w.workout_date }) }
+      return {
+        version: 3,
+        id: w.id,
+        clientId: w.id,
+        rest: null,
+        date: w.workout_date,
+        title: w.title,
+        planId: w.plan_id ?? planId,
+        planDayId: w.plan_day_id,
+        startedAt: Date.now(),
+        notes: w.notes ?? "",
+        sessionRpe: num(w.session_rpe),
+        duration: num(w.duration_min),
+        current: 0,
+        exercises: fromWorkout(w, { ...baseCtx, date: w.workout_date, planId: w.plan_id ?? planId, planDayId: w.plan_day_id }),
+      }
     }
     if (repeatId) {
       const w = detailQ.data
       if (!w) return null
-      return { version: 3, id: null, clientId: newId(), rest: null, date, title: w.title, planDayId: w.plan_day_id, startedAt: Date.now(), notes: "", sessionRpe: "", duration: "", current: 0, exercises: repeatWorkout(w, ctx) }
+      return {
+        version: 3,
+        id: null,
+        clientId: newId(),
+        rest: null,
+        date,
+        title: w.title,
+        planId: w.plan_id ?? planId,
+        planDayId: w.plan_day_id,
+        startedAt: Date.now(),
+        notes: "",
+        sessionRpe: "",
+        duration: "",
+        current: 0,
+        exercises: repeatWorkout(w, { ...baseCtx, planId: w.plan_id ?? planId, planDayId: w.plan_day_id }),
+      }
     }
     return {
       version: 3,
@@ -331,15 +495,16 @@ export function WorkoutPlayer({
       rest: null,
       date,
       title: day?.label ?? "Sessione libera",
+      planId,
       planDayId: day?.id ?? null,
       startedAt: Date.now(),
       notes: "",
       sessionRpe: "",
       duration: "",
       current: 0,
-      exercises: (day?.exercises ?? []).map((e) => fromPlan(e, ctx)),
+      exercises: (day?.exercises ?? []).map((e) => fromPlan(e, baseCtx)),
     }
-  }, [editId, repeatId, detailQ.data, day, recent, summaries])
+  }, [editId, repeatId, detailQ.data, day, planId, planDayIds, phaseInfo, recent, summaries])
 
   // apertura: bozza in corso (solo nuove sessioni) o costruzione dalla scheda
   useEffect(() => {
@@ -377,6 +542,10 @@ export function WorkoutPlayer({
   // il risultato di un salvataggio concluso a registro chiuso non deve ricomparire
   const openRef = useRef(open)
   openRef.current = open
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (advanceTimer.current) clearTimeout(advanceTimer.current)
+  }, [])
 
   const update = (fn: (d: Draft) => Draft) => setDraft((d) => (d ? fn(d) : d))
   const updateEx = (key: string, fn: (e: PExercise) => PExercise) => update((d) => ({ ...d, exercises: d.exercises.map((e) => (e.key === key ? fn(e) : e)) }))
@@ -387,6 +556,10 @@ export function WorkoutPlayer({
   const doneSets = draft?.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0) ?? 0
 
   function go(i: number) {
+    if (advanceTimer.current) {
+      clearTimeout(advanceTimer.current)
+      advanceTimer.current = null
+    }
     if (!draft) return
     update((d) => ({ ...d, current: Math.max(0, Math.min(d.exercises.length - 1, i)) }))
     setShowCues(false)
@@ -423,12 +596,15 @@ export function WorkoutPlayer({
     if (restS > 0) setRest({ until: Date.now() + restS * 1000, total: restS, label: e.sets.slice(i + 1).find((x) => !x.done)?.label ?? draft.exercises[idx + 1]?.name ?? "Ultima serie fatta" })
     // tutte le serie fatte → esercizio successivo
     const allDone = e.sets.every((x, j) => (j === i ? true : x.done))
-    if (allDone && e.superset === null && idx < draft.exercises.length - 1) setTimeout(() => go(idx + 1), 400)
+    if (allDone && e.superset === null && idx < draft.exercises.length - 1) {
+      if (advanceTimer.current) clearTimeout(advanceTimer.current)
+      advanceTimer.current = setTimeout(() => go(idx + 1), 400)
+    }
   }
 
   /** Sostituisce un esercizio non ancora iniziato mantenendo serie, ripetizioni e recuperi della scheda. */
   function replacePicked(p: PickedExercise, key: string) {
-    const ctx: Ctx = { recent, summaries, date: draft?.date ?? todayISO() }
+    const ctx: Ctx = { recent, summaries, date: draft?.date ?? todayISO(), planId: draft?.planId ?? planId, planDayId: draft?.planDayId ?? null, planDayIds, phaseInfo }
     update((d) => ({
       ...d,
       exercises: d.exercises.map((x) => {
@@ -443,12 +619,10 @@ export function WorkoutPlayer({
   }
 
   function addPicked(p: PickedExercise) {
-    const ctx: Ctx = { recent, summaries, date: draft?.date ?? todayISO() }
+    const ctx: Ctx = { recent, summaries, date: draft?.date ?? todayISO(), planId: draft?.planId ?? planId, planDayId: draft?.planDayId ?? null, planDayIds, phaseInfo }
     update((d) => ({ ...d, exercises: [...d.exercises, fromPicked(p, ctx)], current: d.exercises.length }))
     playSound("tap")
   }
-
-  const previousBest = useMemo(() => new Map(exerciseProgress(summaries.filter((w) => w.id !== draft?.id), todayISO()).map((p) => [p.code, p])), [summaries, draft?.id])
 
   /** "Fine": chiede conferma (un tocco per sbaglio non chiude la sessione); le modifiche si salvano subito */
   function requestFinish() {
@@ -485,15 +659,31 @@ export function WorkoutPlayer({
     const elapsed = Math.round((Date.now() - draft.startedAt) / 60_000)
     const duration = parseDecimal(draft.duration)
     const minutes = isNum(duration) && duration > 0 ? Math.min(Math.round(duration), 600) : !draft.id && elapsed >= 5 && elapsed <= 300 ? elapsed : null
+    const sessionRpe = clamp(parseDecimal(draft.sessionRpe), 10)
+    const endedMs = Date.now()
+    const startedAtIso = new Date(draft.startedAt || endedMs - (minutes ?? 45) * 60_000).toISOString()
+    const endedAtIso = new Date(endedMs).toISOString()
+    const activityType = inferActivityType(exercises, draft.title)
+    const estActiveKcal = estimateActiveKcal({
+      durationMin: minutes ?? 45,
+      weightKg,
+      sessionRpe,
+      activityType,
+    })
     const payload: WorkoutPayload & { id: string } = {
       id: draft.id ?? draft.clientId,
       is_new: !draft.id,
       workout_date: draft.date,
       plan_day_id: draft.planDayId,
+      plan_id: draft.planId ?? null,
       title: draft.title.trim() || "Allenamento",
       duration_min: minutes,
-      session_rpe: clamp(parseDecimal(draft.sessionRpe), 10),
+      session_rpe: sessionRpe,
       notes: draft.notes.trim() || null,
+      started_at: startedAtIso,
+      ended_at: endedAtIso,
+      activity_type: activityType,
+      est_active_kcal: estActiveKcal,
       exercises,
     }
     setSaving(true)
@@ -507,7 +697,7 @@ export function WorkoutPlayer({
         if (!(isNetworkError(err) || (err instanceof Error && err.message === "offline")) || !queueWorkout(userId, payload)) throw err
         queued = true
       }
-      // riepilogo: record e confronto con l'ultima volta
+      // riepilogo: record nella scheda attuale e confronto con l'ultima volta
       const prs: string[] = []
       const changes: Result["changes"] = []
       let sets = 0
@@ -518,15 +708,34 @@ export function WorkoutPlayer({
         volume += working.reduce((a, s) => a + (s.weight_kg ?? 0) * (s.reps ?? 0), 0)
         const code = resolveExercise(e.code, e.name).code
         const best = Math.max(0, ...working.map((s) => e1rm(s.weight_kg, s.reps) ?? 0))
-        const prev = previousBest.get(code)
-        if (prev?.kind === "load" && best > prev.best.value + 0.01) prs.push(e.name)
+        const bestReps = Math.max(0, ...working.map((s) => s.reps ?? 0))
+        const prevBest = bestSetInPlan(code, recent, summaries, { planId: draft.planId ?? null, planDayIds, excludeWorkoutId: draft.id })
+        if (prevBest?.kind === "load" && isNum(prevBest.e1rm) && best > prevBest.e1rm + 0.01) prs.push(e.name)
+        else if (prevBest?.kind === "reps" && isNum(prevBest.reps) && bestReps > prevBest.reps) prs.push(e.name)
         const p = draft.exercises.find((x) => x.code === e.code)?.last
         const lastBest = p ? Math.max(0, ...p.sets.map((s) => e1rm(s[1], s[0]) ?? 0)) : 0
         if (best > 0 && lastBest > 0) changes.push({ name: e.name, pct: ((best - lastBest) / lastBest) * 100 })
       }
       writeDraftRaw(userId, null, Boolean(draft.id))
+      const shortcutUrl = buildAppleFitnessShortcutUrl({
+        id: payload.id,
+        title: payload.title,
+        startedAt: startedAtIso,
+        endedAt: endedAtIso,
+        durationMin: minutes ?? 45,
+        activityType,
+        appleActivity: APPLE_ACTIVITY_LABELS[activityType],
+        activeKcal: estActiveKcal,
+      })
+      const onAppleDevice = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent)
+      let appleSynced = false
+      if (!queued && autoLaunchApple && onAppleDevice) {
+        appleSynced = true
+        void Promise.resolve(createClient().rpc("mark_workout_apple_synced", { p_id: payload.id })).catch(() => undefined)
+        window.location.href = shortcutUrl
+      }
       playSound(prs.length ? "celebrate" : "success")
-      if (openRef.current) setResult({ minutes, sets, volume, prs, changes, queued, id: payload.id })
+      if (openRef.current) setResult({ minutes, sets, volume, prs, changes, queued, id: payload.id, kcal: estActiveKcal, shortcutUrl, appleSynced })
       else toast.success("Allenamento salvato")
     } catch (err) {
       playSound("error")
@@ -544,7 +753,9 @@ export function WorkoutPlayer({
   }
 
   const showRpe = Boolean(draft?.showRpe)
-  const gridCols = showRpe ? "grid-cols-[28px_minmax(0,1fr)_64px_52px_44px_44px]" : "grid-cols-[28px_minmax(0,1fr)_72px_60px_44px]"
+  const gridCols = showRpe
+    ? "grid-cols-[24px_minmax(60px,1fr)_52px_48px_42px_40px]"
+    : "grid-cols-[26px_minmax(0,1fr)_66px_56px_42px]"
   const types = ex?.sets.map((s) => s.type) ?? []
   const activeSet = ex?.sets.findIndex((s) => !s.done) ?? -1
 
@@ -559,6 +770,16 @@ export function WorkoutPlayer({
       }),
     }))
     playSound("tap")
+  }
+
+  /** Applica il carico consigliato dal Coach alle serie allenanti non ancora completate. */
+  function applyAdviceLoad(e: PExercise, weight: number) {
+    updateEx(e.key, (x) => ({
+      ...x,
+      sets: x.sets.map((s) => (s.done || s.type === 1 ? s : { ...s, weight: num(weight) })),
+    }))
+    playSound("tap")
+    toast.success(`Applicato ${fmtKg(weight)} kg alle serie rimanenti`)
   }
 
   const nextWeight = ex?.sets.find((s) => !s.done && s.type !== 1)?.weight
@@ -578,6 +799,15 @@ export function WorkoutPlayer({
           {result ? (
             <ResultScreen
               result={result}
+              autoLaunch={autoLaunchApple}
+              onToggleAutoLaunch={setAutoLaunchApple}
+              onSyncApple={() => {
+                setResult((r) => (r ? { ...r, appleSynced: true } : r))
+                if (!result.queued) {
+                  void Promise.resolve(createClient().rpc("mark_workout_apple_synced", { p_id: result.id })).catch(() => undefined)
+                }
+                window.location.href = result.shortcutUrl
+              }}
               onClose={() => onOpenChange(false)}
               onEdit={() => {
                 const id = result.id
@@ -685,7 +915,7 @@ export function WorkoutPlayer({
                   <div key={ex.key} className="animate-page-in space-y-4">
                     <div className="flex gap-4">
                       <div className="h-28 w-14 shrink-0 rounded-2xl bg-accent/30 p-1.5">
-                        <MuscleFigure primary={ex.primary} secondary={ex.secondary} />
+                        <MuscleFigure primary={ex.primary} secondary={ex.secondary} figure={figure} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <h2 className="text-lg font-semibold leading-tight"><Emoji e={exerciseEmoji(ex.code, ex.name, { muscle_primary: ex.primary, pattern: ex.cardio ? "cardio" : undefined })} className="mr-1" />{ex.name}</h2>
@@ -704,6 +934,15 @@ export function WorkoutPlayer({
                           <button type="button" onClick={() => setShowCues((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-neon hover:bg-neon/10">
                             <Info className="size-3" /> Tecnica
                           </button>
+                          {!ex.cardio && (
+                            <button
+                              type="button"
+                              onClick={() => setShowPlates((v) => !v)}
+                              className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] hover:bg-neon/10", showPlates ? "bg-neon/15 text-neon" : "text-muted-foreground")}
+                            >
+                              <Disc2 className="size-3" /> Dischi
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -718,24 +957,68 @@ export function WorkoutPlayer({
                       </ul>
                     )}
 
-                    {ex.suggestion && ex.suggestion.direction !== "new" && (
-                      <div
-                        className={cn(
-                          "flex gap-2.5 rounded-xl p-3 text-xs ring-1 ring-inset",
-                          ex.suggestion.direction === "up" ? "bg-gain/[0.07] ring-gain/25" : ex.suggestion.direction === "down" ? "bg-warn/[0.07] ring-warn/25" : "bg-neon/[0.05] ring-neon/20",
-                        )}
-                      >
-                        {ex.suggestion.direction === "up" ? <ArrowUp className="size-4 shrink-0 text-gain" /> : ex.suggestion.direction === "down" ? <ArrowDown className="size-4 shrink-0 text-warn" /> : <Flame className="size-4 shrink-0 text-neon" />}
-                        <span>{ex.suggestion.reason}</span>
+                    {showPlates && !ex.cardio && (
+                      <PlateCalculator
+                        key={ex.key}
+                        initialTargetKg={parseDecimal(ex.sets.find((s) => !s.done)?.weight ?? ex.sets[0]?.weight ?? "")}
+                        sex={profile?.sex ?? null}
+                      />
+                    )}
+
+                    {ex.alternatives && ex.alternatives.length > 0 && !ex.sets.some((s) => s.done) && (
+                      <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-bia/[0.06] px-3 py-2 text-xs ring-1 ring-inset ring-bia/20">
+                        <span className="font-medium text-bia">Varianti scheda:</span>
+                        {ex.alternatives.map((alt, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              const resolved = resolveExercise(alt.code ?? "", alt.name)
+                              replacePicked(
+                                {
+                                  code: resolved.code,
+                                  name: alt.name,
+                                  primary: resolved.primary,
+                                  secondary: resolved.secondary,
+                                  pattern: resolved.pattern,
+                                },
+                                ex.key,
+                              )
+                            }}
+                            title={alt.reason ?? alt.muscle_focus ?? "Sostituisci solo nella seduta di oggi"}
+                            className="inline-flex items-center gap-1 rounded-lg bg-background/70 px-2 py-0.5 text-[11px] font-medium hover:bg-bia/15"
+                          >
+                            <Repeat2 className="size-3 text-bia" /> {alt.name}
+                            {alt.muscle_focus ? <span className="text-muted-foreground">({alt.muscle_focus})</span> : null}
+                          </button>
+                        ))}
                       </div>
                     )}
-                    {ex.last && !ex.cardio && <LastTime last={ex.last} best={previousBest.get(ex.code) ?? null} onCopy={() => copyLast(ex)} />}
+
+                    {/* 1. Ultima volta nella scheda attuale (carichi reali serie per serie) */}
+                    {ex.last && !ex.cardio && <LastTime last={ex.last} onCopy={() => copyLast(ex)} />}
+
+                    {/* 2. Migliore di sempre in questa scheda */}
+                    {ex.bestInPlan && !ex.cardio && <BestInPlanCard best={ex.bestInPlan} scoped={Boolean(draft.planId)} />}
+
+                    {/* 3. Consiglio Coach fase-consapevole & rilevamento stallo */}
+                    {ex.progression && (
+                      <CoachProgressionCard
+                        progression={ex.progression}
+                        phaseInfo={phaseInfo}
+                        onApply={
+                          isNum(ex.progression.suggestedWeight)
+                            ? () => applyAdviceLoad(ex, ex.progression!.suggestedWeight!)
+                            : undefined
+                        }
+                      />
+                    )}
 
                     {ex.cardio ? (
                       <label className="flex items-center gap-3 text-sm">
                         Minuti
                         <Input inputMode="decimal" value={ex.minutes} onChange={(e) => updateEx(ex.key, (x) => ({ ...x, minutes: e.target.value }))} className="h-12 w-28 rounded-xl text-center text-lg tabular" />
-                        {ex.last?.sets[0]?.[0] ? <span className="text-xs text-muted-foreground">ultima volta {ex.last.sets[0][0]} min</span> : null}
+                        {(ex.last?.durationMin ?? ex.last?.sets[0]?.[0]) ? <span className="text-xs text-muted-foreground">ultima volta {ex.last?.durationMin ?? ex.last?.sets[0]?.[0]} min</span> : null}
                       </label>
                     ) : (
                       <div>
@@ -964,9 +1247,23 @@ export function WorkoutPlayer({
   )
 }
 
-function ResultScreen({ result, onClose, onEdit }: { result: Result; onClose: () => void; onEdit: () => void }) {
+function ResultScreen({
+  result,
+  autoLaunch,
+  onToggleAutoLaunch,
+  onSyncApple,
+  onClose,
+  onEdit,
+}: {
+  result: Result
+  autoLaunch: boolean
+  onToggleAutoLaunch: (v: boolean) => void
+  onSyncApple: () => void
+  onClose: () => void
+  onEdit: () => void
+}) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto p-6 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto p-6 text-center">
       <div className="relative grid size-24 place-items-center rounded-full bg-gain/10 ring-1 ring-gain/30">
         <span className="animate-ring-burst absolute inset-0 rounded-full ring-2 ring-gain" aria-hidden />
         {result.prs.length ? <Trophy className="size-10 text-warn" /> : <Check className="size-10 text-gain" />}
@@ -976,7 +1273,7 @@ function ResultScreen({ result, onClose, onEdit }: { result: Result; onClose: ()
         {[
           { label: "serie", value: String(result.sets) },
           { label: "sollevate", value: result.volume > 0 ? `${formatNumber(result.volume / 1000, result.volume >= 10_000 ? 1 : 2)} t` : "—" },
-          { label: "durata", value: result.minutes ? `${result.minutes}′` : "—" },
+          { label: "durata", value: result.minutes ? `${result.minutes}′` : result.kcal ? `~${result.kcal} kcal` : "—" },
         ].map((x) => (
           <div key={x.label} className="flex flex-col-reverse rounded-2xl bg-accent/40 px-2 py-3">
             <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{x.label}</dt>
@@ -984,6 +1281,36 @@ function ResultScreen({ result, onClose, onEdit }: { result: Result; onClose: ()
           </div>
         ))}
       </dl>
+      {result.kcal && (
+        <p className="text-xs text-muted-foreground">
+          Dispendio stimato: <strong className="text-foreground tabular">~{result.kcal} kcal</strong>
+        </p>
+      )}
+      {!result.queued && (
+        <div className="w-full max-w-sm space-y-2 rounded-2xl border border-danger/25 bg-danger/[0.05] p-3 text-left">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <HeartPulse className="size-4 text-danger" />
+              <span>Apple Fitness</span>
+            </div>
+            <span className={cn("text-[11px] font-medium", result.appleSynced ? "text-gain" : "text-muted-foreground")}>
+              {result.appleSynced ? "Inviato" : "Pronto per sync"}
+            </span>
+          </div>
+          <Button variant="outline" size="sm" className="h-9 w-full rounded-xl" onClick={onSyncApple}>
+            <HeartPulse className="size-3.5 text-danger" /> {result.appleSynced ? "Reinvia ad Apple Fitness" : "Salva in Apple Fitness (1 tap)"}
+          </Button>
+          <label className="flex cursor-pointer items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+            <span>Apri automaticamente su iPhone a fine sessione</span>
+            <input
+              type="checkbox"
+              checked={autoLaunch}
+              onChange={(e) => onToggleAutoLaunch(e.target.checked)}
+              className="size-4 accent-[var(--neon)]"
+            />
+          </label>
+        </div>
+      )}
       {result.queued && (
         <p className="flex max-w-sm items-start gap-2 rounded-xl bg-bia/10 px-4 py-2.5 text-left text-sm text-bia ring-1 ring-inset ring-bia/25">
           <CloudOff className="mt-0.5 size-4 shrink-0" />
@@ -1096,22 +1423,16 @@ function ConfirmSheet({
 }
 
 
-/** "Ultima volta": data, ogni serie con carico esatto e record personale; un tocco copia tutto. */
-function LastTime({ last, best, onCopy }: { last: LastPerformance; best: ExerciseProgress | null; onCopy: () => void }) {
+/** 1. "Ultima volta": data e carico reale serie per serie; un tocco copia tutto. */
+function LastTime({ last, onCopy }: { last: LastPerformance; onCopy: () => void }) {
   const all = [...(last.warmups ?? []), ...last.sets]
   return (
     <div className="surface-inset rounded-xl p-3">
       <div className="flex items-center gap-2">
         <History className="size-4 shrink-0 text-neon" />
         <p className="min-w-0 flex-1 text-xs">
-          <span className="font-semibold">Ultima volta</span>
+          <span className="font-semibold">Ultima volta{last.fromSamePlan ? " (questa scheda)" : ""}</span>
           <span className="text-muted-foreground"> · {relativeDay(last.date)}</span>
-          {best?.kind === "load" && isNum(best.best.best.weight) && isNum(best.best.best.reps) && (
-            <span className="text-muted-foreground">
-              {" "}
-              · record <span className="font-medium text-warn">{fmtKg(best.best.best.weight)} × {best.best.best.reps}</span>
-            </span>
-          )}
         </p>
         <button type="button" onClick={onCopy} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-neon hover:bg-neon/10">
           <Copy className="size-3.5" /> Usa questi
@@ -1131,6 +1452,90 @@ function LastTime({ last, best, onCopy }: { last: LastPerformance; best: Exercis
           </span>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** 2. Singola serie migliore di sempre collegata ESCLUSIVAMENTE alla scheda attiva. */
+function BestInPlanCard({ best, scoped }: { best: BestSetInPlan; scoped: boolean }) {
+  const value =
+    best.kind === "load" && isNum(best.weight) && isNum(best.reps)
+      ? `${fmtKg(best.weight)} kg × ${best.reps}${isNum(best.e1rm) ? ` (e1RM ${fmtKg(best.e1rm)} kg)` : ""}`
+      : best.kind === "reps" && isNum(best.reps)
+        ? `${best.reps} rip.`
+        : isNum(best.durationMin)
+          ? `${best.durationMin} min`
+          : null
+  if (!value) return null
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-warn/25 bg-warn/[0.06] px-3 py-2 text-xs">
+      <div className="flex min-w-0 items-center gap-2">
+        <Trophy className="size-3.5 shrink-0 text-warn" />
+        <span className="truncate font-medium">
+          Migliore di {scoped ? "questa scheda" : "sempre"}: <strong className="text-foreground tabular">{value}</strong>
+        </span>
+      </div>
+      <span className="shrink-0 text-[11px] text-muted-foreground">{relativeDay(best.date)}</span>
+    </div>
+  )
+}
+
+/** 3. Consiglio del Coach: fase rilevata + stato di stallo/progressione + applica carico. */
+function CoachProgressionCard({
+  progression,
+  phaseInfo,
+  onApply,
+}: {
+  progression: ExerciseProgressionAdvice
+  phaseInfo: TrainingPhaseInfo
+  onApply?: () => void
+}) {
+  const tone =
+    progression.status === "ready_to_increase" || progression.status === "progressing"
+      ? "bg-gain/[0.07] ring-gain/25"
+      : progression.status === "stall_fatigue" || progression.status === "deload_needed"
+        ? "bg-warn/[0.08] ring-warn/30"
+        : progression.status === "stall_plateau"
+          ? "bg-bia/[0.08] ring-bia/30"
+          : "bg-neon/[0.05] ring-neon/20"
+  const Icon =
+    progression.status === "ready_to_increase"
+      ? ArrowUp
+      : progression.status === "stall_fatigue" || progression.status === "deload_needed"
+        ? ArrowDown
+        : Flame
+  const iconCls =
+    progression.status === "ready_to_increase" || progression.status === "progressing"
+      ? "text-gain"
+      : progression.status === "stall_fatigue" || progression.status === "deload_needed"
+        ? "text-warn"
+        : progression.status === "stall_plateau"
+          ? "text-bia"
+          : "text-neon"
+
+  return (
+    <div className={cn("space-y-2 rounded-xl p-3 text-xs ring-1 ring-inset", tone)}>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <Icon className={cn("size-3.5 shrink-0", iconCls)} />
+          <span className="font-semibold">{progression.statusLabel}</span>
+        </div>
+        <span className="rounded-full bg-background/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-inset ring-border/70">
+          Fase: {phaseInfo.label}
+        </span>
+      </div>
+      <p className="leading-relaxed text-foreground/90">{progression.reason}</p>
+      {onApply && (
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            onClick={onApply}
+            className="inline-flex items-center gap-1 rounded-lg bg-background/70 px-2.5 py-1 text-[11px] font-medium text-neon ring-1 ring-inset ring-neon/30 hover:bg-neon/10"
+          >
+            {progression.actionLabel}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

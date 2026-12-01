@@ -63,6 +63,11 @@ export function MetricSparklineCard({ metric, checkups, segments, color, band, n
         </p>
       </div>
       <div className="mt-3 h-36">
+        {rows.length === 0 ? (
+          <div className="grid h-full place-items-center text-center text-xs text-muted-foreground">
+            Nessun dato nel periodo selezionato.
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
             <defs>
@@ -116,6 +121,7 @@ export function MetricSparklineCard({ metric, checkups, segments, color, band, n
             ))}
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </div>
       {(note || band) && <p className="mt-2 text-[11px] text-muted-foreground">{note ?? band?.label}</p>}
     </GlassCard>

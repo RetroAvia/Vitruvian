@@ -16,6 +16,7 @@ import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
 import { useSaveTrainingPlan } from "../api/training"
+import { useProfile } from "@/features/profile/api/profile"
 import { exerciseEmoji, resolveExercise } from "../engine/analysis"
 import { MUSCLES } from "../engine/catalog"
 import { TECHNIQUES } from "../engine/techniques"
@@ -36,12 +37,15 @@ interface EEx {
   rir: string
   load: string
   minutes: string
+  tempo: string
   technique: Technique
+  setScheme: TrainingTree["days"][number]["exercises"][number]["set_scheme"]
   superset: string
   notes: string
 }
 interface EDay {
   key: string
+  id: string | null
   label: string
   dow: string
   focus: string
@@ -54,6 +58,8 @@ interface EPlan {
   split: string
   coach: string
   daysPerWeek: string
+  validFrom: string | null
+  validTo: string | null
   notes: string
   active: boolean
   days: EDay[]
@@ -77,10 +83,13 @@ export function fromTree(tree: TrainingTree): EPlan {
     split: tree.plan.split ?? "",
     coach: tree.plan.coach ?? "",
     daysPerWeek: s(tree.plan.days_per_week),
+    validFrom: tree.plan.valid_from,
+    validTo: tree.plan.valid_to,
     notes: tree.plan.notes ?? "",
     active: tree.plan.is_active,
     days: tree.days.map((d) => ({
       key: k(),
+      id: d.id,
       label: d.label,
       dow: s(d.day_of_week),
       focus: d.focus ?? "",
@@ -98,7 +107,9 @@ export function fromTree(tree: TrainingTree): EPlan {
         rir: s(e.target_rir),
         load: s(e.load_kg),
         minutes: s(e.duration_min),
+        tempo: e.tempo ?? "",
         technique: e.technique,
+        setScheme: e.set_scheme,
         superset: s(e.superset_group),
         notes: e.notes ?? "",
       })),
@@ -114,22 +125,25 @@ export function fromPayload(p: PlanPayload): EPlan {
     split: p.split ?? "",
     coach: p.coach ?? "",
     daysPerWeek: s(p.days_per_week),
+    validFrom: p.valid_from ?? null,
+    validTo: p.valid_to ?? null,
     notes: p.notes ?? "",
     active: true,
     days: p.days.map((d) => ({
       key: k(),
+      id: d.id ?? null,
       label: d.label,
       dow: s(d.day_of_week),
       focus: d.focus ?? "",
       exercises: d.exercises.map((e) => {
         const r = resolveExercise(e.code, e.name)
-        return { key: k(), code: e.code, name: e.name, primary: r.primary, secondary: r.secondary, pattern: r.pattern, sets: s(e.sets), repsMin: s(e.reps_min), repsMax: s(e.reps_max), rest: s(e.rest_seconds), rir: s(e.target_rir), load: s(e.load_kg), minutes: s(e.duration_min), technique: e.technique ?? "straight", superset: s(e.superset_group), notes: e.notes ?? "" }
+        return { key: k(), code: e.code, name: e.name, primary: r.primary, secondary: r.secondary, pattern: r.pattern, sets: s(e.sets), repsMin: s(e.reps_min), repsMax: s(e.reps_max), rest: s(e.rest_seconds), rir: s(e.target_rir), load: s(e.load_kg), minutes: s(e.duration_min), tempo: e.tempo ?? "", technique: e.technique ?? "straight", setScheme: e.set_scheme ?? null, superset: s(e.superset_group), notes: e.notes ?? "" }
       }),
     })),
   }
 }
 
-export const emptyPlan = (): EPlan => ({ id: null, name: "", goal: "hypertrophy", split: "", coach: "", daysPerWeek: "3", notes: "", active: true, days: [{ key: k(), label: "Giorno A", dow: "", focus: "", exercises: [] }] })
+export const emptyPlan = (): EPlan => ({ id: null, name: "", goal: "hypertrophy", split: "", coach: "", daysPerWeek: "3", validFrom: null, validTo: null, notes: "", active: true, days: [{ key: k(), id: null, label: "Giorno A", dow: "", focus: "", exercises: [] }] })
 
 function toPayload(p: EPlan): PlanPayload {
   return {
@@ -139,11 +153,14 @@ function toPayload(p: EPlan): PlanPayload {
     split: p.split.trim() || null,
     coach: p.coach.trim() || null,
     days_per_week: n(p.daysPerWeek),
+    valid_from: p.validFrom,
+    valid_to: p.validTo,
     notes: p.notes.trim() || null,
     is_active: p.active,
     days: p.days
       .filter((d) => d.label.trim())
       .map((d) => ({
+        id: d.id ?? undefined,
         label: d.label.trim(),
         day_of_week: n(d.dow),
         focus: d.focus.trim() || null,
@@ -163,7 +180,9 @@ function toPayload(p: EPlan): PlanPayload {
             target_rir: n(e.rir),
             load_kg: n(e.load),
             duration_min: n(e.minutes),
+            tempo: e.tempo.trim() || null,
             technique: e.technique,
+            set_scheme: e.setScheme,
             superset_group: n(e.superset),
             notes: e.notes.trim() || null,
           }
@@ -174,6 +193,8 @@ function toPayload(p: EPlan): PlanPayload {
 
 /** Editor completo della scheda: giorni, esercizi, serie, tecniche, superserie. */
 export function PlanEditor({ open, onOpenChange, initial, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; initial: EPlan | null; onSaved?: (id: string) => void }) {
+  const { data: profile } = useProfile()
+  const figure = profile?.sex === "female" ? "female" : "male"
   const save = useSaveTrainingPlan()
   const [plan, setPlan] = useState<EPlan>(emptyPlan)
   const [dayIdx, setDayIdx] = useState(0)
@@ -204,7 +225,7 @@ export function PlanEditor({ open, onOpenChange, initial, onSaved }: { open: boo
       ...d,
       exercises: [
         ...d.exercises,
-        { key: k(), code: p.code, name: p.name, primary: p.primary, secondary: p.secondary, pattern: p.pattern, sets: cardio ? "" : "3", repsMin: cardio ? "" : strength ? "6" : "10", repsMax: cardio ? "" : strength ? "8" : "12", rest: cardio ? "" : strength ? "150" : "90", rir: cardio ? "" : "2", load: "", minutes: cardio ? "20" : "", technique: "straight", superset: "", notes: "" },
+        { key: k(), code: p.code, name: p.name, primary: p.primary, secondary: p.secondary, pattern: p.pattern, sets: cardio ? "" : "3", repsMin: cardio ? "" : strength ? "6" : "10", repsMax: cardio ? "" : strength ? "8" : "12", rest: cardio ? "" : strength ? "150" : "90", rir: cardio ? "" : "2", load: "", minutes: cardio ? "20" : "", tempo: "", technique: "straight", setScheme: null, superset: "", notes: "" },
       ],
     }))
   }
@@ -301,7 +322,7 @@ export function PlanEditor({ open, onOpenChange, initial, onSaved }: { open: boo
               <button
                 type="button"
                 onClick={() => {
-                  setPlan((p) => ({ ...p, days: [...p.days, { key: k(), label: `Giorno ${String.fromCharCode(65 + p.days.length)}`, dow: "", focus: "", exercises: [] }] }))
+                  setPlan((p) => ({ ...p, days: [...p.days, { key: k(), id: null, label: `Giorno ${String.fromCharCode(65 + p.days.length)}`, dow: "", focus: "", exercises: [] }] }))
                   setDayIdx(plan.days.length)
                 }}
                 className="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-dashed px-3 text-sm text-muted-foreground"
@@ -325,7 +346,7 @@ export function PlanEditor({ open, onOpenChange, initial, onSaved }: { open: boo
                   <Input aria-label="Focus del giorno" placeholder="Focus (es. petto e tricipiti)" value={day.focus} onChange={(e) => setDay((d) => ({ ...d, focus: e.target.value }))} className="h-10 rounded-xl" />
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" className="size-10 rounded-xl" aria-label="Duplica giorno" onClick={() => {
-                      setPlan((p) => ({ ...p, days: [...p.days, { ...day, key: k(), label: `${day.label} (copia)`, exercises: day.exercises.map((e) => ({ ...e, key: k() })) }] }))
+                      setPlan((p) => ({ ...p, days: [...p.days, { ...day, id: null, key: k(), label: `${day.label} (copia)`, exercises: day.exercises.map((e) => ({ ...e, key: k() })) }] }))
                       setDayIdx(plan.days.length)
                     }}>
                       <Copy className="size-4" />
@@ -345,7 +366,7 @@ export function PlanEditor({ open, onOpenChange, initial, onSaved }: { open: boo
                     <div key={e.key} className="surface-inset rounded-2xl p-3">
                       <div className="flex items-start gap-3">
                         <div className="h-16 w-8 shrink-0">
-                          <MuscleFigure primary={(e.primary as never) ?? null} secondary={e.secondary as never} />
+                          <MuscleFigure primary={(e.primary as never) ?? null} secondary={e.secondary as never} figure={figure} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">
@@ -381,6 +402,11 @@ export function PlanEditor({ open, onOpenChange, initial, onSaved }: { open: boo
                             Recupero
                             <NativeSelect value={e.rest} onChange={(x) => setEx(e.key, { rest: x.target.value })} className="h-9">
                               <option value="">—</option>
+                              {e.rest && !RESTS.includes(Number(e.rest)) && (
+                                <option value={e.rest}>
+                                  {Math.floor(Number(e.rest) / 60)}:{String(Number(e.rest) % 60).padStart(2, "0")}
+                                </option>
+                              )}
                               {RESTS.map((r) => (
                                 <option key={r} value={r}>
                                   {Math.floor(r / 60)}:{String(r % 60).padStart(2, "0")}

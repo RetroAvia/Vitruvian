@@ -10,19 +10,24 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
-import { ACTIVITY_LEVELS, SEX_LABELS } from "@/config/constants"
+import { ACTIVITY_LEVELS, MEDICAL_KIND_LABELS, MEDICAL_OUTCOME_LABELS, SEX_LABELS, SUPPLEMENT_FORM_LABELS, SUPPLEMENT_FREQUENCY_LABELS } from "@/config/constants"
 import { computeDelta, type DeltaBase } from "@/features/biometrics/engine/deltas"
 import { computeGoals } from "@/features/biometrics/engine/goals"
 import { METRICS, type MetricKey } from "@/features/biometrics/engine/metrics"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
+import { useHealthDays } from "@/features/health/api/health"
+import { summarizeHealth } from "@/features/health/engine/health"
 import { useLabResults } from "@/features/labs/api/labs"
 import { derivedFlag } from "@/features/labs/engine/derived"
 import { analyzeLabs } from "@/features/labs/engine/report"
 import { FLAG_LABELS } from "@/features/labs/engine/status"
+import { useMedicalReports } from "@/features/medical/api/medical"
 import { useDietPlans, useMealLogs, usePlanTree } from "@/features/nutrition/api/nutrition"
 import { adherenceScore, adherenceSeries } from "@/features/nutrition/engine/adherence"
 import { energyBalance, perKg } from "@/features/nutrition/engine/balance"
 import { dayForDate, dayTotals } from "@/features/nutrition/engine/totals"
+import { useSkincareProducts, useSkincareRoutines } from "@/features/skincare/api/skincare"
+import { useSupplements } from "@/features/supplements/api/supplements"
 import { MUSCLES } from "@/features/training/engine/catalog"
 import { useTraining } from "@/features/training/hooks/use-training"
 import { GOAL_LABELS } from "@/features/training/types"
@@ -30,7 +35,7 @@ import { formatDate, formatNumber, formatSigned, isNum, shiftISO, todayISO } fro
 import { cn } from "@/lib/utils"
 import type { Checkup } from "@/types/domain"
 
-const ROWS: MetricKey[] = ["weight", "fat_pct", "fat_kg", "ffm", "bmr", "tbw_pct", "visceral", "waist", "abdomen", "chest", "arm", "thigh", "ffmi", "whtr"]
+const ROWS: MetricKey[] = ["weight", "fat_pct", "fat_kg", "ffm", "bmr", "tbw_pct", "visceral", "waist", "abdomen", "hips", "chest", "arm", "thigh", "ffmi", "whtr", "whr"]
 const BASES: DeltaBase[] = ["previous", "segment", "baseline"]
 
 function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
@@ -54,6 +59,117 @@ export function ReportView() {
   const NOTES_KEY = `vitruvian-report-questions:${user.id}`
   const logsQ = useMealLogs(from)
   const { report: training } = useTraining()
+  const supplementsQ = useSupplements()
+  const medicalQ = useMedicalReports()
+  const healthQ = useHealthDays(14)
+  const skincareRoutQ = useSkincareRoutines()
+  const skincareProdQ = useSkincareProducts()
+
+  const activeSupplements = useMemo(
+    () => (supplementsQ.data ?? []).filter((s) => s.is_active),
+    [supplementsQ.data],
+  )
+  const recentMedical = useMemo(
+    () => [...(medicalQ.data ?? [])].sort((a, b) => b.report_date.localeCompare(a.report_date)).slice(0, 3),
+    [medicalQ.data],
+  )
+  const health14 = useMemo(() => {
+    const sum = summarizeHealth(healthQ.data ?? [], todayISO())
+    if (!sum) return null
+    const avg14 = (arr: Array<number | null>) => {
+      const v = arr.filter((x): x is number => x !== null)
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
+    }
+    const steps = avg14(sum.steps.series14)
+    const kcal = avg14(sum.active_kcal.series14)
+    const sleep = avg14(sum.sleep_min.series14)
+    const hr = avg14(sum.resting_hr.series14)
+    if (steps === null && kcal === null && sleep === null && hr === null) return null
+    return { steps, kcal, sleep, hr }
+  }, [healthQ.data])
+  const activeSkincareRoutines = useMemo(
+    () => (skincareRoutQ.data ?? []).filter((r) => r.is_active),
+    [skincareRoutQ.data],
+  )
+  const activeSkincareActives = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of skincareProdQ.data ?? []) {
+      if (!p.is_active) continue
+      for (const a of p.actives) set.add(a)
+    }
+    return [...set]
+  }, [skincareProdQ.data])
+
+  function buildFullCopyText() {
+    if (!report?.latest) return report?.notes ?? ""
+    const lines: string[] = []
+    lines.push(`VITRUVIAN · REPORT COMPLETO (${formatDate(todayISO(), "long")})`)
+    lines.push(`Atleta: ${profile?.display_name || user.displayName}`)
+    lines.push(`Ultima visita: ${formatDate(report.latest.checkup_date, "long")}`)
+    lines.push("")
+    lines.push("## MISURE E VARIAZIONI")
+    const lBia = report.latestBia ?? report.latest
+    for (const k of ROWS) {
+      const m = METRICS[k]
+      const target = m.bia ? lBia : report.latest
+      const v = m.get(target)
+      if (!isNum(v)) continue
+      const dPrev = computeDelta(report.chronological, report.segments, target, m, "previous")
+      const dStr = dPrev.value !== null ? ` (vs prec: ${formatSigned(dPrev.value, m.digits)}${m.unit ? ` ${m.unit}` : ""})` : ""
+      lines.push(`- ${m.label}: ${formatNumber(v, m.digits)}${m.unit ? ` ${m.unit}` : ""}${dStr}`)
+    }
+    if (nutrition) {
+      lines.push("")
+      lines.push("## ALIMENTAZIONE")
+      lines.push(`- Piano: ${nutrition.plan.name}${nutrition.kcal !== null ? ` (${formatNumber(nutrition.kcal, 0)} kcal)` : ""}`)
+      if (nutrition.proteinKg !== null) lines.push(`- Proteine: ${formatNumber(nutrition.proteinKg, 1)} g/kg`)
+      if (nutrition.adh.score !== null) lines.push(`- Aderenza 14g: ${formatNumber(nutrition.adh.score * 100, 0)}%`)
+    }
+    if (training?.hasData) {
+      lines.push("")
+      lines.push("## ALLENAMENTO")
+      if (training.tree) lines.push(`- Scheda: ${training.tree.plan.name} (${training.plan?.sessionsPerWeek ?? training.tree.days.length} gg/sett.)`)
+      lines.push(`- Media ultime 4 settimane: ${formatNumber(training.logged.sessionsPerWeek, 1)} sessioni/sett.`)
+    }
+    if (labs?.latestDate) {
+      const out = labs.series.filter((s) => s.latest.date === labs.latestDate && (s.latest.flag === "high" || s.latest.flag === "low"))
+      lines.push("")
+      lines.push(`## ANALISI (${formatDate(labs.latestDate, "medium")})`)
+      lines.push(out.length === 0 ? "- Tutto nella norma nei range disponibili." : out.map((s) => `- ${s.name}: ${formatNumber(s.latest.value, s.digits)} ${s.unit} (${FLAG_LABELS[s.latest.flag]})`).join("\n"))
+    }
+    if (activeSupplements.length > 0) {
+      lines.push("")
+      lines.push("## INTEGRATORI ATTIVI")
+      for (const s of activeSupplements) lines.push(`- ${s.name}${s.dose_label ? ` · ${s.dose_label}` : ""} (${SUPPLEMENT_FREQUENCY_LABELS[s.frequency]})`)
+    }
+    if (recentMedical.length > 0) {
+      lines.push("")
+      lines.push("## REFERTI MEDICI RECENTI")
+      for (const m of recentMedical) lines.push(`- ${formatDate(m.report_date, "short")} · ${m.title || MEDICAL_KIND_LABELS[m.kind]} (${MEDICAL_OUTCOME_LABELS[m.outcome]})`)
+    }
+    if (health14) {
+      lines.push("")
+      lines.push("## APPLE SALUTE (MEDIA 14 GIORNI)")
+      const parts = [
+        health14.steps !== null ? `Passi ${formatNumber(health14.steps, 0)}/gg` : null,
+        health14.kcal !== null ? `Kcal attive ${formatNumber(health14.kcal, 0)}/gg` : null,
+        health14.sleep !== null ? `Sonno ${formatNumber(health14.sleep, 1)} h` : null,
+        health14.hr !== null ? `FC riposo ${formatNumber(health14.hr, 0)} bpm` : null,
+      ].filter(Boolean)
+      lines.push(`- ${parts.join(" · ")}`)
+    }
+    if (activeSkincareRoutines.length > 0) {
+      lines.push("")
+      lines.push("## SKINCARE ATTIVA")
+      for (const r of activeSkincareRoutines) lines.push(`- ${r.slot.toUpperCase()} (${r.name}): ${r.steps.map((s) => s.product?.name ?? s.custom_label ?? "Step").join(" → ")}`)
+    }
+    if (questions.trim()) {
+      lines.push("")
+      lines.push("## DOMANDE E NOTE")
+      lines.push(questions.trim())
+    }
+    return lines.join("\n")
+  }
 
   const [questions, setQuestions] = useState("")
   useEffect(() => {
@@ -107,8 +223,8 @@ export function ReportView() {
             variant="outline"
             className="rounded-xl"
             onClick={() => {
-              void navigator.clipboard.writeText(report?.notes ?? "").then(
-                () => toast.success("Testo copiato"),
+              void navigator.clipboard.writeText(buildFullCopyText()).then(
+                () => toast.success("Report completo copiato"),
                 () => toast.error("Copia non riuscita"),
               )
             }}
@@ -348,6 +464,63 @@ export function ReportView() {
                   .map((d) => `${d.name} ${formatNumber(d.points[d.points.length - 1]?.value, d.digits)} (${FLAG_LABELS[derivedFlag(d)].toLowerCase()})`)
                   .join(" · ")}
               </p>
+            )}
+          </Section>
+        )}
+
+        {activeSupplements.length > 0 && (
+          <Section title="Integratori attivi">
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {activeSupplements.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.name}</strong>
+                  {s.dose_label && ` · ${s.dose_label}`} ({SUPPLEMENT_FORM_LABELS[s.form]} · {SUPPLEMENT_FREQUENCY_LABELS[s.frequency]})
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {recentMedical.length > 0 && (
+          <Section title="Referti medici recenti">
+            <ul className="space-y-1">
+              {recentMedical.map((m) => (
+                <li key={m.id}>
+                  {formatDate(m.report_date, "medium")} · <strong>{m.title || MEDICAL_KIND_LABELS[m.kind]}</strong> —{" "}
+                  <span className="text-muted-foreground">{MEDICAL_OUTCOME_LABELS[m.outcome]}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {health14 && (
+          <Section title="Apple Salute (media ultimi 14 giorni)">
+            <p>
+              {[
+                health14.steps !== null ? `Passi ${formatNumber(health14.steps, 0)}/giorno` : null,
+                health14.kcal !== null ? `Calorie attive ${formatNumber(health14.kcal, 0)} kcal/giorno` : null,
+                health14.sleep !== null ? `Sonno ${formatNumber(health14.sleep, 1)} h/notte` : null,
+                health14.hr !== null ? `FC a riposo ${formatNumber(health14.hr, 0)} bpm` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </Section>
+        )}
+
+        {activeSkincareRoutines.length > 0 && (
+          <Section title="Skincare attiva">
+            <ul className="space-y-1">
+              {activeSkincareRoutines.map((r) => (
+                <li key={r.id}>
+                  <strong>{r.slot.toUpperCase()} ({r.name})</strong>:{" "}
+                  {r.steps.map((s) => s.product?.name ?? s.custom_label ?? "Step").join(" → ")}
+                </li>
+              ))}
+            </ul>
+            {activeSkincareActives.length > 0 && (
+              <p className="mt-1.5 text-xs text-muted-foreground">Principi attivi in uso: {activeSkincareActives.join(", ")}</p>
             )}
           </Section>
         )}

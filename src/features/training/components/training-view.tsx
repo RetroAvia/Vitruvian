@@ -15,10 +15,11 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
-import { useTrainingTree } from "../api/training"
+import { useRecentWorkoutDetails, useTrainingTree } from "../api/training"
 import { TECHNIQUES } from "../engine/techniques"
 import { TEMPLATES } from "../engine/templates"
 import { useTraining } from "../hooks/use-training"
+import { useTrainingPhase } from "../hooks/use-training-phase"
 import { useLocalWorkoutState, useWorkoutSession } from "../session/workout-session"
 import type { TrainingDay, WorkoutSummary } from "../types"
 import { ExerciseLibrary } from "./exercise-library"
@@ -50,6 +51,8 @@ export function TrainingView() {
   const user = useSessionUser()
 
   const { report, plans, planId, workouts, isPending, error } = useTraining()
+  const trainingPhase = useTrainingPhase()
+  const recentQ = useRecentWorkoutDetails()
   const [viewPlan, setViewPlan] = useState<string | null>(null)
   // una scheda eliminata non resta selezionata
   const shownPlanId = (viewPlan && plans.some((p) => p.id === viewPlan) ? viewPlan : null) ?? planId ?? plans[0]?.id ?? null
@@ -151,6 +154,25 @@ export function TrainingView() {
 
       {tab === "today" && (
         <div className="animate-page-in space-y-6">
+          {(trainingPhase.recoveryStatus === "fatigued" || trainingPhase.phase === "deload") && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/35 bg-warn/[0.08] px-4 py-3 text-sm shadow-[var(--shadow-card)]"
+            >
+              <div className="space-y-0.5">
+                <p className="font-semibold text-warn">Suggerimento Scarico (Deload)</p>
+                <p className="text-xs text-muted-foreground">
+                  {trainingPhase.fatigueSignals.length > 0
+                    ? `${trainingPhase.fatigueSignals.join(" · ")}. `
+                    : `${trainingPhase.summary} `}
+                  Considera una settimana con −30/40% di serie o RPE 6–7 per recuperare al meglio.
+                </p>
+              </div>
+              <Button asChild size="sm" variant="outline" className="rounded-lg">
+                <Link href="/checkin">Check-in & Periodi</Link>
+              </Button>
+            </div>
+          )}
           {!report.hasData ? (
             <EmptyState
               icon={Dumbbell}
@@ -169,7 +191,7 @@ export function TrainingView() {
             />
           ) : (
             <>
-              <TodayPanel report={report} workouts={workouts} draft={Boolean(draft)} onStart={start} onEdit={edit} onRepeat={repeat} onShowHistory={() => selectTab("history")} onShowAnalysis={() => selectTab("analysis")} />
+              <TodayPanel report={report} workouts={workouts} recent={recentQ.data ?? []} draft={Boolean(draft)} onStart={start} onEdit={edit} onRepeat={repeat} onShowHistory={() => selectTab("history")} onShowAnalysis={() => selectTab("analysis")} />
               <WeeklySummaryCard />
             </>
           )}
