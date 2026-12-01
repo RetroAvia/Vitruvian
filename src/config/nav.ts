@@ -1,7 +1,10 @@
 import {
   Activity,
   Bot,
+  CalendarHeart,
+  Camera,
   ClipboardList,
+  Droplets,
   Dumbbell,
   HeartPulse,
   Lightbulb,
@@ -117,6 +120,27 @@ export const NAV = {
     description: "Riepilogo stampabile per il nutrizionista",
     icon: FileText,
   },
+  checkin: {
+    href: "/checkin",
+    label: "Check-in & Periodi",
+    short: "Check-in",
+    description: "Check-in benessere, festività e ricalibrazione AI",
+    icon: CalendarHeart,
+  },
+  skincare: {
+    href: "/skincare",
+    label: "Skincare",
+    short: "Skincare",
+    description: "Prodotti, routine AM/PM, conflitti attivi e PAO",
+    icon: Droplets,
+  },
+  photos: {
+    href: "/photos",
+    label: "Foto Progressi",
+    short: "Foto",
+    description: "Archivio privato cifrato con confronto prima e dopo",
+    icon: Camera,
+  },
   settings: {
     href: "/settings",
     label: "Impostazioni",
@@ -127,14 +151,14 @@ export const NAV = {
 } satisfies Record<string, NavItem>
 
 export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
-  { label: "Corpo", items: [NAV.dashboard, NAV.body, NAV.checkups, NAV.trends, NAV.training] },
-  { label: "Salute", items: [NAV.labs, NAV.reports, NAV.supplements] },
-  { label: "Alimentazione", items: [NAV.nutrition] },
-  { label: "Strumenti", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
+  { label: "Oggi", items: [NAV.dashboard, NAV.training, NAV.nutrition, NAV.checkin] },
+  { label: "Corpo & Fisico", items: [NAV.body, NAV.checkups, NAV.trends, NAV.photos] },
+  { label: "Salute & Cura", items: [NAV.labs, NAV.reports, NAV.supplements, NAV.skincare] },
+  { label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
 ]
 
 /** Barra inferiore su smartphone: 4 voci + "Altro" (foglio con tutte le sezioni). */
-export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.advice]
+export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.checkin]
 
 export const SETTINGS_ITEM = NAV.settings
 export const ALL_NAV_ITEMS: NavItem[] = Object.values(NAV)

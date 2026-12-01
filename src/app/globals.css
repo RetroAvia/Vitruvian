@@ -32,11 +32,11 @@
   --input: oklch(0.89 0.01 255);
   --ring: oklch(0.55 0.13 215);
 
-  --neon: oklch(0.58 0.13 215);
-  --gain: oklch(0.58 0.15 160);
-  --warn: oklch(0.66 0.16 65);
+  --neon: oklch(0.46 0.14 215);
+  --gain: oklch(0.47 0.14 160);
+  --warn: oklch(0.52 0.15 65);
   --bia: oklch(0.52 0.2 278);
-  --danger: oklch(0.58 0.22 18);
+  --danger: oklch(0.55 0.22 18);
 
   --chart-1: var(--series-1);
   --chart-2: var(--series-2);
@@ -53,7 +53,6 @@
   --sidebar-border: oklch(0.9 0.01 255);
   --sidebar-ring: var(--ring);
 
-  --glow: 0;
   --surface-inset: oklch(0.965 0.005 250);
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 10px 30px -14px rgb(15 23 42 / 0.22);
   --shadow-raised: 0 2px 4px rgb(15 23 42 / 0.06), 0 22px 48px -20px rgb(15 23 42 / 0.32);
@@ -66,7 +65,7 @@
   --series-5: #eda100;
   --chart-surface: #ffffff;
   --chart-grid: #e6e8ee;
-  --chart-axis: #8a8f9c;
+  --chart-axis: #525866;
 }
 
 /* ---------- Tema scuro (default) ---------- */
@@ -175,14 +174,8 @@
   --color-series-4: var(--series-4);
   --color-series-5: var(--series-5);
 
-  --animate-aurora: aurora 22s ease-in-out infinite alternate;
   --animate-pulse-glow: pulse-glow 2.8s ease-in-out infinite;
 
-  @keyframes aurora {
-    0% { transform: translate3d(0, 0, 0) scale(1); }
-    50% { transform: translate3d(4%, -3%, 0) scale(1.08); }
-    100% { transform: translate3d(-3%, 4%, 0) scale(0.96); }
-  }
   @keyframes pulse-glow {
     0%, 100% { opacity: 0.55; }
     50% { opacity: 1; }
@@ -289,9 +282,6 @@
 }
 @utility animate-page-in {
   animation: page-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .animate-page-in { animation: none; }
 }
 
 
@@ -420,20 +410,22 @@
   100% { transform: translate3d(-3%, 4%, 0) scale(0.96); }
 }
 /* Telefoni e tablet: niente sfocatura dietro alle card (lo sfondo è statico, il vetro
-   costerebbe GPU a ogni scroll). Card leggermente più opache, stesso aspetto. */
-@media (max-width: 1023px), (hover: none) {
-  .glass, .glass-raised {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background-color: color-mix(in oklab, var(--card) 94%, transparent);
+   costerebbe GPU a ogni scroll). Dentro @layer utilities così le utility di override restano prioritarie. */
+@layer utilities {
+  @media (max-width: 1023px), (hover: none) {
+    .glass, .glass-raised {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: color-mix(in oklab, var(--card) 94%, transparent);
+    }
+    .glass-strong {
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
   }
-  .glass-strong {
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+  @media (prefers-reduced-transparency: reduce) {
+    .glass, .glass-raised, .glass-strong { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--card); }
   }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .glass, .glass-raised, .glass-strong { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--card); }
 }
 
 /* Liste lunghe: il browser non disegna gli elementi fuori schermo */

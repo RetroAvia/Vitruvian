@@ -46,7 +46,7 @@ export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
 }
 
 /** Codici dei siti di misura principali (measurement_sites.code). */
-export const CORE_SITES = ["waist", "abdomen", "chest", "arm", "thigh"] as const
+export const CORE_SITES = ["waist", "abdomen", "hips", "chest", "arm", "thigh"] as const
 export type CoreSite = (typeof CORE_SITES)[number]
 
 export const LAB_CATEGORY_LABELS: Record<LabCategory, string> = {

@@ -9,6 +9,7 @@ export const GLOSSARY = {
   bmr: "Metabolismo basale: le calorie che consumi a riposo assoluto in 24 ore.",
   tdee: "Total Daily Energy Expenditure: calorie consumate in una giornata tipo = metabolismo basale × livello di attività.",
   whtr: "Rapporto vita/altezza: sotto 0,50 il rischio cardiometabolico è basso. Semplice e più predittivo del BMI.",
+  whr: "Rapporto vita/fianchi (WHR): misura la distribuzione del grasso centrale. Riferimenti ottimali: sotto 0,90 nell'uomo e sotto 0,85 nella donna.",
   bmi: "Indice di massa corporea = peso ÷ altezza². Non distingue tra muscolo e grasso.",
   visceral: "Grasso attorno agli organi addominali. Sulla scala degli impedenziometri 1–12 è nella norma.",
   tbw: "Acqua corporea totale in percentuale del peso. Varia con idratazione, pasti e allenamento.",

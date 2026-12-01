@@ -30,7 +30,8 @@ function text(v: unknown): string | null {
 async function readInput(request: Request): Promise<Partial<Record<Field, string | null>>> {
   const out: Partial<Record<Field, string | null>> = {}
   const url = new URL(request.url)
-  for (const f of FIELDS) if (url.searchParams.has(f)) out[f] = text(url.searchParams.get(f))
+  // il codice personale non si accetta nell'URL (finirebbe nei log del server)
+  for (const f of FIELDS) if (f !== "token" && url.searchParams.has(f)) out[f] = text(url.searchParams.get(f))
   const type = request.headers.get("content-type") ?? ""
   try {
     if (type.includes("application/json")) {

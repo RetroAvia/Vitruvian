@@ -35,6 +35,8 @@ export type Database = {
           height_cm: number | null
           activity_level: Database["public"]["Enums"]["activity_level"]
           goal: string | null
+          training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
+          checkin_cadence_days?: number
           created_at: string
           updated_at: string
         }
@@ -53,6 +55,8 @@ export type Database = {
           height_cm?: number | null
           activity_level?: Database["public"]["Enums"]["activity_level"]
           goal?: string | null
+          training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
+          checkin_cadence_days?: number
           created_at?: string
           updated_at?: string
         }
@@ -71,6 +75,8 @@ export type Database = {
           height_cm?: number | null
           activity_level?: Database["public"]["Enums"]["activity_level"]
           goal?: string | null
+          training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
+          checkin_cadence_days?: number
           created_at?: string
           updated_at?: string
         }
@@ -376,6 +382,7 @@ export type Database = {
           label: string | null
           time_hint: string | null
           notes: string | null
+          alternatives?: Json
           sort_order: number
           created_at: string
           updated_at: string
@@ -388,6 +395,7 @@ export type Database = {
           label?: string | null
           time_hint?: string | null
           notes?: string | null
+          alternatives?: Json
           sort_order?: number
           created_at?: string
           updated_at?: string
@@ -400,7 +408,68 @@ export type Database = {
           label?: string | null
           time_hint?: string | null
           notes?: string | null
+          alternatives?: Json
           sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      diet_recipes: {
+        Row: {
+          id: string
+          user_id: string
+          plan_id: string
+          title: string
+          difficulty: "quick" | "elaborate"
+          prep_minutes: number | null
+          meal_slot: string | null
+          kcal: number | null
+          protein_g: number | null
+          carbs_g: number | null
+          fat_g: number | null
+          ingredients: Json
+          steps: string[]
+          tags: string[]
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          plan_id: string
+          title: string
+          difficulty?: "quick" | "elaborate"
+          prep_minutes?: number | null
+          meal_slot?: string | null
+          kcal?: number | null
+          protein_g?: number | null
+          carbs_g?: number | null
+          fat_g?: number | null
+          ingredients?: Json
+          steps?: string[]
+          tags?: string[]
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          plan_id?: string
+          title?: string
+          difficulty?: "quick" | "elaborate"
+          prep_minutes?: number | null
+          meal_slot?: string | null
+          kcal?: number | null
+          protein_g?: number | null
+          carbs_g?: number | null
+          fat_g?: number | null
+          ingredients?: Json
+          steps?: string[]
+          tags?: string[]
+          notes?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1059,6 +1128,7 @@ export type Database = {
           duration_min: number | null
           superset_group: number | null
           notes: string | null
+          alternatives?: Json
           sort_order: number
           technique: string
           set_scheme: Json | null
@@ -1084,6 +1154,7 @@ export type Database = {
           duration_min?: number | null
           superset_group?: number | null
           notes?: string | null
+          alternatives?: Json
           sort_order?: number
           technique?: string
           set_scheme?: Json | null
@@ -1109,6 +1180,7 @@ export type Database = {
           duration_min?: number | null
           superset_group?: number | null
           notes?: string | null
+          alternatives?: Json
           sort_order?: number
           technique?: string
           set_scheme?: Json | null
@@ -1123,6 +1195,7 @@ export type Database = {
           user_id: string
           workout_date: string
           plan_day_id: string | null
+          plan_id?: string | null
           title: string
           duration_min: number | null
           session_rpe: number | null
@@ -1132,6 +1205,11 @@ export type Database = {
           summary: Json
           total_sets: number
           total_volume: number
+          started_at?: string | null
+          ended_at?: string | null
+          activity_type?: string | null
+          est_active_kcal?: number | null
+          apple_health_synced_at?: string | null
           created_at: string
           updated_at: string
         }
@@ -1140,6 +1218,7 @@ export type Database = {
           user_id?: string
           workout_date: string
           plan_day_id?: string | null
+          plan_id?: string | null
           title?: string
           duration_min?: number | null
           session_rpe?: number | null
@@ -1149,6 +1228,11 @@ export type Database = {
           summary?: Json
           total_sets?: number
           total_volume?: number
+          started_at?: string | null
+          ended_at?: string | null
+          activity_type?: string | null
+          est_active_kcal?: number | null
+          apple_health_synced_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1157,6 +1241,7 @@ export type Database = {
           user_id?: string
           workout_date?: string
           plan_day_id?: string | null
+          plan_id?: string | null
           title?: string
           duration_min?: number | null
           session_rpe?: number | null
@@ -1166,6 +1251,299 @@ export type Database = {
           summary?: Json
           total_sets?: number
           total_volume?: number
+          started_at?: string | null
+          ended_at?: string | null
+          activity_type?: string | null
+          est_active_kcal?: number | null
+          apple_health_synced_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      wellbeing_checkins: {
+        Row: {
+          id: string
+          user_id: string
+          checkin_date: string
+          diet_score: number | null
+          training_score: number | null
+          energy_score: number | null
+          stress_score: number | null
+          sleep_score: number | null
+          mood_trend: "peak" | "good" | "steady" | "tough" | "overwhelmed"
+          context_tags: string[]
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          checkin_date?: string
+          diet_score?: number | null
+          training_score?: number | null
+          energy_score?: number | null
+          stress_score?: number | null
+          sleep_score?: number | null
+          mood_trend?: "peak" | "good" | "steady" | "tough" | "overwhelmed"
+          context_tags?: string[]
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          checkin_date?: string
+          diet_score?: number | null
+          training_score?: number | null
+          energy_score?: number | null
+          stress_score?: number | null
+          sleep_score?: number | null
+          mood_trend?: "peak" | "good" | "steady" | "tough" | "overwhelmed"
+          context_tags?: string[]
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      calendar_periods: {
+        Row: {
+          id: string
+          user_id: string
+          label: string
+          kind: "holiday" | "vacation" | "exams" | "high_stress" | "illness" | "deload" | "peak" | "custom"
+          start_date: string
+          end_date: string
+          pause_streaks: boolean
+          calorie_mode: "normal" | "flexible" | "maintenance" | "pause"
+          training_mode: "normal" | "reduced" | "deload" | "pause"
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          label: string
+          kind?: "holiday" | "vacation" | "exams" | "high_stress" | "illness" | "deload" | "peak" | "custom"
+          start_date: string
+          end_date: string
+          pause_streaks?: boolean
+          calorie_mode?: "normal" | "flexible" | "maintenance" | "pause"
+          training_mode?: "normal" | "reduced" | "deload" | "pause"
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          label?: string
+          kind?: "holiday" | "vacation" | "exams" | "high_stress" | "illness" | "deload" | "peak" | "custom"
+          start_date?: string
+          end_date?: string
+          pause_streaks?: boolean
+          calorie_mode?: "normal" | "flexible" | "maintenance" | "pause"
+          training_mode?: "normal" | "reduced" | "deload" | "pause"
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      skincare_products: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          brand: string | null
+          category: "cleanser" | "toner" | "serum" | "treatment" | "moisturizer" | "spf" | "exfoliant" | "mask" | "eye" | "lip" | "hair" | "other"
+          actives: string[]
+          pao_months: number | null
+          opened_at: string | null
+          is_active: boolean
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          name: string
+          brand?: string | null
+          category?: "cleanser" | "toner" | "serum" | "treatment" | "moisturizer" | "spf" | "exfoliant" | "mask" | "eye" | "lip" | "hair" | "other"
+          actives?: string[]
+          pao_months?: number | null
+          opened_at?: string | null
+          is_active?: boolean
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          brand?: string | null
+          category?: "cleanser" | "toner" | "serum" | "treatment" | "moisturizer" | "spf" | "exfoliant" | "mask" | "eye" | "lip" | "hair" | "other"
+          actives?: string[]
+          pao_months?: number | null
+          opened_at?: string | null
+          is_active?: boolean
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      skincare_routines: {
+        Row: {
+          id: string
+          user_id: string
+          slot: "am" | "pm" | "weekly"
+          name: string
+          is_active: boolean
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          slot: "am" | "pm" | "weekly"
+          name: string
+          is_active?: boolean
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          slot?: "am" | "pm" | "weekly"
+          name?: string
+          is_active?: boolean
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      skincare_routine_steps: {
+        Row: {
+          id: string
+          user_id: string
+          routine_id: string
+          product_id: string | null
+          step_order: number
+          custom_label: string | null
+          frequency: string
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          routine_id: string
+          product_id?: string | null
+          step_order?: number
+          custom_label?: string | null
+          frequency?: string
+          notes?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          routine_id?: string
+          product_id?: string | null
+          step_order?: number
+          custom_label?: string | null
+          frequency?: string
+          notes?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      skincare_logs: {
+        Row: {
+          id: string
+          user_id: string
+          log_date: string
+          am_done: boolean
+          pm_done: boolean
+          skin_feel: number | null
+          irritation: boolean
+          breakout: boolean
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          log_date?: string
+          am_done?: boolean
+          pm_done?: boolean
+          skin_feel?: number | null
+          irritation?: boolean
+          breakout?: boolean
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          log_date?: string
+          am_done?: boolean
+          pm_done?: boolean
+          skin_feel?: number | null
+          irritation?: boolean
+          breakout?: boolean
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      progress_photos: {
+        Row: {
+          id: string
+          user_id: string
+          photo_date: string
+          category: "physique" | "skincare" | "hair" | "other"
+          angle: "front" | "side" | "back" | "face_front" | "face_left" | "face_right" | "crown" | "hairline" | "other"
+          storage_path: string
+          thumb_path: string | null
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          photo_date?: string
+          category: "physique" | "skincare" | "hair" | "other"
+          angle?: "front" | "side" | "back" | "face_front" | "face_left" | "face_right" | "crown" | "hairline" | "other"
+          storage_path: string
+          thumb_path?: string | null
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          photo_date?: string
+          category?: "physique" | "skincare" | "hair" | "other"
+          angle?: "front" | "side" | "back" | "face_front" | "face_left" | "face_right" | "crown" | "hairline" | "other"
+          storage_path?: string
+          thumb_path?: string | null
+          notes?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1266,11 +1644,32 @@ export type Database = {
           ref_low: number | null
           ref_high: number | null
           ref_from_lab: boolean | null
+          flag: Database["public"]["Enums"]["lab_flag"] | null
         }
         Relationships: []
       }
     }
     Functions: {
+      schedule_rest_timer: {
+        Args: { p_id: string; p_fire_at: string }
+        Returns: undefined
+      }
+      generate_health_token: {
+        Args: { p_label?: string | null }
+        Returns: string
+      }
+      pull_unsynced_workouts: {
+        Args: { p_token: string; p_days?: number }
+        Returns: Json
+      }
+      ack_synced_workouts: {
+        Args: { p_token: string; p_ids: string[] }
+        Returns: number
+      }
+      mark_workout_apple_synced: {
+        Args: { p_id: string }
+        Returns: boolean
+      }
       upsert_checkup: {
         Args: { p: Json }
         Returns: string
@@ -1332,12 +1731,16 @@ export type Database = {
         Args: { p: Json }
         Returns: string
       }
+      import_skincare_routine: {
+        Args: { p: Json }
+        Returns: Json
+      }
     }
     Enums: {
       activity_level: "sedentary" | "light" | "moderate" | "active" | "very_active"
       body_side: "none" | "left" | "right"
       data_source: "manual" | "ai_import" | "sheet_import"
-      import_kind: "checkup" | "diet" | "lab" | "medical" | "supplement" | "training"
+      import_kind: "checkup" | "diet" | "lab" | "medical" | "supplement" | "training" | "skincare"
       import_status: "pending" | "applied" | "rejected" | "failed"
       lab_category:
         | "metabolic"
@@ -1402,7 +1805,7 @@ export const Constants = {
       activity_level: ["sedentary", "light", "moderate", "active", "very_active"],
       body_side: ["none", "left", "right"],
       data_source: ["manual", "ai_import", "sheet_import"],
-      import_kind: ["checkup", "diet", "lab", "medical", "supplement", "training"],
+      import_kind: ["checkup", "diet", "lab", "medical", "supplement", "training", "skincare"],
       import_status: ["pending", "applied", "rejected", "failed"],
       lab_category: [
         "metabolic",

@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js"
 import { after } from "next/server"
 
 import { env } from "@/lib/env"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { sendPush, vapidFromEnv } from "@/lib/server/web-push"
 import type { Database } from "@/types/database.types"
 
@@ -41,9 +42,9 @@ export async function POST(request: Request) {
   const endpoint = clip(body.endpoint, 1000)
   // durata relativa: niente problemi se l'orologio del telefono è sbagliato
   const delay = typeof body.delayMs === "number" ? body.delayMs : NaN
-  if (!UUID.test(timerId) || !endpoint || !Number.isFinite(delay)) return Response.json({ error: "Richiesta non valida" }, { status: 400 })
+  if (!UUID.test(timerId) || !endpoint || !Number.isFinite(delay) || delay < 0) return Response.json({ error: "Richiesta non valida" }, { status: 400 })
   if (delay > MAX_DELAY_MS) return Response.json({ error: "Recupero troppo lungo per l'avviso" }, { status: 422 })
-  const at = Date.now() + Math.max(0, delay)
+  const at = Date.now() + delay
 
   const supabase = createClient<Database>(env.supabaseUrl, env.supabaseKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -55,10 +56,18 @@ export async function POST(request: Request) {
   const { data: sub } = await supabase.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("endpoint", endpoint).maybeSingle()
   if (!sub) return Response.json({ error: "Dispositivo non registrato" }, { status: 404 })
 
-  // un solo recupero alla volta: il nuovo sostituisce i precedenti (+15 s, serie successiva…)
-  await supabase.from("rest_timers").delete().eq("user_id", userData.user.id)
-  const { error: insertError } = await supabase.from("rest_timers").insert({ id: timerId, fire_at: new Date(at).toISOString() })
-  if (insertError) return Response.json({ error: insertError.message }, { status: 400 })
+  // un solo recupero alla volta: sostituzione atomica lato DB (fallback su delete+insert se RPC assente)
+  const fireAtIso = new Date(at).toISOString()
+  const { error: schedErr } = await supabase.rpc("schedule_rest_timer" as never, { p_id: timerId, p_fire_at: fireAtIso } as never)
+  if (schedErr) {
+    if (schedErr.code === "42883" || schedErr.code === "PGRST202") {
+      await supabase.from("rest_timers").delete().eq("user_id", userData.user.id)
+      const { error: insertError } = await supabase.from("rest_timers").insert({ id: timerId, fire_at: fireAtIso })
+      if (insertError) return Response.json({ error: insertError.message }, { status: 400 })
+    } else {
+      return Response.json({ error: schedErr.message }, { status: 400 })
+    }
+  }
 
   const message = {
     title: clip(body.title, 80) || "⏱️ Recupero finito",
@@ -67,17 +76,16 @@ export async function POST(request: Request) {
     url: "/training",
   }
 
-  // dopo la risposta: attesa fino alla fine del recupero, poi l'avviso
+  // dopo la risposta: attesa fino alla fine del recupero, poi l'avviso (preferisce service_role, fallback su client autenticato)
   after(async () => {
     const wait = Math.max(0, at - Date.now())
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
-    // timer ancora valido? (cancellato = saltato, modificato o finito con l'app aperta)
-    const anon = createClient<Database>(env.supabaseUrl, env.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } })
-    const { data: valid, error } = await anon.rpc("consume_rest_timer", { p_id: timerId })
+    const serverClient = createAdminClient() ?? supabase
+    const { data: valid, error } = await serverClient.rpc("consume_rest_timer", { p_id: timerId })
     if (error || !valid) return
     try {
       const status = await sendPush(sub, message, keys, 120)
-      if (status === 404 || status === 410) await anon.rpc("drop_push_subscription", { p_endpoint: sub.endpoint })
+      if (status === 404 || status === 410) await serverClient.rpc("drop_push_subscription", { p_endpoint: sub.endpoint })
       else if (status >= 400) console.warn(`[push] invio rifiutato dal servizio push: ${status}`)
     } catch (e) {
       console.warn("[push] servizio push non raggiungibile", e)

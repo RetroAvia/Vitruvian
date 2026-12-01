@@ -22,6 +22,49 @@ export type Profile = Tables<"profiles">
 export type BiaProtocol = Tables<"bia_protocols">
 export type MeasurementSite = Tables<"measurement_sites">
 export type DietPlan = Tables<"diet_plans">
+export type DietRecipeRow = Tables<"diet_recipes">
+
+export interface MealAlternativeItem {
+  food: string
+  quantity?: number | null
+  unit?: string | null
+  kcal?: number | null
+  protein_g?: number | null
+  carbs_g?: number | null
+  fat_g?: number | null
+}
+
+export interface MealAlternative {
+  title: string
+  notes?: string | null
+  kcal?: number | null
+  items: MealAlternativeItem[]
+}
+
+export interface ExerciseAlternative {
+  code?: string | null
+  name: string
+  muscle_focus?: string | null
+  reason?: string | null
+}
+
+export interface RecipeIngredient {
+  food: string
+  quantity?: number | null
+  unit?: string | null
+}
+
+export type DietRecipe = Omit<DietRecipeRow, "ingredients"> & {
+  ingredients: RecipeIngredient[]
+}
+
+export type WellbeingCheckin = Tables<"wellbeing_checkins">
+export type CalendarPeriod = Tables<"calendar_periods">
+export type SkincareProduct = Tables<"skincare_products">
+export type SkincareRoutine = Tables<"skincare_routines">
+export type SkincareRoutineStep = Tables<"skincare_routine_steps">
+export type SkincareLog = Tables<"skincare_logs">
+export type ProgressPhoto = Tables<"progress_photos">
 
 type NonNullableKeys<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> }
 

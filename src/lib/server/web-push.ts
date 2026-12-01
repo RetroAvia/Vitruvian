@@ -74,7 +74,7 @@ export function vapidAuthorization(endpoint: string, keys: VapidKeys, now = Date
 }
 
 /** Servizi push ammessi (niente richieste verso indirizzi arbitrari). */
-const ALLOWED_HOSTS = [/\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /\.googleapis\.com$/, /\.mozilla\.com$/, /\.mozaws\.net$/, /\.notify\.windows\.com$/]
+const ALLOWED_HOSTS = [/\.push\.apple\.com$/, /^(?:fcm|android)\.googleapis\.com$/, /\.mozilla\.com$/, /\.mozaws\.net$/, /\.notify\.windows\.com$/]
 
 export function isAllowedEndpoint(endpoint: string) {
   try {
@@ -103,6 +103,7 @@ export async function sendPush(target: PushTarget, message: unknown, keys: Vapid
     },
     body: new Uint8Array(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   })
   return res.status
 }

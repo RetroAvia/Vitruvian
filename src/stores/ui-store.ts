@@ -32,6 +32,8 @@ interface UiState {
   idleLogoutMinutes: number
   /** Copia locale dei dati per l'avvio istantaneo */
   offlineCache: boolean
+  /** Apri automaticamente il Comando Rapido "Vitruvian Fitness" su iPhone a fine sessione */
+  autoLaunchAppleFitness: boolean
   /** Consigli segnati come "fatto": "utente:id" → data (tornano visibili dopo 30 giorni) */
   dismissedAdvice: Record<string, string>
   toggleSidebar: () => void
@@ -42,6 +44,7 @@ interface UiState {
   setRestSound: (value: boolean) => void
   setIdleLogoutMinutes: (value: number) => void
   setOfflineCache: (value: boolean) => void
+  setAutoLaunchAppleFitness: (value: boolean) => void
   dismissAdvice: (id: string, date: string) => void
   /** ripristina i consigli nascosti dell'utente */
   restoreAdvice: (userId: string) => void
@@ -58,6 +61,7 @@ export const useUiStore = create<UiState>()(
       restSound: true,
       idleLogoutMinutes: 0,
       offlineCache: true,
+      autoLaunchAppleFitness: false,
       dismissedAdvice: {},
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTimeRange: (timeRange) => set({ timeRange }),
@@ -72,6 +76,7 @@ export const useUiStore = create<UiState>()(
       setRestSound: (restSound) => set({ restSound }),
       setIdleLogoutMinutes: (idleLogoutMinutes) => set({ idleLogoutMinutes }),
       setOfflineCache: (offlineCache) => set({ offlineCache }),
+      setAutoLaunchAppleFitness: (autoLaunchAppleFitness) => set({ autoLaunchAppleFitness }),
       dismissAdvice: (id, date) => set((s) => ({ dismissedAdvice: { ...s.dismissedAdvice, [id]: date } })),
       restoreAdvice: (userId) =>
         set((s) => ({ dismissedAdvice: Object.fromEntries(Object.entries(s.dismissedAdvice).filter(([k]) => !k.startsWith(`${userId}:`))) })),

@@ -8,8 +8,18 @@
  */
 import { dehydrate, hydrate, type QueryClient } from "@tanstack/react-query"
 
+import { clearTrainingStorage } from "@/features/training/session/storage"
+import { useUiStore } from "@/stores/ui-store"
+
 const KEY = "vitruvian-cache-v1"
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const USER_SCOPED_PREFIXES = [
+  "vitruvian-report-questions",
+  "vitruvian-coach",
+  "vitruvian-celebrated",
+  "vitruvian-push",
+  "vitruvian-last-activity",
+]
 
 interface Stored {
   userId: string
@@ -34,17 +44,49 @@ export function restoreCache(qc: QueryClient, userId: string) {
 
 export function saveCache(qc: QueryClient, userId: string) {
   try {
-    const state = dehydrate(qc, { shouldDehydrateQuery: (q) => q.state.status === "success" })
+    const state = dehydrate(qc, {
+      shouldDehydrateQuery: (q) =>
+        q.state.status === "success" && !(q.queryKey[0] === "photos" && q.queryKey[1] === "urls"),
+    })
     localStorage.setItem(KEY, JSON.stringify({ userId, savedAt: Date.now(), state } satisfies Stored))
   } catch {
     /* quota piena o storage bloccato: nessun problema, si lavora solo online */
   }
 }
 
-/** Rimuove i dati sanitari dal dispositivo (logout, uscita automatica, opzione disattivata). */
+/** Rimuove solo la cache offline delle pagine/query senza toccare timer o sessioni in corso (es. toggle Avvio istantaneo). */
+export function clearOfflineCacheOnly() {
+  try {
+    localStorage.removeItem(KEY)
+    localStorage.removeItem("vitruvian-sw-warm")
+    navigator.serviceWorker?.controller?.postMessage({ type: "clear" })
+    void caches?.keys().then((names) => Promise.all(names.filter((n) => n.startsWith("vt-pages-")).map((n) => caches.delete(n))))
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Rimuove TUTTI i dati sanitari e preferenze personali dal dispositivo (logout, uscita automatica, cambio account). */
 export function clearLocalData(qc?: QueryClient) {
   try {
     localStorage.removeItem(KEY)
+    localStorage.removeItem("vitruvian-sw-warm")
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i)
+      if (k && USER_SCOPED_PREFIXES.some((p) => k.startsWith(p))) {
+        localStorage.removeItem(k)
+      }
+    }
+    clearTrainingStorage()
+    // Ripristina le preferenze UI condivise per isolare account su dispositivi condivisi
+    localStorage.removeItem("vitruvian-ui")
+    useUiStore.setState({
+      timeRange: "all",
+      idleLogoutMinutes: 0,
+      offlineCache: true,
+      autoLaunchAppleFitness: false,
+      dismissedAdvice: {},
+    })
   } catch {
     /* ignore */
   }
@@ -52,8 +94,8 @@ export function clearLocalData(qc?: QueryClient) {
   // copie delle pagine salvate dal service worker (funzionamento offline)
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: "clear" })
-    localStorage.removeItem("vitruvian-sw-warm")
-    void caches?.delete("vt-pages-v1")
+    navigator.serviceWorker?.controller?.postMessage({ type: "rest-clear" })
+    void caches?.keys().then((names) => Promise.all(names.filter((n) => n.startsWith("vt-pages-")).map((n) => caches.delete(n))))
   } catch {
     /* ignore */
   }
