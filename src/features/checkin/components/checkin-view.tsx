@@ -1,6 +1,7 @@
 "use client"
 
-import { CalendarHeart, Trash2, TriangleAlert } from "lucide-react"
+import { CalendarHeart, Droplets, Trash2, TriangleAlert } from "lucide-react"
+import { toast } from "sonner"
 
 import { useSessionUser } from "@/components/layout/session-user-context"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -8,8 +9,11 @@ import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { analyzeCyclePhase } from "@/features/biometrics/engine/cycle"
 import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
+import { useProfile, useUpdateProfile } from "@/features/profile/api/profile"
 import { formatDate, todayISO } from "@/lib/format"
+import type { Profile } from "@/types/domain"
 
 import { useCalendarPeriods, useCheckins, useDeleteCheckin } from "../api/checkin"
 import { MOOD_TREND_LABELS } from "../engine/recalibration-prompt"
@@ -21,11 +25,26 @@ export function CheckinView() {
   const user = useSessionUser()
   const checkinsQ = useCheckins()
   const periodsQ = useCalendarPeriods()
+  const profileQ = useProfile()
+  const updateProfile = useUpdateProfile()
   const del = useDeleteCheckin()
   const today = todayISO()
   const checkins = checkinsQ.data ?? []
   const periods = periodsQ.data ?? []
   const periodCtx = getActivePeriodContext(today, periods)
+  const pExt = profileQ.data as
+    | (Profile & { cycle_tracking_enabled?: boolean | null; cycle_last_start?: string | null; cycle_length_days?: number | null })
+    | null
+    | undefined
+  const cycleInfo =
+    pExt?.sex === "female"
+      ? analyzeCyclePhase({
+          enabled: pExt.cycle_tracking_enabled,
+          lastStart: pExt.cycle_last_start,
+          lengthDays: pExt.cycle_length_days,
+          today,
+        })
+      : null
 
   const header = (
     <PageHeader
@@ -58,6 +77,46 @@ export function CheckinView() {
     <>
       {header}
       <div className="space-y-6">
+        {pExt?.sex === "female" && pExt.cycle_tracking_enabled && (
+          <GlassCard className="flex flex-wrap items-center justify-between gap-3 border-bia/30 bg-bia/[0.06] p-4">
+            <div className="flex items-start gap-2.5 text-sm">
+              <Droplets className="mt-0.5 size-4 shrink-0 text-bia" />
+              <div>
+                <p className="font-semibold">
+                  {cycleInfo ? cycleInfo.label : "Tracciamento ciclo attivo"}
+                  {cycleInfo?.retentionExpected && (
+                    <span className="ml-2 rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-medium text-warn">
+                      ritenzione idrica attesa
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {cycleInfo
+                    ? cycleInfo.guidance
+                    : "Premi il pulsante qui a fianco il primo giorno di ciclo per sincronizzare le analisi."}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={updateProfile.isPending}
+              onClick={async () => {
+                try {
+                  await updateProfile.mutateAsync({ cycle_last_start: today })
+                  toast.success("Data inizio ciclo aggiornata ad oggi")
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Errore aggiornamento")
+                }
+              }}
+              className="rounded-lg"
+            >
+              <Droplets className="size-3.5 text-bia" />
+              Inizio ciclo oggi
+            </Button>
+          </GlassCard>
+        )}
         <div className="grid gap-6 lg:grid-cols-2">
           <CheckinWizard />
           <div className="space-y-6">

@@ -25,6 +25,7 @@ export const queryKeys = {
     workouts: ["training", "workouts"] as const,
     recent: ["training", "recent"] as const,
     detail: (id: string) => ["training", "detail", id] as const,
+    goals: ["training", "goals"] as const,
   },
   health: {
     allDays: ["health", "days"] as const,
@@ -37,7 +38,9 @@ export const queryKeys = {
     recipes: (id: string) => ["diet", "recipes", id] as const,
     logs: (from: string) => ["diet", "logs", from] as const,
     allLogs: ["diet", "logs"] as const,
+    extras: (from: string) => ["diet", "extras", from] as const,
   },
+  reminders: ["settings", "reminders"] as const,
   checkin: {
     all: ["checkin", "list"] as const,
     periods: ["checkin", "periods"] as const,

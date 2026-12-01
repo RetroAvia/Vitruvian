@@ -65,6 +65,9 @@ export type SkincareRoutine = Tables<"skincare_routines">
 export type SkincareRoutineStep = Tables<"skincare_routine_steps">
 export type SkincareLog = Tables<"skincare_logs">
 export type ProgressPhoto = Tables<"progress_photos">
+export type ExerciseGoal = Tables<"exercise_goals">
+export type ExtraMeal = Tables<"extra_meals">
+export type ReminderPreferences = Tables<"reminder_preferences">
 
 type NonNullableKeys<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> }
 

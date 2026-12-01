@@ -13,6 +13,24 @@
 -- =============================================================================
 begin;
 
+-- Helper MFA riutilizzabile (compatibilità aal2)
+create or replace function public.mfa_satisfied()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select array[(select auth.jwt() ->> 'aal')] <@ (
+    select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+      from auth.mfa_factors
+     where user_id = (select auth.uid()) and status = 'verified'
+  );
+$$;
+
+revoke all on function public.mfa_satisfied() from public, anon;
+grant  execute on function public.mfa_satisfied() to authenticated;
+
 -- -----------------------------------------------------------------------------
 -- 1. Hardening permessi RPC & helper interni
 -- -----------------------------------------------------------------------------
@@ -854,7 +872,6 @@ select
   c.professional,
   c.notes,
   c.source,
-  b.id                                                             as bia_id,
   b.protocol_id,
   bp.name                                                          as protocol_name,
   b.bmr_kcal,

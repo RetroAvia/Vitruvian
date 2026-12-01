@@ -5,6 +5,7 @@
 import { formatDate, formatNumber, formatSigned, isNum } from "@/lib/format"
 import type { Checkup, Profile } from "@/types/domain"
 
+import { analyzeCyclePhase } from "./cycle"
 import { RECOMP_META, type RecompResult } from "./recomposition"
 import { bodyFatBand, ffmiBand, hydrationBand, visceralBand, whtrBand } from "./reference"
 import type { Segment } from "./segments"
@@ -238,6 +239,23 @@ export function buildInsights(input: InsightInput): Insight[] {
       title: "Altezza mancante nel profilo",
       detail: "Impostala per calcolare BMI, FFMI e rapporto vita/altezza.",
     })
+  }
+  if (sex === "female") {
+    const pExt = profile as (Profile & { cycle_tracking_enabled?: boolean | null; cycle_last_start?: string | null; cycle_length_days?: number | null }) | null
+    const cycle = analyzeCyclePhase({
+      enabled: pExt?.cycle_tracking_enabled,
+      lastStart: pExt?.cycle_last_start,
+      lengthDays: pExt?.cycle_length_days,
+      today: input.today,
+    })
+    if (cycle?.retentionExpected) {
+      add({
+        id: "cycle-retention",
+        kind: "info",
+        title: `${cycle.label} · ritenzione idrica attesa`,
+        detail: cycle.guidance,
+      })
+    }
   }
 
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind])

@@ -6,6 +6,7 @@
  */
 import { ACTIVITY_LEVELS, MEAL_SLOT_LABELS, MEDICAL_KIND_LABELS, MEDICAL_OUTCOME_LABELS } from "@/config/constants"
 import type { AdviceInput } from "@/features/advice/engine/advice"
+import { analyzeCyclePhase } from "@/features/biometrics/engine/cycle"
 import { sameSegment } from "@/features/biometrics/engine/segments"
 import { formatMetric, HEALTH_METRICS } from "@/features/health/engine/health"
 import { mealText } from "@/features/nutrition/engine/meal-text"
@@ -16,6 +17,7 @@ import { MUSCLES } from "@/features/training/engine/catalog"
 import { detectTrainingPhase } from "@/features/training/engine/phase"
 import { latestSites, SITE_LABELS } from "@/features/training/engine/physique"
 import { formatDate, formatNumber, isNum } from "@/lib/format"
+import type { Profile } from "@/types/domain"
 
 export interface SnapshotSections {
   body: boolean
@@ -47,6 +49,18 @@ export function buildSnapshot(input: AdviceInput, diet: DayWithMeals[] | null, s
   out.push("## PROFILO")
   out.push(`- Sesso: ${p?.sex === "female" ? "donna" : p?.sex === "male" ? "uomo" : "n.d."} · età: ${bio?.age ?? "n.d."} anni · altezza: ${n(p?.height_cm, 0)} cm`)
   out.push(`- Livello di attività quotidiana: ${p?.activity_level ? ACTIVITY_LEVELS[p.activity_level].label : "n.d."}`)
+  if (p?.sex === "female") {
+    const pExt = p as Profile & { cycle_tracking_enabled?: boolean | null; cycle_last_start?: string | null; cycle_length_days?: number | null }
+    const cycle = analyzeCyclePhase({
+      enabled: pExt.cycle_tracking_enabled,
+      lastStart: pExt.cycle_last_start,
+      lengthDays: pExt.cycle_length_days,
+      today: input.today,
+    })
+    if (cycle) {
+      out.push(`- Fase ciclo: ${cycle.label}${cycle.retentionExpected ? " (possibile ritenzione idrica fisiologica e RPE più alto)" : ""}`)
+    }
+  }
   if (p?.goal) out.push(`- Obiettivo dichiarato: ${p.goal}`)
   const targets = [
     isNum(p?.target_weight_kg) ? `peso ${n(p?.target_weight_kg)} kg` : null,

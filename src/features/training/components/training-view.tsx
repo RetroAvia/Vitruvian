@@ -280,7 +280,13 @@ export function TrainingView() {
             <VolumeCard plan={report.plan} logged={report.logged} />
             <ProportionsCard physique={report.physique} />
           </section>
-          <ProgressCard progress={report.progress} prCodes={prCodes} />
+          <ProgressCard
+            progress={report.progress}
+            prCodes={prCodes}
+            workouts={workouts}
+            planId={planId}
+            planDayIds={report.tree ? new Set(report.tree.days.map((d) => d.id)) : undefined}
+          />
           {report.insights.length > 0 && (
             <GlassCard className="p-4">
               <InsightList insights={report.insights} />

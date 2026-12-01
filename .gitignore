@@ -9,3 +9,6 @@ coverage/
 next-env.d.ts
 .DS_Store
 supabase/.temp/
+.sync/
+.sync-hashes.txt
+Claude outputs/

@@ -34,6 +34,8 @@ interface UiState {
   offlineCache: boolean
   /** Apri automaticamente il Comando Rapido "Vitruvian Fitness" su iPhone a fine sessione */
   autoLaunchAppleFitness: boolean
+  /** Dischi disponibili in palestra (kg) per il calcolatore bilanciere */
+  availablePlates: number[]
   /** Consigli segnati come "fatto": "utente:id" → data (tornano visibili dopo 30 giorni) */
   dismissedAdvice: Record<string, string>
   toggleSidebar: () => void
@@ -45,6 +47,7 @@ interface UiState {
   setIdleLogoutMinutes: (value: number) => void
   setOfflineCache: (value: boolean) => void
   setAutoLaunchAppleFitness: (value: boolean) => void
+  toggleAvailablePlate: (kg: number) => void
   dismissAdvice: (id: string, date: string) => void
   /** ripristina i consigli nascosti dell'utente */
   restoreAdvice: (userId: string) => void
@@ -62,6 +65,7 @@ export const useUiStore = create<UiState>()(
       idleLogoutMinutes: 0,
       offlineCache: true,
       autoLaunchAppleFitness: false,
+      availablePlates: [25, 20, 15, 10, 5, 2.5, 1.25],
       dismissedAdvice: {},
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTimeRange: (timeRange) => set({ timeRange }),
@@ -77,6 +81,13 @@ export const useUiStore = create<UiState>()(
       setIdleLogoutMinutes: (idleLogoutMinutes) => set({ idleLogoutMinutes }),
       setOfflineCache: (offlineCache) => set({ offlineCache }),
       setAutoLaunchAppleFitness: (autoLaunchAppleFitness) => set({ autoLaunchAppleFitness }),
+      toggleAvailablePlate: (kg) =>
+        set((s) => {
+          const cur = s.availablePlates?.length ? s.availablePlates : [25, 20, 15, 10, 5, 2.5, 1.25]
+          const exists = cur.includes(kg)
+          const next = exists ? cur.filter((x) => x !== kg) : [...cur, kg]
+          return { availablePlates: next.length ? next.sort((a, b) => b - a) : cur }
+        }),
       dismissAdvice: (id, date) => set((s) => ({ dismissedAdvice: { ...s.dismissedAdvice, [id]: date } })),
       restoreAdvice: (userId) =>
         set((s) => ({ dismissedAdvice: Object.fromEntries(Object.entries(s.dismissedAdvice).filter(([k]) => !k.startsWith(`${userId}:`))) })),

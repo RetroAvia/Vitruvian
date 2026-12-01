@@ -35,7 +35,7 @@ create index if not exists idx_skincare_products_user on public.skincare_product
 
 drop trigger if exists tg_skincare_products_updated on public.skincare_products;
 create trigger tg_skincare_products_updated before update on public.skincare_products
-  for each row execute function public.set_updated_at();
+  for each row execute function public.tg_set_updated_at();
 
 alter table public.skincare_products enable row level security;
 
@@ -48,8 +48,20 @@ create policy skincare_products_owner_all on public.skincare_products
 drop policy if exists skincare_products_mfa_required on public.skincare_products;
 create policy skincare_products_mfa_required on public.skincare_products
   as restrictive for all to authenticated
-  using ((select public.mfa_satisfied()))
-  with check ((select public.mfa_satisfied()));
+  using ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ))
+  with check ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ));
 
 create table if not exists public.skincare_routines (
   id         uuid primary key default gen_random_uuid(),
@@ -66,7 +78,7 @@ create index if not exists idx_skincare_routines_user on public.skincare_routine
 
 drop trigger if exists tg_skincare_routines_updated on public.skincare_routines;
 create trigger tg_skincare_routines_updated before update on public.skincare_routines
-  for each row execute function public.set_updated_at();
+  for each row execute function public.tg_set_updated_at();
 
 alter table public.skincare_routines enable row level security;
 
@@ -79,8 +91,20 @@ create policy skincare_routines_owner_all on public.skincare_routines
 drop policy if exists skincare_routines_mfa_required on public.skincare_routines;
 create policy skincare_routines_mfa_required on public.skincare_routines
   as restrictive for all to authenticated
-  using ((select public.mfa_satisfied()))
-  with check ((select public.mfa_satisfied()));
+  using ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ))
+  with check ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ));
 
 create table if not exists public.skincare_routine_steps (
   id           uuid primary key default gen_random_uuid(),
@@ -107,8 +131,20 @@ create policy skincare_steps_owner_all on public.skincare_routine_steps
 drop policy if exists skincare_steps_mfa_required on public.skincare_routine_steps;
 create policy skincare_steps_mfa_required on public.skincare_routine_steps
   as restrictive for all to authenticated
-  using ((select public.mfa_satisfied()))
-  with check ((select public.mfa_satisfied()));
+  using ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ))
+  with check ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ));
 
 create table if not exists public.skincare_logs (
   id         uuid primary key default gen_random_uuid(),
@@ -129,7 +165,7 @@ create index if not exists idx_skincare_logs_user_date on public.skincare_logs (
 
 drop trigger if exists tg_skincare_logs_updated on public.skincare_logs;
 create trigger tg_skincare_logs_updated before update on public.skincare_logs
-  for each row execute function public.set_updated_at();
+  for each row execute function public.tg_set_updated_at();
 
 drop trigger if exists tg_skincare_logs_date on public.skincare_logs;
 create trigger tg_skincare_logs_date before insert or update on public.skincare_logs
@@ -146,8 +182,20 @@ create policy skincare_logs_owner_all on public.skincare_logs
 drop policy if exists skincare_logs_mfa_required on public.skincare_logs;
 create policy skincare_logs_mfa_required on public.skincare_logs
   as restrictive for all to authenticated
-  using ((select public.mfa_satisfied()))
-  with check ((select public.mfa_satisfied()));
+  using ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ))
+  with check ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ));
 
 -- Galleria Foto Progressi Privata (solo metadati in DB, file in bucket privato)
 create table if not exists public.progress_photos (
@@ -170,7 +218,7 @@ create index if not exists idx_progress_photos_user_cat_date
 
 drop trigger if exists tg_progress_photos_updated on public.progress_photos;
 create trigger tg_progress_photos_updated before update on public.progress_photos
-  for each row execute function public.set_updated_at();
+  for each row execute function public.tg_set_updated_at();
 
 drop trigger if exists tg_progress_photos_date on public.progress_photos;
 create trigger tg_progress_photos_date before insert or update on public.progress_photos
@@ -187,8 +235,20 @@ create policy progress_photos_owner_all on public.progress_photos
 drop policy if exists progress_photos_mfa_required on public.progress_photos;
 create policy progress_photos_mfa_required on public.progress_photos
   as restrictive for all to authenticated
-  using ((select public.mfa_satisfied()))
-  with check ((select public.mfa_satisfied()));
+  using ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ))
+  with check ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ));
 
 -- -----------------------------------------------------------------------------
 -- RPC import_skincare_routine: importa prodotti + routine AM/PM/weekly
@@ -338,7 +398,13 @@ create policy progress_photos_storage_select on storage.objects
   using (
     bucket_id = 'progress-photos'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and (select public.mfa_satisfied())
+    and (
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  )
   );
 
 drop policy if exists progress_photos_storage_insert on storage.objects;
@@ -347,7 +413,13 @@ create policy progress_photos_storage_insert on storage.objects
   with check (
     bucket_id = 'progress-photos'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and (select public.mfa_satisfied())
+    and (
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  )
   );
 
 drop policy if exists progress_photos_storage_update on storage.objects;
@@ -356,12 +428,24 @@ create policy progress_photos_storage_update on storage.objects
   using (
     bucket_id = 'progress-photos'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and (select public.mfa_satisfied())
+    and (
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  )
   )
   with check (
     bucket_id = 'progress-photos'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and (select public.mfa_satisfied())
+    and (
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  )
   );
 
 drop policy if exists progress_photos_storage_delete on storage.objects;
@@ -370,7 +454,13 @@ create policy progress_photos_storage_delete on storage.objects
   using (
     bucket_id = 'progress-photos'
     and (storage.foldername(name))[1] = (select auth.uid())::text
-    and (select public.mfa_satisfied())
+    and (
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  )
   );
 
 commit;

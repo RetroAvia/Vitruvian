@@ -7,6 +7,7 @@ import {
   Droplets,
   Dumbbell,
   HeartPulse,
+  History,
   Lightbulb,
   Pill,
   FileText,
@@ -141,6 +142,13 @@ export const NAV = {
     description: "Archivio privato cifrato con confronto prima e dopo",
     icon: Camera,
   },
+  timeline: {
+    href: "/timeline",
+    label: "Timeline Progressi",
+    short: "Timeline",
+    description: "Storia mese per mese di visite, foto, record e check-in",
+    icon: History,
+  },
   settings: {
     href: "/settings",
     label: "Impostazioni",
@@ -152,7 +160,7 @@ export const NAV = {
 
 export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   { label: "Oggi", items: [NAV.dashboard, NAV.training, NAV.nutrition, NAV.checkin] },
-  { label: "Corpo & Fisico", items: [NAV.body, NAV.checkups, NAV.trends, NAV.photos] },
+  { label: "Corpo & Fisico", items: [NAV.body, NAV.checkups, NAV.trends, NAV.photos, NAV.timeline] },
   { label: "Salute & Cura", items: [NAV.labs, NAV.reports, NAV.supplements, NAV.skincare] },
   { label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
 ]

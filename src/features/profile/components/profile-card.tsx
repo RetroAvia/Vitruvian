@@ -51,6 +51,8 @@ export function ProfileCard() {
   }, [profileQ.data, reset])
 
   const birth = useWatch({ control, name: "birth_date" })
+  const sex = useWatch({ control, name: "sex" })
+  const cycleEnabled = useWatch({ control, name: "cycle_tracking_enabled" })
   const activity = useWatch({ control, name: "activity_level" })
   const age = ageAt(birth || null, todayISO())
 
@@ -64,6 +66,9 @@ export function ProfileCard() {
         activity_level: v.activity_level,
         training_phase: v.training_phase,
         checkin_cadence_days: v.checkin_cadence_days,
+        cycle_tracking_enabled: v.sex === "female" ? v.cycle_tracking_enabled : false,
+        cycle_last_start: v.sex === "female" && v.cycle_last_start ? v.cycle_last_start : null,
+        cycle_length_days: v.cycle_length_days,
         goal: v.goal.trim() || null,
       })
       reset(profileToFormInput(saved))
@@ -168,6 +173,38 @@ export function ProfileCard() {
                 {...register("goal")}
               />
             </FormField>
+            {sex === "female" && (
+              <div className="surface-inset space-y-3 rounded-xl p-4 sm:col-span-2">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[var(--bia)]"
+                    {...register("cycle_tracking_enabled")}
+                  />
+                  Tracciamento ciclo mestruale e ritenzione idrica (facoltativo)
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  Aiuta Vitruvian e il Coach AI a distinguere +0,5–2 kg di ritenzione premestruale da reali aumenti di grasso o stalli.
+                </p>
+                {cycleEnabled && (
+                  <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                    <FormField id="p-cycle-start" label="Inizio ultimo ciclo" error={errors.cycle_last_start?.message}>
+                      <Input id="p-cycle-start" type="date" className="h-10 rounded-lg" {...register("cycle_last_start")} />
+                    </FormField>
+                    <FormField id="p-cycle-len" label="Durata media (giorni)" error={errors.cycle_length_days?.message}>
+                      <Input
+                        id="p-cycle-len"
+                        type="number"
+                        min={21}
+                        max={45}
+                        className="h-10 rounded-lg"
+                        {...register("cycle_length_days", { valueAsNumber: true })}
+                      />
+                    </FormField>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex justify-end gap-2">
             <Button

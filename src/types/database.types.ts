@@ -37,6 +37,9 @@ export type Database = {
           goal: string | null
           training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
           checkin_cadence_days?: number
+          cycle_tracking_enabled?: boolean
+          cycle_last_start?: string | null
+          cycle_length_days?: number
           created_at: string
           updated_at: string
         }
@@ -57,6 +60,9 @@ export type Database = {
           goal?: string | null
           training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
           checkin_cadence_days?: number
+          cycle_tracking_enabled?: boolean
+          cycle_last_start?: string | null
+          cycle_length_days?: number
           created_at?: string
           updated_at?: string
         }
@@ -77,6 +83,9 @@ export type Database = {
           goal?: string | null
           training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
           checkin_cadence_days?: number
+          cycle_tracking_enabled?: boolean
+          cycle_last_start?: string | null
+          cycle_length_days?: number
           created_at?: string
           updated_at?: string
         }
@@ -1545,6 +1554,114 @@ export type Database = {
           thumb_path?: string | null
           notes?: string | null
           created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      exercise_goals: {
+        Row: {
+          id: string
+          user_id: string
+          exercise_code: string
+          exercise_name: string
+          target_weight_kg: number | null
+          target_reps: number | null
+          target_e1rm: number | null
+          deadline: string | null
+          notes: string | null
+          achieved_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          exercise_code: string
+          exercise_name: string
+          target_weight_kg?: number | null
+          target_reps?: number | null
+          target_e1rm?: number | null
+          deadline?: string | null
+          notes?: string | null
+          achieved_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          exercise_code?: string
+          exercise_name?: string
+          target_weight_kg?: number | null
+          target_reps?: number | null
+          target_e1rm?: number | null
+          deadline?: string | null
+          notes?: string | null
+          achieved_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      extra_meals: {
+        Row: {
+          id: string
+          user_id: string
+          log_date: string
+          label: string
+          est_kcal: number | null
+          is_free_meal: boolean
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          log_date?: string
+          label: string
+          est_kcal?: number | null
+          is_free_meal?: boolean
+          notes?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          log_date?: string
+          label?: string
+          est_kcal?: number | null
+          is_free_meal?: boolean
+          notes?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      reminder_preferences: {
+        Row: {
+          user_id: string
+          supplements_evening: boolean
+          supplements_hour: number
+          skincare_pm: boolean
+          skincare_hour: number
+          checkin_due: boolean
+          updated_at: string
+        }
+        Insert: {
+          user_id?: string
+          supplements_evening?: boolean
+          supplements_hour?: number
+          skincare_pm?: boolean
+          skincare_hour?: number
+          checkin_due?: boolean
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          supplements_evening?: boolean
+          supplements_hour?: number
+          skincare_pm?: boolean
+          skincare_hour?: number
+          checkin_due?: boolean
           updated_at?: string
         }
         Relationships: []

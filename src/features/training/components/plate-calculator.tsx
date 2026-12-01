@@ -4,8 +4,10 @@ import { Disc2 } from "lucide-react"
 import { useState } from "react"
 
 import { cn } from "@/lib/utils"
+import { useUiStore } from "@/stores/ui-store"
 
 export const STANDARD_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25] as const
+export const ALL_PLATE_CHOICES_KG = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5] as const
 
 export const BARBELL_PRESETS = [
   { id: "olympic", label: "20 kg Olimpico", kg: 20 },
@@ -63,6 +65,7 @@ const PLATE_TONE: Record<number, string> = {
   5: "border-border bg-card text-foreground",
   2.5: "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300",
   1.25: "border-border/70 bg-muted text-muted-foreground",
+  0.5: "border-border/60 bg-muted/60 text-muted-foreground",
 }
 
 export function PlateCalculator({
@@ -72,13 +75,15 @@ export function PlateCalculator({
   initialTargetKg: number | null
   sex: "male" | "female" | null
 }) {
+  const availablePlates = useUiStore((s) => s.availablePlates)
   const [barKg, setBarKg] = useState<number>(sex === "female" ? 15 : 20)
   const [targetRaw, setTargetRaw] = useState<string>(
     initialTargetKg && initialTargetKg > 0 ? String(initialTargetKg).replace(".", ",") : "60",
   )
 
   const parsedTarget = Number(targetRaw.replace(",", "."))
-  const calc = computePlatesPerSide(Number.isFinite(parsedTarget) ? parsedTarget : 0, barKg)
+  const platesToUse = availablePlates?.length ? availablePlates : STANDARD_PLATES_KG
+  const calc = computePlatesPerSide(Number.isFinite(parsedTarget) ? parsedTarget : 0, barKg, platesToUse)
 
   return (
     <div className="surface-inset animate-page-in space-y-3 rounded-2xl p-3.5 text-xs">

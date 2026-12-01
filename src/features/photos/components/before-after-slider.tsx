@@ -1,11 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeftRight } from "lucide-react"
+import { ArrowLeftRight, Download } from "lucide-react"
+import { toast } from "sonner"
 
+import { Button } from "@/components/ui/button"
 import { formatDate, formatNumber } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { Checkup, ProgressPhoto } from "@/types/domain"
+
+import { exportBeforeAfterCollage } from "../lib/collage"
 
 interface Props {
   before: ProgressPhoto
@@ -34,9 +38,40 @@ function closestCheckup(dateISO: string, checkups: Checkup[]): Checkup | null {
 
 export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred, checkups }: Props) {
   const [pos, setPos] = useState(50)
+  const [exporting, setExporting] = useState(false)
 
   const cBefore = before.category === "physique" ? closestCheckup(before.photo_date, checkups) : null
   const cAfter = after.category === "physique" ? closestCheckup(after.photo_date, checkups) : null
+
+  const beforeMeta =
+    cBefore?.weight_kg != null
+      ? `${formatNumber(cBefore.weight_kg, 1)} kg${cBefore.fat_mass_pct != null ? ` · ${formatNumber(cBefore.fat_mass_pct, 1)}% MG` : ""}`
+      : undefined
+  const afterMeta =
+    cAfter?.weight_kg != null
+      ? `${formatNumber(cAfter.weight_kg, 1)} kg${cAfter.fat_mass_pct != null ? ` · ${formatNumber(cAfter.fat_mass_pct, 1)}% MG` : ""}`
+      : undefined
+
+  async function handleDownloadCollage() {
+    if (!beforeUrl || !afterUrl || exporting) return
+    setExporting(true)
+    try {
+      await exportBeforeAfterCollage({
+        beforeUrl,
+        afterUrl,
+        beforeLabel: formatDate(before.photo_date),
+        afterLabel: formatDate(after.photo_date),
+        beforeMeta,
+        afterMeta,
+        filename: `vitruvian-${before.category}-${before.photo_date}-vs-${after.photo_date}.png`,
+      })
+      toast.success("Collage Prima/Dopo scaricato (EXIF/GPS rimossi)")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Impossibile generare il collage")
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -45,20 +80,10 @@ export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred,
           <span className="rounded-full border border-border/70 px-2.5 py-0.5 font-medium">
             Prima: {formatDate(before.photo_date)}
           </span>
-          {cBefore?.weight_kg != null && (
-            <span className="text-muted-foreground">
-              {formatNumber(cBefore.weight_kg, 1)} kg
-              {cBefore.fat_mass_pct != null ? ` · ${formatNumber(cBefore.fat_mass_pct, 1)}% MG` : ""}
-            </span>
-          )}
+          {beforeMeta && <span className="text-muted-foreground">{beforeMeta}</span>}
         </div>
         <div className="flex items-center gap-2">
-          {cAfter?.weight_kg != null && (
-            <span className="text-muted-foreground">
-              {formatNumber(cAfter.weight_kg, 1)} kg
-              {cAfter.fat_mass_pct != null ? ` · ${formatNumber(cAfter.fat_mass_pct, 1)}% MG` : ""}
-            </span>
-          )}
+          {afterMeta && <span className="text-muted-foreground">{afterMeta}</span>}
           <span className="rounded-full bg-primary/15 px-2.5 py-0.5 font-medium text-primary">
             Dopo: {formatDate(after.photo_date)}
           </span>
@@ -108,6 +133,20 @@ export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred,
           className="h-2 w-full cursor-pointer accent-primary"
         />
         <span className="text-[11px] text-muted-foreground">Dopo</span>
+      </div>
+
+      <div className="flex justify-center">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!beforeUrl || !afterUrl || exporting}
+          onClick={() => void handleDownloadCollage()}
+          className="rounded-xl"
+        >
+          <Download className="size-3.5" />
+          {exporting ? "Generazione collage..." : "Scarica collage Prima/Dopo (zero EXIF)"}
+        </Button>
       </div>
     </div>
   )

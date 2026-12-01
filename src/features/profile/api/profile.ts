@@ -32,11 +32,14 @@ export function useUpdateProfile() {
         .eq("id", user.id)
         .select("*")
         .single()
-      // Fallback retrocompatibile se training_phase / checkin_cadence_days non sono ancora sul DB
+      // Fallback retrocompatibile se training_phase / checkin_cadence_days / cycle_* non sono ancora sul DB
       if (error?.code === "42703") {
         const rest = { ...patch } as Record<string, unknown>
         delete rest.training_phase
         delete rest.checkin_cadence_days
+        delete rest.cycle_tracking_enabled
+        delete rest.cycle_last_start
+        delete rest.cycle_length_days
         ;({ data, error } = await client
           .from("profiles")
           .update(rest as TablesUpdate<"profiles">)

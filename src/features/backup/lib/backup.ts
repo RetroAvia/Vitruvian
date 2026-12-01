@@ -47,6 +47,9 @@ const TABLES = [
   "skincare_routine_steps",
   "skincare_logs",
   "progress_photos",
+  "exercise_goals",
+  "extra_meals",
+  "reminder_preferences",
 ] as const
 
 type TableName = (typeof TABLES)[number]
@@ -212,14 +215,22 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
     const { data: cur } = await client.from("profiles").select("*").maybeSingle()
     if (cur) {
       const patch: Record<string, unknown> = {}
-      for (const k of ["display_name", "sex", "birth_date", "height_cm", "activity_level", "goal", "target_weight_kg", "target_fat_pct", "target_waist_cm", "target_ffm_kg", "goals_start_date", "target_date"] as const) {
+      for (const k of ["display_name", "sex", "birth_date", "height_cm", "activity_level", "goal", "target_weight_kg", "target_fat_pct", "target_waist_cm", "target_ffm_kg", "goals_start_date", "target_date", "cycle_tracking_enabled", "cycle_last_start", "cycle_length_days"] as const) {
         if ((cur as Record<string, unknown>)[k] == null && (oldProfile as Record<string, unknown>)[k] != null) patch[k] = (oldProfile as Record<string, unknown>)[k]
       }
       if (oldProfile.activity_level && cur.activity_level === "moderate" && oldProfile.activity_level !== "moderate") {
         patch.activity_level = oldProfile.activity_level
       }
       if (Object.keys(patch).length) {
-        const { error: prErr } = await client.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", cur.id)
+        let { error: prErr } = await client.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", cur.id)
+        if (prErr?.code === "42703") {
+          const { cycle_tracking_enabled: _c1, cycle_last_start: _c2, cycle_length_days: _c3, ...fallback } = patch
+          if (Object.keys(fallback).length) {
+            ;({ error: prErr } = await client.from("profiles").update(fallback as TablesUpdate<"profiles">).eq("id", cur.id))
+          } else {
+            prErr = null
+          }
+        }
         if (prErr) throw new Error(`Profilo: ${prErr.message}`)
       }
     }
@@ -559,6 +570,29 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
     const payload = photos.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
     const { error: phErr } = await client.from("progress_photos").upsert(payload, { onConflict: "id" })
     if (phErr && phErr.code !== "42P01" && phErr.code !== "PGRST205") throw new Error(`Foto progressi: ${phErr.message}`)
+  }
+
+  /* 12. Obiettivi esercizi, Pasti extra & Preferenze promemoria */
+  const exGoals = rows<Tables<"exercise_goals">>(b, "exercise_goals")
+  if (exGoals.length) {
+    const payload = exGoals.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: ge } = await client.from("exercise_goals").upsert(payload, { onConflict: "user_id,exercise_code" })
+    if (ge && ge.code !== "42P01" && ge.code !== "PGRST205") throw new Error(`Obiettivi esercizi: ${ge.message}`)
+  }
+  const exMeals = rows<Tables<"extra_meals">>(b, "extra_meals")
+  if (exMeals.length) {
+    const payload = exMeals.map(({ user_id: _u, created_at: _c, ...rest }) => rest)
+    const { error: me } = await client.from("extra_meals").upsert(payload, { onConflict: "id" })
+    if (me && me.code !== "42P01" && me.code !== "PGRST205") throw new Error(`Pasti extra: ${me.message}`)
+  }
+  const remPrefs = rows<Tables<"reminder_preferences">>(b, "reminder_preferences")
+  if (remPrefs.length) {
+    const first = remPrefs[0]
+    if (first) {
+      const { user_id: _u, updated_at: _up, ...rest } = first
+      const { error: re } = await client.from("reminder_preferences").upsert(rest)
+      if (re && re.code !== "42P01" && re.code !== "PGRST205") throw new Error(`Promemoria: ${re.message}`)
+    }
   }
 
   return report

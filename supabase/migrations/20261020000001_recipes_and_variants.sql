@@ -34,7 +34,7 @@ create index if not exists idx_diet_recipes_user_plan
 
 drop trigger if exists tg_diet_recipes_updated on public.diet_recipes;
 create trigger tg_diet_recipes_updated before update on public.diet_recipes
-  for each row execute function public.set_updated_at();
+  for each row execute function public.tg_set_updated_at();
 
 alter table public.diet_recipes enable row level security;
 
@@ -47,8 +47,20 @@ create policy diet_recipes_owner_all on public.diet_recipes
 drop policy if exists diet_recipes_mfa_required on public.diet_recipes;
 create policy diet_recipes_mfa_required on public.diet_recipes
   as restrictive for all to authenticated
-  using ((select public.mfa_satisfied()))
-  with check ((select public.mfa_satisfied()));
+  using ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ))
+  with check ((
+    array[(select auth.jwt() ->> 'aal')] <@ (
+      select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
+        from auth.mfa_factors
+       where user_id = (select auth.uid()) and status = 'verified'
+    )
+  ));
 
 alter table public.meals
   add column if not exists alternatives jsonb not null default '[]'::jsonb;

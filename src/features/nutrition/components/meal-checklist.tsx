@@ -1,17 +1,21 @@
 "use client"
 
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Repeat, X } from "lucide-react"
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat, Trash2, Utensils, X } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/shared/emoji"
 import { GlassCard } from "@/components/shared/glass-card"
+import { Input } from "@/components/ui/input"
 import { MEAL_SLOT_LABELS } from "@/config/constants"
 import { foodEmoji, MEAL_SLOT_EMOJI } from "@/lib/emoji"
 import { formatDate, formatNumber, isNum, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { MealLogStatus } from "@/types/domain"
 import type { MealAlternative } from "@/types/domain"
+
+import { useAddExtraMeal, useDeleteExtraMeal, useExtraMeals } from "../api/extra-meals"
 
 import { mealStructure, mealTotals } from "../engine/totals"
 import type { DayWithMeals, MealItem, MealLog } from "../types"
@@ -45,7 +49,16 @@ interface Props {
 
 export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }: Props) {
   const [openAlt, setOpenAlt] = useState<string | null>(null)
+  const [openExtraForm, setOpenExtraForm] = useState(false)
+  const [extraLabel, setExtraLabel] = useState("")
+  const [extraKcal, setExtraKcal] = useState("")
+  const [extraFree, setExtraFree] = useState(true)
   const today = todayISO()
+  const extrasFrom = minDate ?? shiftISO(today, -30)
+  const extrasQ = useExtraMeals(extrasFrom)
+  const addExtra = useAddExtraMeal(extrasFrom)
+  const delExtra = useDeleteExtraMeal(extrasFrom)
+  const dayExtras = (extrasQ.data ?? []).filter((x) => x.log_date === date)
   const dayLogs = new Map(logs.filter((l) => l.log_date === date).map((l) => [l.meal_id, l.status]))
   const done = day.meals.filter((m) => dayLogs.get(m.id) === "done").length
 
@@ -188,6 +201,97 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
           )
         })}
       </ul>
+
+      {/* Pasto libero / Extra del giorno */}
+      <div className="mt-5 border-t pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <Utensils className="size-3.5 text-bia" />
+            <span>Pasto libero / Extra del giorno</span>
+            {dayExtras.length > 0 && <span className="text-muted-foreground">({dayExtras.length})</span>}
+          </div>
+          <Button type="button" size="sm" variant="outline" className="h-7 rounded-lg text-xs" onClick={() => setOpenExtraForm((v) => !v)}>
+            <Plus className="size-3.5" />
+            {openExtraForm ? "Chiudi" : "Aggiungi extra"}
+          </Button>
+        </div>
+
+        {openExtraForm && (
+          <form
+            className="mt-3 grid gap-2 rounded-xl border bg-background/40 p-3 sm:grid-cols-[1fr_110px_auto]"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!extraLabel.trim()) return
+              const kNum = extraKcal.trim() ? Number(extraKcal) : null
+              try {
+                await addExtra.mutateAsync({
+                  log_date: date,
+                  label: extraLabel,
+                  est_kcal: kNum && Number.isFinite(kNum) && kNum >= 0 ? Math.round(kNum) : null,
+                  is_free_meal: extraFree,
+                })
+                setExtraLabel("")
+                setExtraKcal("")
+                setOpenExtraForm(false)
+                toast.success("Pasto extra registrato")
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Errore registrazione extra")
+              }
+            }}
+          >
+            <Input
+              value={extraLabel}
+              onChange={(e) => setExtraLabel(e.target.value)}
+              placeholder="Es. Pizza con amici, gelato, cena fuori..."
+              required
+            />
+            <Input
+              type="number"
+              min={0}
+              max={6000}
+              value={extraKcal}
+              onChange={(e) => setExtraKcal(e.target.value)}
+              placeholder="kcal (opz.)"
+            />
+            <Button type="submit" size="sm" disabled={addExtra.isPending}>
+              Salva
+            </Button>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-3">
+              <input
+                type="checkbox"
+                checked={extraFree}
+                onChange={(e) => setExtraFree(e.target.checked)}
+                className="size-3.5 accent-[var(--bia)]"
+              />
+              Pasto libero programmato (non penalizza il punteggio di aderenza)
+            </label>
+          </form>
+        )}
+
+        {dayExtras.length > 0 && (
+          <ul className="mt-2.5 space-y-1.5">
+            {dayExtras.map((ex) => (
+              <li key={ex.id} className="surface-inset flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <span className="font-medium">{ex.label}</span>
+                  {ex.est_kcal !== null && <span className="ml-2 tabular text-muted-foreground">· {formatNumber(ex.est_kcal, 0)} kcal</span>}
+                  {ex.is_free_meal && (
+                    <span className="ml-2 rounded-full bg-bia/15 px-2 py-0.5 text-[10px] font-medium text-bia">Pasto libero</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Elimina ${ex.label}`}
+                  onClick={() => delExtra.mutate(ex.id)}
+                  className="rounded p-1 text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </GlassCard>
   )
 }
