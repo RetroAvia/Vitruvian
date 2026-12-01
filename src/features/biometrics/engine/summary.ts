@@ -17,7 +17,9 @@ export function buildSummary(r: BiometricReport, profile: Profile | null): Summa
   const fat = bia && isNum(bia.fat_mass_pct) ? bodyFatBand(bia.fat_mass_pct, profile?.sex ?? null, r.age) : null
   const whtr = r.latest && isNum(r.latest.waist_to_height) ? whtrBand(r.latest.waist_to_height) : null
 
-  const healthy = fat?.band === "optimal" && (whtr === null || whtr.band === "optimal")
+  const hasKnownFat = fat !== null && fat.band !== "unknown"
+  const healthy = (hasKnownFat ? fat.band === "optimal" : false) && (whtr === null || whtr.band === "optimal")
+  const whtrRisk = whtr !== null && (whtr.band === "elevated" || whtr.band === "high")
   const issue = r.lastRecomp && (r.lastRecomp.tone === "bad" || r.lastRecomp.tone === "warn")
 
   let headline = "Ecco dove sei oggi"
@@ -28,14 +30,14 @@ export function buildSummary(r: BiometricReport, profile: Profile | null): Summa
   } else if (healthy && issue) {
     headline = "Valori in salute, ma l'ultimo periodo va corretto"
     tone = "warn"
-  } else if (fat && fat.band !== "optimal") {
+  } else if ((hasKnownFat && fat.band !== "optimal") || whtrRisk) {
     headline = "Ci sono margini di miglioramento"
     tone = "warn"
   }
 
   if (bia && isNum(bia.fat_mass_pct)) {
     sentences.push(
-      `Massa grassa al ${formatNumber(bia.fat_mass_pct, 1)}% (${fat?.label.toLowerCase()})${
+      `Massa grassa al ${formatNumber(bia.fat_mass_pct, 1)}%${hasKnownFat ? ` (${fat.label.toLowerCase()})` : ""}${
         isNum(r.latest?.waist_to_height) ? `, vita/altezza ${formatNumber(r.latest?.waist_to_height, 2)}` : ""
       }.`,
     )

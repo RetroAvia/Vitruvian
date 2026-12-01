@@ -9,6 +9,53 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 
+export function BridgeModeToggle({
+  mode,
+  onChange,
+  optimizeHint,
+}: {
+  mode: "faithful" | "optimize"
+  onChange: (m: "faithful" | "optimize") => void
+  optimizeHint: string
+}) {
+  return (
+    <GlassCard className="p-4">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Modalità di importazione</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          aria-pressed={mode === "optimize"}
+          onClick={() => onChange("optimize")}
+          className={cn(
+            "rounded-xl p-3 text-left ring-1 ring-inset transition-colors",
+            mode === "optimize" ? "bg-neon/10 ring-neon/50" : "ring-border hover:bg-accent/40",
+          )}
+        >
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Sparkles className="size-3.5 text-neon" /> Perfeziona &amp; Calibra su Dati Reali
+            <span className="rounded-full bg-neon/15 px-1.5 py-0.5 text-[10px] font-medium text-neon">Consigliato</span>
+          </span>
+          <span className="mt-1 block text-[11px] text-muted-foreground">{optimizeHint}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === "faithful"}
+          onClick={() => onChange("faithful")}
+          className={cn(
+            "rounded-xl p-3 text-left ring-1 ring-inset transition-colors",
+            mode === "faithful" ? "bg-neon/10 ring-neon/50" : "ring-border hover:bg-accent/40",
+          )}
+        >
+          <span className="block text-xs font-semibold text-foreground">Import fedele (1:1)</span>
+          <span className="mt-1 block text-[11px] text-muted-foreground">
+            Trascrive alla lettera il documento ricevuto dal professionista senza modifiche.
+          </span>
+        </button>
+      </div>
+    </GlassCard>
+  )
+}
+
 export function StepCard({
   n,
   title,

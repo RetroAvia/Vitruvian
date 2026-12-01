@@ -26,6 +26,7 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
   /** Secondo passaggio: codice TOTP dell'app di autenticazione. */
   async function onVerify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (code.trim().length !== 6) return
     setPending(true)
     setError(null)
     const client = createClient()
@@ -50,10 +51,13 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
   }
 
   async function cancelMfa() {
-    await createClient().auth.signOut({ scope: "local" })
+    await createClient().auth.signOut({ scope: "local" }).catch(() => undefined)
     setStep("password")
     setCode("")
     setError(null)
+    if (typeof window !== "undefined" && window.location.search.includes("mfa=")) {
+      router.replace(next && next !== "/dashboard" ? `/login?next=${encodeURIComponent(next)}` : "/login")
+    }
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -109,18 +113,19 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               aria-label="Codice di verifica"
               aria-invalid={Boolean(error) || undefined}
+              aria-describedby={error ? "mfa-error" : undefined}
               className="h-12 rounded-xl text-center font-mono text-xl tracking-[0.5em]"
               placeholder="••••••"
             />
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p id="mfa-error" role="alert" className="text-sm text-destructive">
                 {error}
               </p>
             )}
             <Button type="submit" disabled={pending || code.length !== 6} className="h-11 w-full rounded-xl font-semibold">
               {pending ? <LoaderCircle className="size-4 animate-spin" /> : "Verifica"}
             </Button>
-            <button type="button" onClick={() => void cancelMfa()} className="w-full text-center text-xs text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => void cancelMfa()} className="w-full rounded-md py-1 text-center text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               Usa un altro account
             </button>
           </form>

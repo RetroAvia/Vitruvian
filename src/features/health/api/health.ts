@@ -2,20 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import { shiftISO, todayISO } from "@/lib/format"
 import { queryKeys } from "@/lib/query-keys"
 import { createClient } from "@/lib/supabase/client"
 
 import type { HealthDay } from "../engine/health"
 
-/** Tabella non ancora creata (migrazione 0011 da eseguire) → nessun dato invece di un errore. */
+/** Tabella non ancora creata → nessun dato invece di un errore. */
 const missingTable = (code?: string) => code === "42P01" || code === "PGRST205"
 
 export function useHealthDays(days = 90) {
   return useQuery({
-    queryKey: queryKeys.health.days,
+    queryKey: queryKeys.health.days(days),
     staleTime: 10 * 60_000,
     queryFn: async (): Promise<HealthDay[]> => {
-      const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+      const from = shiftISO(todayISO(), -days)
       const { data, error } = await createClient()
         .from("health_daily")
         .select("day, steps, active_kcal, resting_hr, hrv_ms, sleep_min, weight_kg")
@@ -69,12 +70,18 @@ export function useCreateHealthToken() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (): Promise<string> => {
+      const client = createClient()
+      const { data: rpcToken, error: rpcErr } = await client.rpc("generate_health_token" as never)
+      if (!rpcErr && typeof rpcToken === "string" && rpcToken) return rpcToken
+      if (rpcErr && rpcErr.code !== "42883" && rpcErr.code !== "PGRST202") {
+        throw new Error(missingTable(rpcErr.code) ? "Integrazione Salute non ancora attiva sul database." : rpcErr.message)
+      }
       const bytes = crypto.getRandomValues(new Uint8Array(24))
       const token = `vt_${btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`
-      const { error } = await createClient()
+      const { error } = await client
         .from("health_tokens")
         .upsert({ token_hash: await sha256Hex(token), created_at: new Date().toISOString(), last_used_at: null }, { onConflict: "user_id" })
-      if (error) throw new Error(missingTable(error.code) ? "Esegui prima la migrazione 20261016000001_push_health.sql su Supabase." : error.message)
+      if (error) throw new Error(missingTable(error.code) ? "Integrazione Salute non ancora attiva sul database." : error.message)
       return token
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.health.link }),
@@ -93,6 +100,6 @@ export function useDisconnectHealth() {
         if (e2) throw new Error(e2.message)
       }
     },
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: queryKeys.health.link }), qc.invalidateQueries({ queryKey: queryKeys.health.days })]),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: queryKeys.health.link }), qc.invalidateQueries({ queryKey: queryKeys.health.allDays })]),
   })
 }

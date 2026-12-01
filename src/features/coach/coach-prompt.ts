@@ -8,7 +8,11 @@ import { EXERCISES, MUSCLES, PATTERN_LABELS } from "@/features/training/engine/c
 import { TECHNIQUES } from "@/features/training/engine/techniques"
 import { GOAL_LABELS } from "@/features/training/types"
 
+import { isNum } from "@/lib/format"
+import type { Sex } from "@/types/domain"
+
 export type CoachTarget = "training" | "diet" | "both"
+export type CoachConsultMode = "interview" | "direct"
 
 export interface TrainingPrefs {
   goal: string
@@ -54,13 +58,20 @@ const DOW = ["", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "s
 export const DEFAULT_TRAINING: TrainingPrefs = { goal: "hypertrophy", level: "intermediate", days: 3, preferredDays: [], minutes: 60, place: "gym", focus: [], avoid: "", cardio: "light", techniques: true, variants: true, notes: "" }
 export const DEFAULT_DIET: DietPrefs = { goal: "maintain", kcal: null, protein: null, meals: 5, style: "mediterranean", intolerances: [], avoid: "", likes: "", cooking: "normal", structure: "train_rest", alternatives: 2, notes: "" }
 
-/** Calorie e proteine suggerite dall'app (TDEE della BIA ± obiettivo). */
-export function suggestedTargets(tdee: number | null, weight: number | null, goal: DietPrefs["goal"]) {
+/** Calorie e proteine suggerite dall'app (TDEE della BIA ± obiettivo; proteine preferibilmente su FFM se disponibile). */
+export function suggestedTargets(tdee: number | null, weight: number | null, goal: DietPrefs["goal"], ffm?: number | null) {
   const factor = { lose: 0.82, maintain: 1, gain: 1.08, recomp: 0.95 }[goal]
-  const proteinPerKg = { lose: 2.0, maintain: 1.6, gain: 1.8, recomp: 2.0 }[goal]
+  let protein: number | null = null
+  if (isNum(ffm) && ffm > 25) {
+    const gPerFfm = { lose: 2.3, maintain: 2.0, gain: 2.2, recomp: 2.3 }[goal]
+    protein = Math.round(ffm * gPerFfm)
+  } else if (isNum(weight) && weight > 0) {
+    const proteinPerKg = { lose: 2.0, maintain: 1.6, gain: 1.8, recomp: 2.0 }[goal]
+    protein = Math.round(weight * proteinPerKg)
+  }
   return {
     kcal: tdee ? Math.round((tdee * factor) / 10) * 10 : null,
-    protein: weight ? Math.round(weight * proteinPerKg) : null,
+    protein,
   }
 }
 
@@ -75,7 +86,7 @@ function trainingSection(t: TrainingPrefs): string {
 - Dove: ${PLACE_LABELS[t.place]}
 - Cardio: ${CARDIO_LABELS[t.cardio]}
 ${t.focus.length ? `- Distretti da privilegiare: ${t.focus.join(", ")}\n` : ""}${t.avoid.trim() ? `- PROBLEMI / ESERCIZI DA EVITARE (rispettalo sempre, proponi alternative sicure): ${t.avoid.trim()}\n` : ""}- Tecniche avanzate (piramide, drop set, rest-pause…): ${t.techniques ? "sì, dove hanno senso" : "no, solo serie classiche"}
-${t.variants ? "- Per ogni esercizio indica in \"notes\" 1–2 VARIANTI equivalenti (es. \"Varianti: leg press, hack squat\") da usare se l'attrezzo è occupato o dà fastidio.\n" : ""}${t.notes.trim() ? `- Note: ${t.notes.trim()}\n` : ""}
+${t.variants ? "- Per ogni esercizio compila \"alternatives\" con 1–2 varianti specifiche (soprattutto per i distretti carenti o se l'attrezzo è occupato).\n" : ""}${t.notes.trim() ? `- Note: ${t.notes.trim()}\n` : ""}
 ### SCHEDA — FORMATO JSON (blocco \`\`\`json)
 {
   "schema": "vitruvian.training.v1",
@@ -93,7 +104,10 @@ ${t.variants ? "- Per ogni esercizio indica in \"notes\" 1–2 VARIANTI equivale
         "exercises": [
           { "code": "back_squat", "name": "Squat con bilanciere", "muscle_primary": "quads", "muscles_secondary": ["glutes"], "pattern": "squat",
             "sets": 4, "reps_min": 6, "reps_max": 10, "target_rir": 2, "rest_seconds": 120, "tempo": null, "load_kg": null, "duration_min": null,
-            "superset_group": null, "notes": "Varianti: leg press, goblet squat", "technique": "straight", "set_scheme": null }
+            "superset_group": null, "notes": null, "technique": "straight", "set_scheme": null,
+            "alternatives": [
+              { "code": "leg_press", "name": "Leg press", "muscle_focus": "Quadricipiti / stabilità schiena", "reason": "Se il rack è occupato o affaticamento lombare" }
+            ] }
         ] }
     ]
   },
@@ -120,7 +134,7 @@ function dietSection(d: DietPrefs): string {
 - Stile alimentare: ${STYLE_LABELS[d.style]}
 ${d.intolerances.length ? `- INTOLLERANZE / ALLERGIE (escludi del tutto): ${d.intolerances.join(", ")}\n` : ""}${d.avoid.trim() ? `- Alimenti da NON usare: ${d.avoid.trim()}\n` : ""}${d.likes.trim() ? `- Alimenti graditi da includere: ${d.likes.trim()}\n` : ""}- Tempo per cucinare: ${COOKING_LABELS[d.cooking]}
 - Struttura: ${STRUCTURE_LABELS[d.structure]}
-- VARIANTI: per ogni pasto prevedi ${d.alternatives > 1 ? `${d.alternatives} alternative intercambiabili per l'alimento principale (stesso "alternative_group"), con calorie simili` : "una sola opzione"}
+- VARIANTI E RICETTE: per ogni pasto prevedi ${d.alternatives > 1 ? `${d.alternatives} alternative intercambiabili per l'alimento principale (stesso "alternative_group") e almeno 1 variante completa in "alternatives" a pari calorie/proteine` : "una sola opzione"} + in "recipes" aggiungi 3 ricette "quick" (≤15 min) e 2 "elaborate" in linea coi macro.
 ${d.notes.trim() ? `- Note: ${d.notes.trim()}\n` : ""}
 ### DIETA — FORMATO JSON (blocco \`\`\`json)
 {
@@ -134,12 +148,26 @@ ${d.notes.trim() ? `- Note: ${d.notes.trim()}\n` : ""}
     { "day_of_week": null, "label": "Giorno di allenamento",
       "meals": [
         { "slot": "breakfast", "label": "Colazione", "time": "07:30", "notes": null,
+          "alternatives": [
+            { "title": "Alternativa salata toast e uova", "kcal": 370, "notes": "Pronta in 8 min",
+              "items": [{ "food": "Pane integrale", "quantity": 60, "unit": "g", "kcal": 145, "protein_g": 5.5, "carbs_g": 25, "fat_g": 1.7 }] }
+          ],
           "items": [
             { "food": "Yogurt greco 0%", "quantity": 170, "unit": "g", "kcal": 99, "protein_g": 17, "carbs_g": 6, "fat_g": 0.7, "fiber_g": 0, "alternative_group": null, "notes": null },
             { "food": "Fiocchi d'avena", "quantity": 40, "unit": "g", "kcal": 150, "protein_g": 5.4, "carbs_g": 24.4, "fat_g": 2.8, "fiber_g": 4, "alternative_group": 1, "notes": null },
             { "food": "Pane integrale", "quantity": 50, "unit": "g", "kcal": 121, "protein_g": 4.6, "carbs_g": 21, "fat_g": 1.4, "fiber_g": 3.4, "alternative_group": 1, "notes": null }
           ] }
       ] }
+  ],
+  "recipes": [
+    {
+      "title": "Bowl veloce yogurt e avena",
+      "difficulty": "quick", "prep_minutes": 5, "meal_slot": "breakfast",
+      "kcal": 370, "protein_g": 24, "carbs_g": 45, "fat_g": 6,
+      "ingredients": [{ "food": "Yogurt greco 0%", "quantity": 170, "unit": "g" }],
+      "steps": ["Mescola tutti gli ingredienti in una ciotola."],
+      "tags": ["veloce"], "notes": null
+    }
   ]
 }
 REGOLE DIETA
@@ -150,22 +178,63 @@ REGOLE DIETA
 - I totali di ogni giorno devono rispettare calorie e proteine richieste (±5%).`
 }
 
-export function buildCoachPrompt(opts: { target: CoachTarget; training: TrainingPrefs; diet: DietPrefs; snapshot: string; name: string | null }): string {
+/** FASE 1 (Consulenza attiva): intervista approfondita, VIETATO generare JSON finché l'utente non risponde. */
+export function buildCoachInterviewPrompt(opts: {
+  target: CoachTarget
+  training: TrainingPrefs
+  diet: DietPrefs
+  snapshot: string
+  name: string | null
+  sex: Sex | null
+}): string {
+  const wantT = opts.target !== "diet"
+  const wantD = opts.target !== "training"
+  const what = opts.target === "both" ? "un piano completo (scheda di allenamento + dieta)" : wantT ? "una scheda di allenamento" : "un piano alimentare"
+  const femaleNote =
+    opts.sex === "female"
+      ? "\n- Essendo un profilo femminile, includi domande mirate su: regolarità del ciclo/sintomi e fame premestruale (se rilevante), eventuali stanchezza/carenza di ferro-ferritina, comfort con pesi liberi vs macchine/cavi, gestione progressioni con micro-carichi (<20 kg), focus su glutei/catena posteriore o postura."
+      : ""
+
+  return `Sei un preparatore atletico e nutrizionista sportivo d'élite. Devi progettare ${what} su misura per ${opts.name ? opts.name : "me"} con ZERO margine di errore, partendo dal dossier reale qui sotto e dalle preferenze iniziali.
+
+REGOLA ASSOLUTA DI QUESTA FASE 1
+- **NON generare ancora la dieta, NON generare ancora la scheda e NON scrivere alcun blocco JSON.**
+- Prima di proporre qualunque piano, agisci come un consulente in studio: individua TUTTE le informazioni mancanti, ambiguità, rischi di non-aderenza o dettagli pratici che farebbero la differenza tra un piano generico e uno perfetto.
+- Fammi un elenco chiaro e numerato di **10–15 domande mirate e facili da rispondere** (raggruppate per area), spiegando in 1 riga cosa hai già notato dai miei dati.${femaleNote}
+
+AREE DA APPROFONDIRE OBBLIGATORIAMENTE
+${wantT ? `- Allenamento richiesto (${GOAL_LABELS[opts.training.goal] ?? opts.training.goal}, ${opts.training.days} gg/sett, ${opts.training.minutes} min, ${PLACE_LABELS[opts.training.place]}): attrezzatura esatta disponibile, eventuali fastidi articolari/lombari/spalle, esercizi preferiti o odiati, esperienza tecnica sui fondamentali, orario tipico di allenamento.` : ""}
+${wantD ? `- Nutrizione richiesta (${DIET_GOAL_LABELS[opts.diet.goal]}, ${opts.diet.meals} pasti, stile ${STYLE_LABELS[opts.diet.style]}): orari reali di sveglia/lavoro/studio/sonno, pranzi fuori casa o mensa, budget/tempo spesa, alimenti immancabili e sgraditi, digestione/gonfiore, fame emotiva o serale, quanto spesso preferisce cucinare piatti lampo vs elaborati.` : ""}
+- Stile di vita e recupero: qualità reale del sonno, livello di stress attuale (esami, lavoro, impegni), acqua bevuta, eventuali dubbi su analisi del sangue o visite precedenti.
+
+Chiudi dicendo: "Rispondi pure punto per punto (anche brevemente) e poi incolla il prompt di Fase 2 per generare il piano definitivo."
+
+## PREFERENZE INIZIALI E DOSSIER (Vitruvian)
+${opts.snapshot}`
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+export function buildCoachPrompt(opts: { target: CoachTarget; training: TrainingPrefs; diet: DietPrefs; snapshot: string; name: string | null; afterInterview?: boolean }): string {
   const { target } = opts
   const wantT = target !== "diet"
   const wantD = target !== "training"
   const what = target === "both" ? "una SCHEDA DI ALLENAMENTO e una DIETA coordinate tra loro" : wantT ? "una SCHEDA DI ALLENAMENTO" : "una DIETA"
 
-  return `Sei un preparatore atletico e nutrizionista sportivo esperto. Crea ${what} su misura per ${opts.name ? opts.name : "me"}, basandoti sui miei dati reali qui sotto.
+  const intro = opts.afterInterview
+    ? `Perfetto, ora che hai tutte le mie risposte dall'intervista di Fase 1 E il mio dossier aggiornato, crea in via definitiva ${what} su misura per ${opts.name ? opts.name : "me"}.`
+    : `Sei un preparatore atletico e nutrizionista sportivo esperto. Crea ${what} su misura per ${opts.name ? opts.name : "me"}, basandoti sui miei dati reali qui sotto.`
+
+  return `${intro}
 
 COME LAVORARE
-1. Leggi con attenzione i dati: composizione corporea, circonferenze, analisi del sangue, referti e allenamento attuale. Tienine conto (es. valori fuori range → scelte alimentari adatte; distretti carenti → più volume; problemi indicati → esercizi alternativi).
-2. Usa principi aggiornati e prudenti: volume 10–20 serie/settimana per gruppo muscolare, progressione graduale, recuperi adeguati; deficit/surplus calorici moderati, proteine adeguate, cibi veri e vari.
+1. Leggi con attenzione i dati: composizione corporea, confronto visita-su-visita, analisi del sangue, referti e allenamento attuale. Tienine conto (es. valori fuori range → scelte alimentari adatte; distretti carenti → più volume + varianti focus; problemi indicati → esercizi alternativi sicuri).
+2. Usa principi aggiornati e prudenti: volume 10–20 serie/settimana per gruppo muscolare, progressione graduale con carichi accessibili anche a micro-incrementi, recuperi adeguati; deficit/surplus calorici sostenibili, proteine adeguate, cibi veri, varianti e ricette realistiche.
 3. Non dare diagnosi mediche: se un dato richiede il medico, scrivilo nelle "notes".
 4. ${target === "both" ? "Coordina le due cose: nella dieta i giorni di allenamento hanno più carboidrati attorno alla seduta." : "Resta nei limiti richiesti."}
 
 FORMATO DI USCITA — OBBLIGATORIO
-- Rispondi SOLO con ${target === "both" ? "DUE blocchi ```json: prima la scheda (schema vitruvian.training.v1), poi la dieta (schema vitruvian.diet.v1)" : "UN blocco ```json"}, senza altro testo, senza commenti, senza riferimenti alle fonti tipo [cite].
+- Puoi aggiungere un breve riepilogo iniziale di 4–6 righe con le scelte chiave, poi emetti ${target === "both" ? "DUE blocchi ```json distinti: prima la scheda (schema vitruvian.training.v1), poi la dieta (schema vitruvian.diet.v1)" : "UN blocco ```json"} perfettamente validi.
 - Numeri con il PUNTO decimale. JSON valido (nessuna virgola finale).
 
 ${wantT ? trainingSection(opts.training) : ""}

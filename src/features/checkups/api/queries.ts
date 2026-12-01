@@ -45,7 +45,7 @@ export function useBiaProtocols() {
       const { data, error } = await createClient()
         .from("bia_protocols")
         .select("*")
-        .order("active_from", { ascending: false, nullsFirst: true })
+        .order("active_from", { ascending: false, nullsFirst: false })
       if (error) throw new Error(error.message)
       return data ?? []
     },

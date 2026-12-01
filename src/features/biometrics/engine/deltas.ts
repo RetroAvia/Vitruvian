@@ -48,15 +48,15 @@ export function computeDelta(
   if (earlier.length === 0) return EMPTY
 
   const seg = segmentOf(segments, target.id)
-  const sameSegment = (c: Checkup) => seg?.checkups.some((x) => x.id === c.id) ?? false
+  const inSameSeg = (c: Checkup) => seg?.checkups.some((x) => x.id === c.id) ?? false
 
   let from: Checkup | undefined
   if (base === "previous") from = earlier[earlier.length - 1]
-  else if (base === "segment") from = earlier.find(sameSegment)
+  else if (base === "segment") from = metric.bia ? earlier.find(inSameSeg) : earlier[0]
   else from = earlier[0]
 
-  if (!from) return { ...EMPTY, comparable: base !== "segment" }
-  if (metric.bia && !sameSegment(from)) return { ...EMPTY, from, comparable: false }
+  if (!from) return { ...EMPTY, comparable: !(metric.bia && base === "segment") }
+  if (metric.bia && !inSameSeg(from)) return { ...EMPTY, from, comparable: false }
 
   const prev = metric.get(from) as number
   const value = curr - prev

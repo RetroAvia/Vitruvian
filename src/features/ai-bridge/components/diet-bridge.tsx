@@ -16,9 +16,10 @@ import { formatNumber, isNum } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 
 import { useParsedImport } from "../lib/use-parsed-import"
-import { buildDietPrompt } from "../prompts/diet-prompt"
+import { useBridgeSnapshot } from "../lib/use-bridge-snapshot"
+import { buildDietPrompt, type BridgeMode } from "../prompts/diet-prompt"
 import { dietImportSchema, normalizeDietInput, type DietImport } from "../schemas/diet-import"
-import { PasteStep, PromptStep, StepCard } from "./bridge-steps"
+import { BridgeModeToggle, PasteStep, PromptStep, StepCard } from "./bridge-steps"
 
 const LABELS = { days: "Giorno", meals: "Pasto", items: "Alimento" }
 
@@ -42,6 +43,7 @@ function toTree(d: DietImport): DayWithMeals[] {
         label: m.label,
         time_hint: m.time ?? null,
         notes: m.notes,
+        alternatives: (m.alternatives ?? []) as unknown as MealWithItems["alternatives"],
         sort_order: mi,
         created_at: "",
         updated_at: "",
@@ -77,8 +79,13 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
   const [text, setText] = useState("")
   const [activate, setActivate] = useState(true)
   const [done, setDone] = useState(false)
+  const [mode, setMode] = useState<BridgeMode>("optimize")
+  const snapshot = useBridgeSnapshot()
 
-  const prompt = useMemo(() => buildDietPrompt(), [])
+  const prompt = useMemo(
+    () => buildDietPrompt(embeddedText === undefined ? { mode, snapshot: mode === "optimize" ? snapshot : undefined } : { mode: "faithful" }),
+    [embeddedText, mode, snapshot],
+  )
   const parsed = useParsedImport(embeddedText ?? text, dietImportSchema, normalizeDietInput, LABELS, "vitruvian.diet.v1")
 
   const preview = useMemo(() => {
@@ -139,6 +146,12 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
   return (
     <div className="space-y-4">
       {embeddedText === undefined ? (
+      <>
+      <BridgeModeToggle
+        mode={mode}
+        onChange={setMode}
+        optimizeHint="Allega i tuoi dati reali (confronto visita vs visita precedente, esami, aderenza) per perfezionare la dieta del nutrizionista, aggiungere varianti equimacro e generare ricette veloci ed elaborate."
+      />
       <div className="grid gap-4 lg:grid-cols-2">
           <PromptStep
             prompt={prompt}
@@ -146,7 +159,7 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
               <ol className="list-inside list-decimal space-y-0.5">
                 <li>Apri Gemini, ChatGPT o Claude e incolla il prompt.</li>
                 <li>Allega il PDF o le foto della dieta del nutrizionista.</li>
-                <li>Se mancano i valori nutrizionali, l&apos;IA li stima dalle tabelle CREA/USDA.</li>
+                <li>{mode === "optimize" ? "L'IA confronta i dati visita-su-visita, propone un Audit delle Modifiche, varianti e ricette." : "Se mancano i valori nutrizionali, l'IA li stima dalle tabelle CREA/USDA."}</li>
               </ol>
             }
           />
@@ -159,6 +172,7 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
             status={status}
           />
         </div>
+      </>
       ) : (
         status &&
         !status.ok && (
@@ -187,6 +201,9 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
             {parsed.data.professional && <span>{parsed.data.professional}</span>}
             {preview.target !== null && <span>Obiettivo {formatNumber(preview.target, 0)} kcal</span>}
             {parsed.data.targets.protein_g != null && <span>Proteine {formatNumber(parsed.data.targets.protein_g, 0)} g</span>}
+            {(parsed.data.recipes?.length ?? 0) > 0 && (
+              <span className="font-medium text-neon">+{parsed.data.recipes.length} ricette incluse</span>
+            )}
           </div>
 
           {preview.warnings.length > 0 && (

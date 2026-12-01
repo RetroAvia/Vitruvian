@@ -109,7 +109,11 @@ export function buildMeasureSeries(reports: MedicalReport[], sex: Sex | null): M
 
 export function addMonthsISO(iso: string, months: number): string {
   const d = parseISODate(iso)
+  const origDay = d.getDate()
+  d.setDate(1)
   d.setMonth(d.getMonth() + months)
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+  d.setDate(Math.min(origDay, lastDay))
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }

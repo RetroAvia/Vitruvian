@@ -27,6 +27,7 @@ const LABELS: Record<string, string> = {
   meal_logs: "giorni di checklist pasti",
   training_plans: "schede di allenamento",
   workouts: "sessioni di allenamento",
+  health_daily: "giorni Apple Salute",
 }
 
 export function BackupCard() {
@@ -79,7 +80,7 @@ export function BackupCard() {
       await qc.invalidateQueries()
       play("success")
       toast.success("Ripristino completato", {
-        description: `${r.checkups} visite, ${r.labs} analisi, ${r.medical} referti, ${r.supplements} integratori, ${r.diets} diete, ${r.trainingPlans} schede, ${r.workouts} allenamenti${r.skippedDiets.length ? ` (${r.skippedDiets.length} già presenti)` : ""}.`,
+        description: `${r.checkups} visite, ${r.labs} analisi, ${r.medical} referti, ${r.supplements} integratori, ${r.diets} diete, ${r.trainingPlans} schede, ${r.workouts} allenamenti, ${r.healthDays} giorni Salute${r.skippedDiets.length + r.skippedTrainingPlans.length ? ` (${r.skippedDiets.length + r.skippedTrainingPlans.length} piani già presenti)` : ""}.`,
       })
       setPending(null)
     } catch (e) {
@@ -164,7 +165,7 @@ export function BackupCard() {
           pending && (
             <div className="space-y-2 text-sm">
               <p>
-                Backup del {formatDate(pending.exported_at.slice(0, 10), "long")}
+                Backup del {formatDate(localDateISO(pending.exported_at), "long")}
                 {pending.account && pending.account !== user.email ? ` (account ${pending.account})` : ""}:
               </p>
               <ul className="list-inside list-disc text-xs">

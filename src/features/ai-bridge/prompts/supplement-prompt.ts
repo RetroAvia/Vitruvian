@@ -1,17 +1,59 @@
 /**
- * Prompt per l'IA esterna: foto delle etichette / elenco degli integratori → JSON.
- * Gli ingredienti usano i codici del catalogo, così l'app somma le dosi e
- * le confronta con fabbisogni e limiti di sicurezza.
+ * Prompt per l'IA esterna: etichette / schema integratori → JSON.
+ * Supporta modalità "faithful" (import 1:1) e "optimize" (verifica su esami, dieta e sicurezza EFSA).
  */
 import { SUPPLEMENT_FORM_LABELS, SUPPLEMENT_FREQUENCY_LABELS, SUPPLEMENT_TIMINGS } from "@/config/constants"
 import { NUTRIENTS } from "@/features/supplements/engine/nutrients"
 
-export function buildSupplementPrompt(): string {
+import type { BridgeMode } from "./diet-prompt"
+
+export function buildSupplementPrompt(opts: { mode?: BridgeMode; snapshot?: string } = {}): string {
+  const mode = opts.mode ?? "faithful"
   const list = (o: Record<string, string>) =>
     Object.entries(o)
       .map(([k, v]) => `${k} (${v})`)
       .join(", ")
   const catalog = NUTRIENTS.map((n) => `- ${n.code} = ${n.name} [${n.unit}]`).join("\n")
+
+  if (mode === "optimize") {
+    return `Sei un esperto di nutrizione clinica e integrazione evidence-based. Ti allego i prodotti o il piano d'integrazione che vorrei assumere E il mio dossier reale (analisi del sangue, dieta, referti, integratori già attivi).
+
+COMPITO
+1. **Audit delle Modifiche & Sicurezza**: verifica eventuali doppioni con ciò che prendo già, carenze reali dalle analisi del sangue (es. Vitamina D, Ferritina, B12, Magnesio), interazioni e limiti di sicurezza EFSA/UL. Spiega in un breve **Audit delle Modifiche** prima del JSON se conviene ottimizzare orari, dosi o sostituire qualcosa.
+2. **Output JSON**: chiudi con UN blocco \`\`\`json valido (\`vitruvian.supplements.v1\`).
+
+SCHEMA JSON
+{
+  "schema": "vitruvian.supplements.v1",
+  "deactivate_missing": false,
+  "supplements": [
+    {
+      "name": "Vitamina D3 2000 UI",
+      "brand": "Marca o null",
+      "form": "softgel",
+      "dose_label": "1 perla",
+      "servings_per_day": 1,
+      "timing": ["breakfast"],
+      "frequency": "daily",
+      "days_per_week": null,
+      "purpose": "Mantenere livelli adeguati di vitamina D",
+      "ingredients": [{ "code": "vitamin_d", "name": "Vitamina D3", "amount": 50, "unit": "µg" }],
+      "start_date": null, "end_date": null, "is_active": true, "notes": "Assumere con pasto contenente grassi"
+    }
+  ]
+}
+
+VALORI AMMESSI
+- form: ${list(SUPPLEMENT_FORM_LABELS)}
+- frequency: ${list(SUPPLEMENT_FREQUENCY_LABELS)}
+- timing (uno o più): ${list(SUPPLEMENT_TIMINGS)}
+
+CATALOGO PRINCIPI ATTIVI (code = nome [unità canonica])
+${catalog}
+
+## DOSSIER PERSONALE (Vitruvian)
+${opts.snapshot?.trim() || "Nessun dossier caricato."}`
+  }
 
   return `Sei un assistente che legge etichette di integratori alimentari e descrizioni di schemi di integrazione.
 

@@ -41,12 +41,23 @@ export function DeleteCheckupDialog({ checkup, onOpenChange }: Props) {
     checkup?.all_sites && typeof checkup.all_sites === "object" && !Array.isArray(checkup.all_sites)
       ? Object.keys(checkup.all_sites).length
       : 0
-  const hasBia = checkup ? checkup.fat_mass_pct !== null || checkup.bmr_kcal !== null : false
+  const hasBia = checkup
+    ? checkup.fat_mass_pct !== null ||
+      checkup.bmr_kcal !== null ||
+      checkup.lean_mass_kg !== null ||
+      checkup.muscle_mass_kg !== null ||
+      checkup.bone_mass_kg !== null ||
+      checkup.total_body_water_pct !== null ||
+      checkup.visceral_fat !== null ||
+      checkup.phase_angle_deg !== null ||
+      checkup.metabolic_age !== null
+    : false
 
   async function confirm() {
     if (!checkup) return
     // Prepara il ripristino PRIMA di eliminare
     const restore = safePayload(checkup)
+    let undone = false
 
     try {
       await del.mutateAsync(checkup.id)
@@ -59,9 +70,14 @@ export function DeleteCheckupDialog({ checkup, onOpenChange }: Props) {
           ? {
               label: "Annulla",
               onClick: () => {
+                if (undone) return
+                undone = true
                 save.mutate(restore, {
                   onSuccess: () => toast.success("Visita ripristinata"),
-                  onError: (e) => toast.error("Ripristino non riuscito", { description: e.message }),
+                  onError: (e) => {
+                    undone = false
+                    toast.error("Ripristino non riuscito", { description: e.message })
+                  },
                 })
               },
             }
@@ -74,7 +90,7 @@ export function DeleteCheckupDialog({ checkup, onOpenChange }: Props) {
   }
 
   return (
-    <AlertDialog open={checkup !== null} onOpenChange={onOpenChange}>
+    <AlertDialog open={checkup !== null} onOpenChange={(o) => !del.isPending && onOpenChange(o)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <div className="mb-1 grid size-11 place-items-center rounded-xl bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/25">
@@ -84,12 +100,19 @@ export function DeleteCheckupDialog({ checkup, onOpenChange }: Props) {
           <AlertDialogDescription asChild>
             <div className="space-y-3">
               <p>
-                Stai per eliminare il controllo del{" "}
-                <strong className="text-foreground">{checkup ? formatDate(checkup.checkup_date, "long") : ""}</strong>
-                {checkup?.weight_kg != null && ` (${formatNumber(checkup.weight_kg, 1)} kg)`}.
+                Stai per eliminare il controllo{" "}
+                {checkup ? (
+                  <>
+                    del <strong className="text-foreground">{formatDate(checkup.checkup_date, "long")}</strong>
+                    {checkup.weight_kg != null && ` (${formatNumber(checkup.weight_kg, 1)} kg)`}
+                  </>
+                ) : (
+                  "selezionato"
+                )}
+                .
               </p>
               <ul className="list-inside list-disc text-xs">
-                {hasBia && <li>lettura BIA completa</li>}
+                {hasBia && <li>lettura BIA</li>}
                 {sitesCount > 0 && <li>{sitesCount === 1 ? "1 circonferenza" : `${sitesCount} circonferenze`}</li>}
               </ul>
               <p className="text-xs">Potrai annullare per qualche secondo dalla notifica.</p>
@@ -97,7 +120,7 @@ export function DeleteCheckupDialog({ checkup, onOpenChange }: Props) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="rounded-xl">Annulla</AlertDialogCancel>
+          <AlertDialogCancel className="rounded-xl" disabled={del.isPending}>Annulla</AlertDialogCancel>
           <Button variant="destructive" className="rounded-xl" onClick={() => void confirm()} disabled={del.isPending}>
             {del.isPending && <LoaderCircle className="size-4 animate-spin" />}
             Elimina

@@ -7,7 +7,7 @@
  */
 import type { Sex } from "@/types/domain"
 
-export type Band = "low" | "optimal" | "elevated" | "high"
+export type Band = "low" | "optimal" | "elevated" | "high" | "unknown"
 
 export interface BandResult {
   band: Band
@@ -15,6 +15,7 @@ export interface BandResult {
 }
 
 export function bodyFatBand(pct: number, sex: Sex | null, age: number | null): BandResult {
+  if (!sex) return { band: "unknown", label: "Imposta sesso" }
   const female = sex === "female"
   const a = age ?? 30
   // [sotto, ottimale fino a, sovrappeso fino a] per fascia d'età
@@ -29,13 +30,14 @@ export function bodyFatBand(pct: number, sex: Sex | null, age: number | null): B
 }
 
 export function ffmiBand(ffmi: number, sex: Sex | null): BandResult & { tier: string } {
+  if (!sex) return { band: "unknown", label: "Imposta sesso", tier: "Imposta sesso" }
   const t = sex === "female" ? [14, 17, 19, 22] : [17, 20, 22, 25]
   const [a, b, c, d] = t as [number, number, number, number]
   if (ffmi < a) return { band: "low", label: "Sotto la media", tier: "Sotto la media" }
   if (ffmi < b) return { band: "optimal", label: "Nella media", tier: "Nella media" }
   if (ffmi < c) return { band: "optimal", label: "Sopra la media", tier: "Sopra la media" }
   if (ffmi < d) return { band: "optimal", label: "Eccellente", tier: "Eccellente" }
-  return { band: "elevated", label: "Eccezionale", tier: "Eccezionale" }
+  return { band: "optimal", label: "Eccezionale", tier: "Eccezionale" }
 }
 
 export function whtrBand(v: number): BandResult {
@@ -59,6 +61,7 @@ export function visceralBand(v: number): BandResult {
 }
 
 export function hydrationBand(pct: number, sex: Sex | null): BandResult {
+  if (!sex) return { band: "unknown", label: "Imposta sesso" }
   const [lo, hi] = sex === "female" ? [45, 60] : [50, 65]
   if (pct < lo) return { band: "low", label: "Bassa" }
   if (pct <= hi) return { band: "optimal", label: "Nella norma" }

@@ -160,4 +160,110 @@ describe("tecniche e progressione", () => {
     const v = loggedVolume(ws, "2026-10-07", 4)
     expect(v.perMuscle.chest).toBe(1.5)
   })
+
+  it("genera serie di riscaldamento anche per carichi sotto i 40 kg e legge durata cardio in lastPerformance", async () => {
+    const { warmupSets } = await import("@/features/training/engine/techniques")
+    const { lastPerformance } = await import("@/features/training/engine/analysis")
+    const w20 = warmupSets(20, true)
+    expect(w20).toHaveLength(2)
+    expect(w20[0]?.weight).toBe(10)
+    expect(w20[1]?.weight).toBe(15)
+    expect(warmupSets(10, true)).toHaveLength(2)
+
+    const cardio = lastPerformance(
+      "running",
+      [
+        {
+          id: "w1",
+          user_id: "u",
+          workout_date: "2026-10-01",
+          plan_day_id: null,
+          title: "Cardio",
+          duration_min: 35,
+          session_rpe: 6,
+          notes: null,
+          source: "manual",
+          total_sets: 0,
+          total_volume: 0,
+          created_at: "",
+          updated_at: "",
+          summary: [{ c: "running", n: "Corsa", min: 30 }],
+          exercises: [{ c: "running", n: "Corsa", m: 30 }],
+        },
+      ],
+      [],
+    )
+    expect(cardio?.durationMin).toBe(30)
+  })
+})
+
+describe("fase 3: varianti, ricette, dossier e coach 2 fasi", () => {
+  it("valida dietImportSchema e trainingImportSchema con alternatives e recipes (e retrocompatibilità senza)", async () => {
+    const { dietImportSchema } = await import("@/features/ai-bridge/schemas/diet-import")
+    const { trainingImportSchema } = await import("@/features/ai-bridge/schemas/training-import")
+
+    const dietOk = dietImportSchema.parse({
+      name: "Piano autunno",
+      days: [
+        {
+          label: "Giorno A",
+          meals: [
+            {
+              slot: "breakfast",
+              alternatives: [{ title: "Toast salato", kcal: 360, items: [{ food: "Pane", quantity: 60 }] }],
+              items: [{ food: "Yogurt greco", quantity: 170 }],
+            },
+          ],
+        },
+      ],
+      recipes: [{ title: "Porridge lampo", difficulty: "quick", prep_minutes: 6, ingredients: [{ food: "Avena", quantity: 50 }], steps: ["Mescola"] }],
+    })
+    expect(dietOk.days[0]?.meals[0]?.alternatives).toHaveLength(1)
+    expect(dietOk.recipes).toHaveLength(1)
+
+    const dietLegacy = dietImportSchema.parse({
+      name: "Piano vecchio",
+      days: [{ label: "Giorno", meals: [{ slot: "lunch", items: [{ food: "Pasta", quantity: 80 }] }] }],
+    })
+    expect(dietLegacy.recipes).toEqual([])
+
+    const trainOk = trainingImportSchema.parse({
+      plan: {
+        name: "Upper Lower",
+        goal: "hypertrophy",
+        days: [
+          {
+            label: "Upper",
+            exercises: [
+              {
+                name: "Panca piana",
+                sets: 4,
+                reps_min: 6,
+                reps_max: 8,
+                alternatives: [{ code: "incline_dumbbell_press", name: "Spinte inclinata", muscle_focus: "Petto alto" }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+    expect(trainOk.plan?.days[0]?.exercises[0]?.alternatives).toHaveLength(1)
+  })
+
+  it("coach interview (fase 1) vieta JSON e adatta le domande per profilo femminile", async () => {
+    const { buildCoachInterviewPrompt, DEFAULT_DIET, DEFAULT_TRAINING, suggestedTargets } = await import("@/features/coach/coach-prompt")
+    const p = buildCoachInterviewPrompt({
+      target: "both",
+      training: DEFAULT_TRAINING,
+      diet: DEFAULT_DIET,
+      snapshot: "## PROFILO\n- Sesso: donna",
+      name: "Giulia",
+      sex: "female",
+    })
+    expect(p).toContain("NON generare ancora")
+    expect(p).toContain("profilo femminile")
+    expect(p).not.toContain("vitruvian.diet.v1")
+    // FFM-based protein target
+    expect(suggestedTargets(2000, 75, "recomp", 60).protein).toBe(138)
+  })
 })

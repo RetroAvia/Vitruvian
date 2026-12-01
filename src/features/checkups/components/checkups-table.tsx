@@ -20,6 +20,11 @@ import type { CheckupColumn } from "../lib/columns"
 
 type SortState = { id: string; dir: "asc" | "desc" }
 
+function SortIcon({ id, sort }: { id: string; sort: SortState }) {
+  if (sort.id !== id) return <ArrowUpDown className="size-3 opacity-40" />
+  return sort.dir === "asc" ? <ArrowUp className="size-3 text-neon" /> : <ArrowDown className="size-3 text-neon" />
+}
+
 interface CheckupsTableProps {
   rows: Checkup[]
   /** Tutte le visite in ordine cronologico (per calcolare i delta anche con filtri attivi) */
@@ -48,37 +53,30 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
     return null
   }
 
+  const sortedCol = useMemo(() => columns.find((c) => c.id === sort.id), [columns, sort.id])
+  const byDate = !sortedCol
   const sorted = useMemo(() => {
-    const col = columns.find((c) => c.id === sort.id)
     const factor = sort.dir === "asc" ? 1 : -1
     return [...rows].sort((a, b) => {
-      if (!col) return a.checkup_date.localeCompare(b.checkup_date) * factor
-      const va = col.get(a)
-      const vb = col.get(b)
+      if (!sortedCol) return a.checkup_date.localeCompare(b.checkup_date) * factor
+      const va = sortedCol.get(a)
+      const vb = sortedCol.get(b)
       if (va === null && vb === null) return 0
       if (va === null) return 1 // i vuoti sempre in fondo
       if (vb === null) return -1
       return (va - vb) * factor
     })
-  }, [rows, columns, sort])
-
-  const byDate = sort.id === "date"
+  }, [rows, sortedCol, sort.dir])
 
   function toggleSort(id: string) {
-    setSort((s) => (s.id === id ? { id, dir: s.dir === "asc" ? "desc" : "asc" } : { id, dir: id === "date" ? "desc" : "desc" }))
+    setSort((s) => (s.id === id ? { id, dir: s.dir === "asc" ? "desc" : "asc" } : { id, dir: "desc" }))
   }
 
-  const SortIcon = ({ id }: { id: string }) =>
-    sort.id !== id ? (
-      <ArrowUpDown className="size-3 opacity-40" />
-    ) : sort.dir === "asc" ? (
-      <ArrowUp className="size-3 text-neon" />
-    ) : (
-      <ArrowDown className="size-3 text-neon" />
-    )
+  const activeSortId = sortedCol ? sort.id : "date"
+  const activeSort: SortState = { id: activeSortId, dir: sort.dir }
+  const ariaSort = (id: string) => (activeSortId === id ? (sort.dir === "asc" ? "ascending" : "descending") : "none")
 
-  const ariaSort = (id: string) => (sort.id === id ? (sort.dir === "asc" ? "ascending" : "descending") : "none")
-
+  let prevBiaRow: Checkup | undefined
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-sm tabular">
@@ -90,7 +88,7 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
               className="sticky left-0 z-10 border-b bg-card/95 px-4 py-3 font-medium backdrop-blur"
             >
               <button type="button" onClick={() => toggleSort("date")} className="inline-flex items-center gap-1.5 hover:text-foreground">
-                Data <SortIcon id="date" />
+                Data <SortIcon id="date" sort={activeSort} />
               </button>
             </th>
             {columns.map((col) => (
@@ -100,7 +98,7 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
                   onClick={() => toggleSort(col.id)}
                   className="inline-flex items-center gap-1.5 hover:text-foreground"
                 >
-                  <SortIcon id={col.id} />
+                  <SortIcon id={col.id} sort={activeSort} />
                   <span>
                     {col.label}
                     {col.unit && <span className="ml-0.5 normal-case opacity-60">{col.unit}</span>}
@@ -114,20 +112,19 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row, i) => {
-            // Divisore quando cambia lo strumento BIA (solo in ordine cronologico, ignorando le visite senza BIA)
-            const lastBia = row.protocol_id ? sorted.slice(0, i).reverse().find((x) => x.protocol_id) : undefined
-            const protocolChanged = byDate && lastBia !== undefined && lastBia.protocol_id !== row.protocol_id
-            const newer = sort.dir === "desc" ? lastBia : row
+          {sorted.map((row) => {
+            const protocolChanged = byDate && Boolean(row.protocol_id) && prevBiaRow !== undefined && prevBiaRow.protocol_id !== row.protocol_id
+            const newer = sort.dir === "desc" ? prevBiaRow : row
+            if (row.protocol_id) prevBiaRow = row
 
             return (
               <Fragment key={row.id}>
                 {protocolChanged && (
-                  <tr aria-hidden>
+                  <tr>
                     <td colSpan={columns.length + 2} className="border-b border-bia/20 bg-bia/[0.06] px-4 py-1.5">
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-bia">
                         <Repeat className="size-3" />
-                        Cambio strumento BIA → {newer?.protocol_name ?? "non specificato"} · i delta BIA ripartono da qui
+                        Cambio strumento BIA ({newer?.protocol_name ?? "non specificato"})
                       </span>
                     </td>
                   </tr>
@@ -135,7 +132,7 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
                 <tr className="group cursor-pointer transition-colors hover:bg-accent/40" onClick={() => onEdit(row)}>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 whitespace-nowrap border-b bg-card/95 px-4 py-2.5 text-left font-medium backdrop-blur group-hover:bg-accent/60"
+                    className="sticky left-0 z-10 whitespace-nowrap border-b bg-card px-4 py-2.5 text-left font-medium group-hover:bg-accent"
                   >
                     <button
                       type="button"

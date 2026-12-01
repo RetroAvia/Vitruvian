@@ -57,7 +57,7 @@ export interface GoalForecast extends Trend {
   eta: string | null
   monthsToGoal: number | null
   direction: "toward" | "away" | "flat" | "reached"
-  pace: "too_fast" | "healthy" | "slow" | "n/a"
+  pace: "too_fast" | "too_fast_gain" | "healthy" | "slow" | "n/a"
   paceNote: string
   /** obiettivo con data: stima di arrivo prima/dopo */
   onTrackForDate: boolean | null
@@ -82,7 +82,7 @@ function weightedRegression(xs: number[], ys: number[], ws: number[]) {
     syy += w * dy * dy
   }
   const slope = sxx === 0 ? 0 : sxy / sxx
-  const r2 = sxx === 0 || syy === 0 ? 0 : (sxy * sxy) / (sxx * syy)
+  const r2 = sxx === 0 ? 0 : syy === 0 ? 1 : (sxy * sxy) / (sxx * syy)
   return { slope, intercept: my - slope * mx, r2 }
 }
 
@@ -137,17 +137,19 @@ function assessPace(key: ForecastKey, perMonth: number, weight: number | null): 
       return { pace: "slow", paceNote: "Ritmo lento: va bene per una ricomposizione, meno per un dimagrimento." }
     }
     const pctMonth = (abs / weight) * 100
-    if (pctMonth > 2) return { pace: "too_fast", paceNote: "Aumento oltre il 2% del peso al mese: probabile accumulo di grasso oltre al muscolo." }
-    if (pctMonth >= 0.25) return { pace: "healthy", paceNote: "Aumento graduale compatibile con una fase di massa pulita (0,25–1% al mese)." }
+    if (pctMonth > 2) return { pace: "too_fast_gain", paceNote: "Aumento oltre il 2% del peso al mese: probabile accumulo di grasso oltre al muscolo." }
+    if (pctMonth >= 0.25) return { pace: "healthy", paceNote: "Aumento graduale compatibile con una fase di massa pulita (0,25–2% al mese)." }
     return { pace: "slow", paceNote: "Aumento molto lento." }
   }
   if (key === "ffm") {
-    if (perMonth > 1.2) return { pace: "too_fast", paceNote: "Più di 1 kg di massa magra al mese è raro dopo il primo anno: parte della variazione può essere acqua o errore della BIA." }
+    if (perMonth < -0.25) return { pace: "too_fast", paceNote: "Calo di massa magra: verifica apporto proteico, deficit calorico e recupero." }
+    if (perMonth > 1.2) return { pace: "too_fast_gain", paceNote: "Più di 1,2 kg di massa magra al mese è raro dopo il primo anno: parte della variazione può essere acqua o errore della BIA." }
     if (perMonth >= 0.2) return { pace: "healthy", paceNote: "Crescita di massa magra realistica per chi si allena con costanza." }
     return { pace: "slow", paceNote: "Crescita lenta: proteine, volume di allenamento e surplus calorico sono le leve principali." }
   }
   if (key === "fat_pct") {
     if (perMonth < -1.5) return { pace: "too_fast", paceNote: "Calo molto rapido della % di grasso: verifica che la massa magra regga." }
+    if (perMonth > 1.5) return { pace: "too_fast_gain", paceNote: "Aumento rapido della % di grasso: rivedi l'apporto calorico." }
     if (abs >= 0.3) return { pace: "healthy", paceNote: "Variazione della % di grasso in un range sostenibile." }
     return { pace: "slow", paceNote: "Variazione lenta della % di grasso." }
   }
@@ -169,8 +171,11 @@ export function forecastGoals(report: BiometricReport, profile: Profile | null, 
     if (!trend) continue
     const remaining = target - trend.current
     const tol = def.key === "fat_pct" ? 0.3 : def.key === "waist" ? 0.5 : 0.3
-    // obiettivo superato nella direzione voluta (es. peso target 75, ora 73 partendo da 80) = raggiunto
-    const startRow = report.chronological.find((c) => isNum(def.get(c)) && (!profile.goals_start_date || c.checkup_date >= profile.goals_start_date))
+    const pool = def.bia
+      ? report.chronological.filter((c) => isNum(def.get(c)) && c.protocol_id === report.chronological.filter((x) => isNum(def.get(x))).at(-1)?.protocol_id)
+      : report.chronological.filter((c) => isNum(def.get(c)))
+    const before = profile.goals_start_date ? pool.filter((c) => c.checkup_date <= (profile.goals_start_date as string)) : []
+    const startRow = before[before.length - 1] ?? pool[0]
     const start = startRow ? (def.get(startRow) as number) : null
     const overshot = isNum(start) && Math.abs(target - start) > tol && Math.sign(target - start) !== Math.sign(remaining) && Math.sign(target - start) * (trend.current - target) > 0
     let direction: GoalForecast["direction"]
@@ -183,8 +188,9 @@ export function forecastGoals(report: BiometricReport, profile: Profile | null, 
     if (direction === "toward") {
       monthsToGoal = remaining / trend.perMonth
       if (monthsToGoal <= 60) {
-        const lastDate = report.chronological.filter((c) => isNum(def.get(c))).at(-1)?.checkup_date ?? today
-        eta = shiftISO(lastDate, Math.round(monthsToGoal * 30.4))
+        const lastDate = pool.at(-1)?.checkup_date ?? today
+        const rawEta = shiftISO(lastDate, Math.round(monthsToGoal * 30.4))
+        eta = rawEta < today ? today : rawEta
       }
     }
     const onTrackForDate =
@@ -227,7 +233,8 @@ export function dataQuality(report: BiometricReport, today: string): DataQuality
   const gaps: number[] = []
   for (let i = 1; i < c.length; i++) gaps.push(daysBetween((c[i - 1] as Checkup).checkup_date, (c[i] as Checkup).checkup_date))
   const recentGaps = gaps.slice(-6).sort((a, b) => a - b)
-  const median = recentGaps.length ? (recentGaps[Math.floor(recentGaps.length / 2)] as number) : null
+  const mid = Math.floor(recentGaps.length / 2)
+  const median = recentGaps.length === 0 ? null : recentGaps.length % 2 === 1 ? (recentGaps[mid] as number) : Math.round(((recentGaps[mid - 1] as number) + (recentGaps[mid] as number)) / 2)
   const regular = isNum(median) && median <= 45
   score += !isNum(median) ? 0 : median <= 45 ? 25 : median <= 75 ? 15 : 5
   factors.push({
@@ -266,14 +273,14 @@ export function dataQuality(report: BiometricReport, today: string): DataQuality
     detail: `${segBia} misure BIA confrontabili con lo strumento attuale.`,
   })
 
-  // 5. Coerenza: salti di peso non plausibili (> 1,5 kg/settimana)
+  // 5. Coerenza: salti di peso non plausibili (> 1,5 kg/settimana su intervalli ≥ 4 giorni)
+  const weighted = c.filter((x) => isNum(x.weight_kg))
   let jumps = 0
-  for (let i = 1; i < c.length; i++) {
-    const a = c[i - 1] as Checkup
-    const b = c[i] as Checkup
-    if (!isNum(a.weight_kg) || !isNum(b.weight_kg)) continue
-    const d = Math.max(daysBetween(a.checkup_date, b.checkup_date), 1)
-    if (Math.abs(b.weight_kg - a.weight_kg) / (d / 7) > 1.5) jumps++
+  for (let i = 1; i < weighted.length; i++) {
+    const a = weighted[i - 1] as Checkup
+    const b = weighted[i] as Checkup
+    const d = Math.max(daysBetween(a.checkup_date, b.checkup_date), 4)
+    if (Math.abs((b.weight_kg as number) - (a.weight_kg as number)) / (d / 7) > 1.5) jumps++
   }
   score += jumps === 0 ? 15 : jumps === 1 ? 8 : 0
   factors.push({

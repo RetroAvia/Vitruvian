@@ -14,9 +14,11 @@ import { useSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
 import { useParsedImport } from "../lib/use-parsed-import"
+import { useBridgeSnapshot } from "../lib/use-bridge-snapshot"
+import type { BridgeMode } from "../prompts/diet-prompt"
 import { buildSupplementPrompt } from "../prompts/supplement-prompt"
 import { normalizeSupplementInput, supplementsImportSchema } from "../schemas/supplement-import"
-import { PasteStep, PromptStep, StepCard } from "./bridge-steps"
+import { BridgeModeToggle, PasteStep, PromptStep, StepCard } from "./bridge-steps"
 
 const LABELS = { supplements: "Integratore", ingredients: "Ingrediente" }
 
@@ -26,8 +28,13 @@ export function SupplementBridge() {
   const play = useSound()
   const [text, setText] = useState("")
   const [done, setDone] = useState<number | null>(null)
+  const [mode, setMode] = useState<BridgeMode>("optimize")
+  const snapshot = useBridgeSnapshot()
 
-  const prompt = useMemo(() => buildSupplementPrompt(), [])
+  const prompt = useMemo(
+    () => buildSupplementPrompt({ mode, snapshot: mode === "optimize" ? snapshot : undefined }),
+    [mode, snapshot],
+  )
   const parsed = useParsedImport(text, supplementsImportSchema, normalizeSupplementInput, LABELS)
 
   const preview = useMemo(() => {
@@ -79,6 +86,11 @@ export function SupplementBridge() {
 
   return (
     <div className="space-y-4">
+      <BridgeModeToggle
+        mode={mode}
+        onChange={setMode}
+        optimizeHint="Controlla carenze reali dagli esami del sangue, doppioni con integratori attivi e limiti di sicurezza EFSA prima di generare la lista."
+      />
       <div className="grid gap-4 lg:grid-cols-2">
         <PromptStep
           prompt={prompt}

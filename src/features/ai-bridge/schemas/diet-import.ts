@@ -37,6 +37,47 @@ export const dietItemSchema = z.object({
   notes: text,
 })
 
+export const dietAltItemSchema = z.object({
+  food: z.string().min(1),
+  quantity: optNum(0, 5000),
+  unit: z.string().nullable().optional().transform((v) => v?.trim() || "g"),
+  kcal: optNum(0, 5000),
+  protein_g: optNum(0, 500),
+  carbs_g: optNum(0, 1000),
+  fat_g: optNum(0, 500),
+})
+
+export const dietMealAlternativeSchema = z.object({
+  title: z.string().trim().min(1),
+  notes: text,
+  kcal: optNum(0, 5000),
+  items: z.array(dietAltItemSchema).default([]),
+})
+
+export const dietRecipeSchema = z.object({
+  title: z.string().trim().min(1),
+  difficulty: z.enum(["quick", "elaborate"]).optional().catch("quick").default("quick"),
+  prep_minutes: z.preprocess((v) => (v === "" || v === undefined || v === null ? null : Number(v)), z.number().int().min(1).max(360).nullable()).optional().catch(null),
+  meal_slot: text,
+  kcal: optNum(0, 5000),
+  protein_g: optNum(0, 500),
+  carbs_g: optNum(0, 1000),
+  fat_g: optNum(0, 500),
+  ingredients: z
+    .array(
+      z.object({
+        food: z.string().min(1),
+        quantity: optNum(0, 5000),
+        unit: z.string().nullable().optional().transform((v) => v?.trim() || "g"),
+      }),
+    )
+    .optional()
+    .default([]),
+  steps: z.array(z.string().trim().min(1)).optional().default([]),
+  tags: z.array(z.string().trim().min(1)).optional().default([]),
+  notes: text,
+})
+
 export const dietMealSchema = z.object({
   slot: z.enum(Constants.public.Enums.meal_slot).catch("other"),
   label: text,
@@ -47,6 +88,7 @@ export const dietMealSchema = z.object({
     .optional()
     .catch(null),
   notes: text,
+  alternatives: z.array(dietMealAlternativeSchema).optional().catch([]).default([]),
   items: z.array(dietItemSchema).min(1, "pasto senza alimenti"),
 })
 
@@ -75,6 +117,7 @@ export const dietImportSchema = z.object({
     .optional()
     .transform((t) => t ?? {}),
   days: z.array(dietDaySchema).min(1, "nessun giorno nel piano"),
+  recipes: z.array(dietRecipeSchema).optional().catch([]).default([]),
 })
 
 export type DietImport = z.output<typeof dietImportSchema>

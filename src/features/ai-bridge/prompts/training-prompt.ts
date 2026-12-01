@@ -1,18 +1,76 @@
 /**
- * Prompt per l'IA esterna: scheda di allenamento (+ eventuale storico dei carichi) → JSON.
- * Gli esercizi usano i codici del catalogo: volume per muscolo e progressi
- * restano confrontabili anche se cambiano i nomi tra una scheda e l'altra.
+ * Prompt per l'IA esterna: scheda di allenamento (+ eventuale storico) → JSON.
+ * Supporta modalità "faithful" (import fedele 1:1) e "optimize" (Perfeziona & Calibra su Dati Reali).
  */
 import { EXERCISES, MUSCLES, PATTERN_LABELS } from "@/features/training/engine/catalog"
 import { TECHNIQUES } from "@/features/training/engine/techniques"
 import { GOAL_LABELS } from "@/features/training/types"
 
-export function buildTrainingPrompt(): string {
+import type { BridgeMode } from "./diet-prompt"
+
+export function buildTrainingPrompt(opts: { mode?: BridgeMode; snapshot?: string } = {}): string {
+  const mode = opts.mode ?? "faithful"
   const catalog = EXERCISES.map((e) => `- ${e.code} = ${e.name}`).join("\n")
   const list = (o: Record<string, string>) =>
     Object.entries(o)
       .map(([k, v]) => `${k} (${v})`)
       .join(", ")
+
+  if (mode === "optimize") {
+    return `Sei un preparatore atletico e scienziato dello sport d'élite. Ti allego la scheda ricevuta dal mio preparatore/allenatore (testo, foto o PDF) E il dossier aggiornato dei miei dati reali dall'app Vitruvian (visita vs visita precedente, circonferenze, distretti carenti, stalli, analisi, Apple Salute).
+
+COMPITO (PERFEZIONAMENTO + JSON)
+1. **Audit Biomeccanico & Volume**: analizza la scheda rispetto ai miei **distretti carenti**, agli **stalli attuali**, alle eventuali **asimmetrie bilaterali** e al mio stato di recupero nel dossier. Se manca stimolo su un distretto carente o c'è volume ridondante/squilibrato, calibra esercizi, serie, ripetizioni o recuperi per renderla completa al 100%, mantenendo lo split di base del preparatore quando è valido.
+2. **Audit delle Modifiche**: prima del JSON, scrivi una sezione chiara **Audit delle Modifiche** spiegando ogni singolo aggiustamento effettuato e perché migliora il risultato sui miei dati.
+3. **Varianti intelligenti ("alternatives")**: per ogni esercizio principale e soprattutto sui distretti carenti, compila \`"alternatives"\` con 1–2 varianti specifiche (es. attrezzo equivalente o esercizio focus su porzione carente), così in palestra posso sostituire con 1 tap.
+4. **Output JSON**: chiudi con UN blocco \`\`\`json valido (\`vitruvian.training.v1\`).
+
+SCHEMA JSON OBBLIGATORIO
+{
+  "schema": "vitruvian.training.v1",
+  "activate": true,
+  "plan": {
+    "name": "Nome scheda calibrata",
+    "coach": "Preparatore + Audit Vitruvian",
+    "goal": "hypertrophy",
+    "split": "Push / Pull / Legs",
+    "days_per_week": 4,
+    "valid_from": "YYYY-MM-DD o null",
+    "valid_to": null,
+    "notes": "Sintesi calibrazioni, progressione consigliata e note tecniche",
+    "days": [
+      {
+        "label": "Giorno A",
+        "day_of_week": 1,
+        "focus": "Distretti chiave",
+        "exercises": [
+          {
+            "code": "bench_press", "name": "Panca piana", "muscle_primary": "chest", "muscles_secondary": ["front_delts", "triceps"], "pattern": "horizontal_push",
+            "sets": 4, "reps_min": 6, "reps_max": 8, "target_rir": 2, "rest_seconds": 150, "tempo": null, "load_kg": null, "duration_min": null,
+            "superset_group": null, "notes": null, "technique": "straight", "set_scheme": null,
+            "alternatives": [
+              { "code": "incline_dumbbell_press", "name": "Spinte manubri su panca inclinata", "muscle_focus": "Petto alto / stabilità spalla", "reason": "Maggiore ROM e meno stress sulla cuffia se i carichi stallano" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "history": []
+}
+
+VALORI AMMESSI
+- goal: ${list(GOAL_LABELS)}
+- muscle_primary / muscles_secondary: ${list(MUSCLES)}
+- pattern: ${list(PATTERN_LABELS)}
+- technique: ${Object.entries(TECHNIQUES).map(([k, v]) => `${k} (${v.label})`).join(", ")}
+
+CATALOGO ESERCIZI (usa i "code" esatti dove presenti; altrimenti snake_case in inglese)
+${catalog}
+
+## DOSSIER PERSONALE (Vitruvian)
+${opts.snapshot?.trim() || "Nessun dossier caricato."}`
+  }
 
   return `Sei un preparatore atletico che trasforma schede di allenamento e diari di palestra in dati strutturati.
 
@@ -41,9 +99,9 @@ Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo e senza comme
         "focus": "Petto, spalle, tricipiti",
         "exercises": [
           { "code": "bench_press", "name": "Panca piana", "muscle_primary": "chest", "muscles_secondary": ["front_delts", "triceps"], "pattern": "horizontal_push",
-            "sets": 4, "reps_min": 6, "reps_max": 8, "target_rir": 2, "rest_seconds": 150, "tempo": null, "load_kg": 80, "duration_min": null, "superset_group": null, "notes": null, "technique": "straight", "set_scheme": null },
+            "sets": 4, "reps_min": 6, "reps_max": 8, "target_rir": 2, "rest_seconds": 150, "tempo": null, "load_kg": 80, "duration_min": null, "superset_group": null, "notes": null, "alternatives": [], "technique": "straight", "set_scheme": null },
           { "code": "running", "name": "Corsa leggera", "muscle_primary": null, "muscles_secondary": [], "pattern": "cardio",
-            "sets": null, "reps_min": null, "reps_max": null, "target_rir": null, "rest_seconds": null, "tempo": null, "load_kg": null, "duration_min": 20, "superset_group": null, "notes": null }
+            "sets": null, "reps_min": null, "reps_max": null, "target_rir": null, "rest_seconds": null, "tempo": null, "load_kg": null, "duration_min": 20, "superset_group": null, "notes": null, "alternatives": [] }
         ]
       }
     ]

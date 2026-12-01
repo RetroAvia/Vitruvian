@@ -61,6 +61,11 @@ export function WeightChart({ report }: { report: BiometricReport }) {
       }
     >
       <div className="h-56">
+        {rows.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-border/70 px-4 text-center text-sm text-muted-foreground">
+            Nessuna misura nel periodo selezionato.
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
             <defs>
@@ -110,6 +115,7 @@ export function WeightChart({ report }: { report: BiometricReport }) {
             />
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </div>
     </ChartCard>
   )

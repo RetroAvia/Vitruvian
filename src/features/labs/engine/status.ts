@@ -24,7 +24,7 @@ export const FLAG_LABELS: Record<LabFlag, string> = {
 export function rangePosition(value: number, low: number | null, high: number | null): number | null {
   if (isNum(low) && isNum(high) && high > low) return (value - low) / (high - low)
   if (isNum(high) && high > 0) return value / high
-  if (isNum(low) && low > 0) return 1 - (value - low) / low
+  if (isNum(low) && low > 0) return value / (low * 2)
   return null
 }
 

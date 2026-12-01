@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 
 import { buildSnapshot, SECTION_LABELS, type SnapshotSections } from "./coach-data"
 import {
+  buildCoachInterviewPrompt,
   buildCoachPrompt,
   CARDIO_LABELS,
   COOKING_LABELS,
@@ -35,6 +36,7 @@ import {
   STRUCTURE_LABELS,
   STYLE_LABELS,
   suggestedTargets,
+  type CoachConsultMode,
   type CoachTarget,
   type DietPrefs,
   type TrainingPrefs,
@@ -42,6 +44,7 @@ import {
 
 interface Stored {
   target: CoachTarget
+  consultMode: CoachConsultMode
   training: TrainingPrefs
   diet: DietPrefs
   sections: SnapshotSections
@@ -63,11 +66,11 @@ export function CoachView() {
   const activeDiet = (plansQ.data ?? []).find((p) => p.is_active) ?? null
   const dietTreeQ = usePlanTree(activeDiet?.id ?? null)
 
-  const [state, setState] = useState<Stored>({ target: "both", training: DEFAULT_TRAINING, diet: DEFAULT_DIET, sections: DEFAULT_SECTIONS })
+  const [state, setState] = useState<Stored>({ target: "both", consultMode: "interview", training: DEFAULT_TRAINING, diet: DEFAULT_DIET, sections: DEFAULT_SECTIONS })
   const [loaded, setLoaded] = useState(false)
   const [answer, setAnswer] = useState("")
   const [imported, setImported] = useState<{ training: boolean; diet: boolean }>({ training: false, diet: false })
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<false | "interview" | "final">(false)
   const [showData, setShowData] = useState(false)
 
   const setFromProfile = useRef(false)
@@ -77,7 +80,13 @@ export function CoachView() {
       const raw = localStorage.getItem(key)
       if (raw) {
         const s = JSON.parse(raw) as Partial<Stored>
-        setState((cur) => ({ target: s.target ?? cur.target, training: { ...DEFAULT_TRAINING, ...s.training }, diet: { ...DEFAULT_DIET, ...s.diet }, sections: { ...DEFAULT_SECTIONS, ...s.sections } }))
+        setState((cur) => ({
+          target: s.target ?? cur.target,
+          consultMode: s.consultMode ?? cur.consultMode,
+          training: { ...DEFAULT_TRAINING, ...s.training },
+          diet: { ...DEFAULT_DIET, ...s.diet },
+          sections: { ...DEFAULT_SECTIONS, ...s.sections },
+        }))
       } else setFromProfile.current = true
     } catch {
       /* ignore */
@@ -105,45 +114,68 @@ export function CoachView() {
 
   const setT = (patch: Partial<TrainingPrefs>) => setState((s) => ({ ...s, training: { ...s.training, ...patch } }))
   const setD = (patch: Partial<DietPrefs>) => setState((s) => ({ ...s, diet: { ...s.diet, ...patch } }))
-  const { target, training, diet, sections } = state
+  const { target, consultMode, training, diet, sections } = state
   const wantT = target !== "diet"
   const wantD = target !== "training"
 
   const suggestion = useMemo(
-    () => suggestedTargets(input?.bio?.energy.tdee ?? null, input?.bio?.latest?.weight_kg ?? null, diet.goal),
-    [input?.bio?.energy.tdee, input?.bio?.latest?.weight_kg, diet.goal],
+    () =>
+      suggestedTargets(
+        input?.bio?.energy.tdee ?? null,
+        input?.bio?.latest?.weight_kg ?? null,
+        diet.goal,
+        input?.bio?.latestBia?.ffm_kg ?? null,
+      ),
+    [input?.bio?.energy.tdee, input?.bio?.latest?.weight_kg, diet.goal, input?.bio?.latestBia?.ffm_kg],
   )
 
   const snapshot = useMemo(() => (input ? buildSnapshot(input, dietTreeQ.data?.days ?? null, sections) : ""), [input, dietTreeQ.data, sections])
+  const mergedDiet = useMemo(() => ({ ...diet, kcal: diet.kcal ?? suggestion.kcal, protein: diet.protein ?? suggestion.protein }), [diet, suggestion])
+
+  const interviewPrompt = useMemo(
+    () =>
+      buildCoachInterviewPrompt({
+        target,
+        training,
+        diet: mergedDiet,
+        snapshot,
+        name: user.displayName,
+        sex: input?.profile?.sex ?? null,
+      }),
+    [target, training, mergedDiet, snapshot, user.displayName, input?.profile?.sex],
+  )
   const prompt = useMemo(
     () =>
       buildCoachPrompt({
         target,
         training,
-        diet: { ...diet, kcal: diet.kcal ?? suggestion.kcal, protein: diet.protein ?? suggestion.protein },
+        diet: mergedDiet,
         snapshot,
         name: user.displayName,
+        afterInterview: consultMode === "interview",
       }),
-    [target, training, diet, suggestion, snapshot, user.displayName],
+    [target, training, mergedDiet, snapshot, user.displayName, consultMode],
   )
 
-  async function copy() {
+  async function copyText(textToCopy: string, kind: "interview" | "final") {
     try {
-      await navigator.clipboard.writeText(prompt)
-      setCopied(true)
+      await navigator.clipboard.writeText(textToCopy)
+      setCopied(kind)
       playSound("success")
-      toast.success("Prompt copiato", { description: "Incollalo in Gemini, ChatGPT o Claude e invia." })
+      toast.success(kind === "interview" ? "Prompt Intervista (Fase 1) copiato" : "Prompt Generazione (Fase 2) copiato", {
+        description: kind === "interview" ? "Incollalo nell'IA e rispondi alle sue domande prima della Fase 2." : "Incollalo nella stessa chat dopo aver risposto alle domande.",
+      })
       setTimeout(() => setCopied(false), 3000)
     } catch {
       toast.error("Copia non riuscita: usa \"Scarica file\"")
     }
   }
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([prompt], { type: "text/plain;charset=utf-8" }))
+  function download(textToSave: string, suffix = "") {
+    const url = URL.createObjectURL(new Blob([textToSave], { type: "text/plain;charset=utf-8" }))
     const a = document.createElement("a")
     a.href = url
-    a.download = `vitruvian-coach-${todayISO()}.txt`
+    a.download = `vitruvian-coach${suffix}-${todayISO()}.txt`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -203,6 +235,39 @@ export function CoachView() {
                 {label}
               </button>
             ))}
+          </div>
+          <div className="grid gap-2 pt-2 sm:grid-cols-2">
+            <button
+              type="button"
+              aria-pressed={consultMode === "interview"}
+              onClick={() => setState((s) => ({ ...s, consultMode: "interview" }))}
+              className={cn(
+                "rounded-xl p-3 text-left ring-1 ring-inset transition-colors",
+                consultMode === "interview" ? "bg-neon/10 ring-neon/50" : "ring-border hover:bg-accent/40",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-semibold">
+                Consulenza guidata (2 fasi)
+                <span className="rounded-full bg-gain/15 px-1.5 py-0.5 text-[10px] font-medium text-gain">Zero errori</span>
+              </span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">
+                L&apos;IA ti fa prima 10–15 domande mirate per capire abitudini, orari e limiti, poi genera scheda/dieta su misura con varianti e ricette.
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={consultMode === "direct"}
+              onClick={() => setState((s) => ({ ...s, consultMode: "direct" }))}
+              className={cn(
+                "rounded-xl p-3 text-left ring-1 ring-inset transition-colors",
+                consultMode === "direct" ? "bg-neon/10 ring-neon/50" : "ring-border hover:bg-accent/40",
+              )}
+            >
+              <span className="block text-xs font-semibold">Generazione rapida (1 step)</span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">
+                Genera subito scheda e/o dieta in formato JSON dai soli dati e campi compilati qui sotto.
+              </span>
+            </button>
           </div>
         </Step>
 
@@ -328,7 +393,7 @@ export function CoachView() {
         </div>
 
         {/* 3. Prompt */}
-        <Step n={wantT && wantD ? 4 : 3} title="Copia il prompt e invialo all'IA" icon={FileText} done={copied}>
+        <Step n={wantT && wantD ? 4 : 3} title="Copia il prompt e invialo all'IA" icon={FileText} done={Boolean(copied)}>
           <p className="mb-3 text-xs text-muted-foreground">Dati inclusi (tocca per escludere):</p>
           <div className="mb-4 flex flex-wrap gap-1.5">
             {(Object.keys(SECTION_LABELS) as Array<keyof SnapshotSections>).map((k) => (
@@ -343,24 +408,66 @@ export function CoachView() {
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button className="h-11 rounded-xl" onClick={() => void copy()}>
-              {copied ? <Check className="size-4" /> : <ClipboardCopy className="size-4" />}
-              {copied ? "Copiato" : "Copia prompt"}
-            </Button>
-            <Button variant="outline" className="h-11 rounded-xl" onClick={download}>
-              <Download className="size-4" /> Scarica file
-            </Button>
-            <Button variant="ghost" className="h-11 rounded-xl text-xs" onClick={() => setShowData((v) => !v)} aria-expanded={showData}>
-              {showData ? "Nascondi" : "Mostra"} il testo
-            </Button>
-          </div>
-          <ol className="mt-4 list-inside list-decimal space-y-0.5 rounded-xl border border-neon/20 bg-neon/[0.04] p-3 text-xs text-muted-foreground">
-            <li>Apri Gemini, ChatGPT o Claude (meglio un modello avanzato) e incolla il prompt.</li>
-            <li>Se preferisci, allega il file scaricato invece di incollare il testo.</li>
-            <li>Copia tutta la risposta e incollala qui sotto: l&apos;app controlla i dati e li importa.</li>
-          </ol>
-          {showData && <pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border bg-background/50 p-3 font-mono text-[11px] leading-relaxed">{prompt}</pre>}
+          {consultMode === "interview" ? (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="surface-inset rounded-xl p-3.5">
+                  <p className="text-xs font-semibold">1. Intervista attiva (niente JSON ancora)</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">L&apos;IA analizza i tuoi dati e ti fa domande mirate.</p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <Button size="sm" className="rounded-lg" onClick={() => void copyText(interviewPrompt, "interview")}>
+                      {copied === "interview" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />}
+                      {copied === "interview" ? "Copiato" : "Copia Fase 1"}
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-lg" onClick={() => download(interviewPrompt, "-fase1")}>
+                      <Download className="size-3.5" /> File
+                    </Button>
+                  </div>
+                </div>
+                <div className="surface-inset rounded-xl p-3.5">
+                  <p className="text-xs font-semibold">2. Generazione finale (dopo le risposte)</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">Incollalo nella stessa chat dopo aver risposto alle domande.</p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" className="rounded-lg border-neon/40 text-neon hover:bg-neon/10" onClick={() => void copyText(prompt, "final")}>
+                      {copied === "final" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />}
+                      {copied === "final" ? "Copiato" : "Copia Fase 2"}
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-lg" onClick={() => download(prompt, "-fase2")}>
+                      <Download className="size-3.5" /> File
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              <Button variant="ghost" className="h-9 rounded-xl text-xs" onClick={() => setShowData((v) => !v)} aria-expanded={showData}>
+                {showData ? "Nascondi" : "Mostra"} anteprima prompt
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Button className="h-11 rounded-xl" onClick={() => void copyText(prompt, "final")}>
+                  {copied === "final" ? <Check className="size-4" /> : <ClipboardCopy className="size-4" />}
+                  {copied === "final" ? "Copiato" : "Copia prompt"}
+                </Button>
+                <Button variant="outline" className="h-11 rounded-xl" onClick={() => download(prompt)}>
+                  <Download className="size-4" /> Scarica file
+                </Button>
+                <Button variant="ghost" className="h-11 rounded-xl text-xs" onClick={() => setShowData((v) => !v)} aria-expanded={showData}>
+                  {showData ? "Nascondi" : "Mostra"} il testo
+                </Button>
+              </div>
+              <ol className="mt-4 list-inside list-decimal space-y-0.5 rounded-xl border border-neon/20 bg-neon/[0.04] p-3 text-xs text-muted-foreground">
+                <li>Apri Gemini, ChatGPT o Claude (meglio un modello avanzato) e incolla il prompt.</li>
+                <li>Se preferisci, allega il file scaricato invece di incollare il testo.</li>
+                <li>Copia tutta la risposta e incollala qui sotto: l&apos;app controlla i dati e li importa.</li>
+              </ol>
+            </>
+          )}
+          {showData && (
+            <pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border bg-background/50 p-3 font-mono text-[11px] leading-relaxed">
+              {consultMode === "interview" ? `=== FASE 1 ===\n${interviewPrompt}\n\n=== FASE 2 ===\n${prompt}` : prompt}
+            </pre>
+          )}
         </Step>
 
         {/* 4. Risposta */}
@@ -394,7 +501,7 @@ export function CoachView() {
                 <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                   <Dumbbell className="size-4 text-neon" /> Scheda proposta
                 </h3>
-                <TrainingBridge embeddedText={imported.training ? "" : answer} onImported={() => setImported((s) => ({ ...s, training: true }))} />
+                <TrainingBridge embeddedText={answer} onImported={() => setImported((s) => ({ ...s, training: true }))} />
               </section>
             )}
             {wantD && (
@@ -402,7 +509,7 @@ export function CoachView() {
                 <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                   <Salad className="size-4 text-neon" /> Dieta proposta
                 </h3>
-                <DietBridge embeddedText={imported.diet ? "" : answer} onImported={() => setImported((s) => ({ ...s, diet: true }))} />
+                <DietBridge embeddedText={answer} onImported={() => setImported((s) => ({ ...s, diet: true }))} />
               </section>
             )}
           </div>

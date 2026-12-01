@@ -5,23 +5,18 @@
  */
 import { z } from "zod"
 
-import { formatNumber, isNum, todayISO } from "@/lib/format"
+import { formatNumber, isNum, shiftISO, todayISO } from "@/lib/format"
+import { parseDecimal, toInputValue } from "@/lib/number"
+import type { Json } from "@/types/database.types"
 import type { BodySide, Checkup } from "@/types/domain"
 
-/* ------------------------------------------------------------------ */
-/* Numeri "all'italiana": accetta 75,2 e 75.2, stringa vuota = null    */
-/* ------------------------------------------------------------------ */
-export function parseDecimal(value: unknown): number | null {
-  if (value === null || value === undefined) return null
-  if (typeof value === "number") return value
-  const s = String(value).trim().replace(/\s/g, "").replace(",", ".")
-  if (s === "") return null
-  const n = Number(s)
-  return Number.isFinite(n) ? n : Number.NaN
-}
+export { parseDecimal, toInputValue }
 
-export function toInputValue(value: number | null | undefined): string {
-  return isNum(value) ? String(value).replace(".", ",") : ""
+function isRealISODate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number]
+  const dt = new Date(y, m - 1, d)
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d
 }
 
 const decimal = (label: string, min: number, max: number, unit = "") => {
@@ -34,13 +29,6 @@ const decimal = (label: string, min: number, max: number, unit = "") => {
       .max(max, `${label}: massimo ${fmt(max)}`)
       .nullable(),
   )
-}
-
-function addDaysISO(iso: string, days: number) {
-  const [y, m, d] = iso.split("-").map(Number)
-  const date = new Date(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 /* ------------------------------------------------------------------ */
@@ -82,8 +70,8 @@ export const checkupFormSchema = z
     checkup_date: z
       .string()
       .min(1, "La data è obbligatoria")
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida")
-      .refine((d) => d <= addDaysISO(todayISO(), 1), "La data non può essere nel futuro")
+      .refine(isRealISODate, "Data non valida")
+      .refine((d) => d <= shiftISO(todayISO(), 1), "La data non può essere nel futuro")
       .refine((d) => d >= "2000-01-01", "Data troppo vecchia: controlla l'anno"),
     weight_kg: decimal("Peso", 20, 350, " kg"),
     protocol_id: z.string(),
@@ -103,6 +91,12 @@ export const checkupFormSchema = z
     }
     if (isNum(v.weight_kg) && isNum(v.muscle_mass_kg) && v.muscle_mass_kg >= v.weight_kg) {
       ctx.addIssue({ code: "custom", path: ["muscle_mass_kg"], message: "La massa muscolare non può superare il peso" })
+    }
+    if (isNum(v.lean_mass_kg) && isNum(v.muscle_mass_kg) && v.muscle_mass_kg > v.lean_mass_kg) {
+      ctx.addIssue({ code: "custom", path: ["muscle_mass_kg"], message: "La massa muscolare non può superare la massa magra" })
+    }
+    if (isNum(v.weight_kg) && isNum(v.bone_mass_kg) && v.bone_mass_kg >= v.weight_kg) {
+      ctx.addIssue({ code: "custom", path: ["bone_mass_kg"], message: "La massa ossea non può superare il peso" })
     }
   })
 
@@ -159,7 +153,7 @@ export interface SaveCheckupPayload {
   professional: string | null
   notes: string | null
   source?: string
-  bia: ({ protocol_id: string | null } & Record<BiaFieldName, number | null>) | null
+  bia: ({ protocol_id: string | null; extra?: Json } & Record<BiaFieldName, number | null>) | null
   circumferences: Array<{ site: string; side: BodySide; value_cm: number }>
 }
 
@@ -184,5 +178,12 @@ export function formValuesToPayload(v: CheckupFormValues, id: string | null): Sa
 export function checkupToPayload(c: Checkup): SaveCheckupPayload {
   const parsed = checkupFormSchema.safeParse(checkupToFormInput(c))
   if (!parsed.success) throw new Error("Impossibile ricostruire la visita")
-  return { ...formValuesToPayload(parsed.data, null), source: c.source ?? "manual" }
+  const base = formValuesToPayload(parsed.data, null)
+  const extra = c.bia_extra && typeof c.bia_extra === "object" && !Array.isArray(c.bia_extra) && Object.keys(c.bia_extra).length > 0 ? c.bia_extra : undefined
+  if (base.bia && extra) base.bia.extra = extra
+  else if (!base.bia && extra) {
+    const emptyBia = Object.fromEntries(BIA_NAMES.map((n) => [n, null])) as Record<BiaFieldName, number | null>
+    base.bia = { protocol_id: c.protocol_id ?? null, ...emptyBia, extra }
+  }
+  return { ...base, source: c.source ?? "manual" }
 }

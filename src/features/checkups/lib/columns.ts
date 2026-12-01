@@ -77,6 +77,7 @@ export function buildColumns(checkups: Checkup[], sites: MeasurementSite[]): Che
     { id: "bmi", label: "BMI", digits: 1, group: "index", polarity: "neutral", get: (c) => c.bmi },
     { id: "ffmi", label: "FFMI", digits: 2, group: "index", bia: true, polarity: "higher-better", get: (c) => c.ffmi },
     { id: "waist_to_height", label: "Vita/H", digits: 3, group: "index", polarity: "lower-better", get: (c) => c.waist_to_height },
+    { id: "waist_to_hip", label: "Vita/Fianchi", digits: 2, group: "index", polarity: "lower-better", get: (c) => c.waist_to_hip },
     { id: "waist_to_abdomen", label: "Vita/Add.", digits: 3, group: "index", polarity: "neutral", get: (c) => c.waist_to_abdomen },
   ]
 

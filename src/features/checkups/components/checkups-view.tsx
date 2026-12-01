@@ -1,6 +1,6 @@
 "use client"
 
-import { ClipboardList, Download, Plus, ScanLine, Sparkles, TriangleAlert } from "lucide-react"
+import { ArrowLeftRight, ClipboardList, Download, Plus, ScanLine, Sparkles, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -22,6 +22,7 @@ import { buildColumns, COLUMN_GROUP_LABELS, toCsv } from "../lib/columns"
 import { CheckupFormDialog } from "./checkup-form-dialog"
 import { CheckupsTable } from "./checkups-table"
 import { DeleteCheckupDialog } from "./delete-checkup-dialog"
+import { VisitCompareDialog } from "./visit-compare-dialog"
 
 type Editing = { mode: "new" } | { mode: "edit"; checkup: Checkup } | null
 
@@ -42,6 +43,7 @@ export function CheckupsView() {
 
   const [editing, setEditing] = useState<Editing>(null)
   const [deleting, setDeleting] = useState<Checkup | null>(null)
+  const [comparing, setComparing] = useState(false)
   const [period, setPeriod] = useState<string>("all")
   const [protocolFilter, setProtocolFilter] = useState<string>("all")
 
@@ -97,6 +99,9 @@ export function CheckupsView() {
       description="Ogni controllo dal nutrizionista: peso, BIA e circonferenze. Clicca una riga per modificarla, usa ⋯ per eliminarla."
       actions={
         <>
+          <Button variant="outline" className="rounded-xl" onClick={() => setComparing(true)} disabled={checkups.length < 2}>
+            <ArrowLeftRight className="size-4" /> Confronta 2 visite
+          </Button>
           <Button variant="outline" className="rounded-xl" onClick={exportCsv} disabled={filtered.length === 0}>
             <Download className="size-4" /> Esporta CSV
           </Button>
@@ -256,6 +261,7 @@ export function CheckupsView() {
         heightCm={profileQ.data?.height_cm ?? null}
       />
       <DeleteCheckupDialog checkup={deleting} onOpenChange={(o) => !o && setDeleting(null)} />
+      <VisitCompareDialog open={comparing} onOpenChange={setComparing} checkups={checkups} sites={sites} />
     </>
   )
 }

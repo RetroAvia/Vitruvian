@@ -80,7 +80,7 @@ export function AdviceView() {
     )
   }
 
-  if (!input.bio?.latest && !input.labs && !input.food && input.supplements.length === 0 && !input.medical) {
+  if (!input.bio?.latest && !input.labs && !input.food && input.supplements.length === 0 && !input.medical && !input.training?.hasData && !input.health) {
     return (
       <>
         {header}

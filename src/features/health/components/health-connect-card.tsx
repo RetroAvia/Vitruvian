@@ -64,6 +64,8 @@ export function HealthConnectCard() {
   const link = linkQ.data
   const lastDay = daysQ.data?.[0]?.day ?? null
   const url = `${origin}/api/health`
+  const workoutsPullUrl = `${origin}/api/health/workouts`
+  const workoutsAckUrl = `${origin}/api/health/workouts/ack`
 
   async function generate() {
     try {
@@ -91,7 +93,7 @@ export function HealthConnectCard() {
 
       {link?.available === false ? (
         <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn ring-1 ring-inset ring-warn/25">
-          Per attivare il collegamento esegui prima la migrazione <code>20261016000001_push_health.sql</code> nel SQL Editor di Supabase.
+          L&apos;integrazione Apple Salute non è ancora attiva su questo database: completa l&apos;aggiornamento dello schema per collegarla.
         </p>
       ) : (
         <>
@@ -109,10 +111,12 @@ export function HealthConnectCard() {
           {token && (
             <div className="mt-4 space-y-3 rounded-xl border border-neon/30 bg-neon/[0.04] p-4">
               <p className="text-xs text-muted-foreground">
-                Copia questi due valori nel Comando Rapido. <strong className="text-foreground">Il codice si vede solo adesso</strong>: se lo perdi, generane uno nuovo.
+                Copia questi valori nel Comando Rapido. <strong className="text-foreground">Il codice si vede solo adesso</strong>: se lo perdi, generane uno nuovo.
               </p>
-              <CopyField label="Indirizzo (URL)" value={url} />
-              <CopyField label="Codice personale (token)" value={token} secret />
+              <CopyField label="Apple Salute → Vitruvian (URL)" value={url} />
+              <CopyField label="Vitruvian → Apple Fitness Pull (URL)" value={workoutsPullUrl} />
+              <CopyField label="Vitruvian → Apple Fitness Conferma Ack (URL)" value={workoutsAckUrl} />
+              <CopyField label="Codice personale (token Bearer)" value={token} secret />
             </div>
           )}
 
@@ -185,6 +189,20 @@ export function HealthConnectCard() {
                   Comandi Rapidi → <V>Automazione</V> → <V>+</V> → <V>Ora del giorno</V> (es. 23:30, ogni giorno) → <V>Esegui immediatamente</V> → scegli «Vitruvian». Puoi
                   aggiungerne una anche al mattino per il sonno appena finito: ogni invio aggiorna i valori del giorno.
                 </p>
+              </section>
+              <section className="rounded-xl border border-danger/20 bg-danger/[0.04] p-3">
+                <h3 className="font-semibold">🏋️ 5. Allenamenti → Apple Fitness (Automatico &amp; 1-Tap)</h3>
+                <p className="mt-1 text-muted-foreground">
+                  Ogni sessione salvata registra inizio, fine, tipo di attività e kcal stimate per chiudere gli anelli di Apple Fitness senza doppio inserimento:
+                </p>
+                <ol className="mt-2 list-decimal space-y-2 pl-5 text-muted-foreground">
+                  <li>
+                    <strong>Modalità automatica (zero tap):</strong> crea un Comando Rapido «Sync Fitness» con <V>Ottieni contenuto dell&apos;URL</V> (<V>GET {workoutsPullUrl}</V>, header <V>Authorization: Bearer &lt;token&gt;</V>) → per ogni elemento in <V>workouts</V> esegui <V>Registra allenamento</V> (Salute) usando <V>apple_activity</V>, <V>started_at</V>, <V>ended_at</V>, <V>active_kcal</V> → infine <V>POST {workoutsAckUrl}</V> con <V>{`{"ids": ...}`}</V>. Impostalo come Automazione giornaliera alle 23:35 o alla chiusura di Vitruvian.
+                  </li>
+                  <li>
+                    <strong>Modalità istantanea (1 tap):</strong> crea un Comando Rapido chiamato esattamente <V>Vitruvian Fitness</V> che riceve Testo da Input (JSON), legge <V>Dizionario da Input</V> e chiama <V>Registra allenamento</V> con <V>appleActivity</V>, <V>startedAt</V>, <V>endedAt</V>, <V>activeKcal</V>. A fine allenamento usa il pulsante «Salva in Apple Fitness» (o attiva l&apos;apertura automatica).
+                  </li>
+                </ol>
               </section>
               <p className="rounded-lg bg-accent/40 px-3 py-2 text-xs text-muted-foreground">
                 🔒 Il codice permette solo di <em>inviare</em> questi valori al tuo account: non legge nulla. Nel database c&apos;è solo la sua impronta. Puoi scollegarlo

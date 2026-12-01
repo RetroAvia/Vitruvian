@@ -11,6 +11,7 @@
  */
 import { formatMetric, type HealthMetric, type MetricSummary } from "@/features/health/engine/health"
 import type { BiometricReport } from "@/features/biometrics/engine/report"
+import type { ActivePeriodContext } from "@/features/calendar/engine/holidays"
 import type { DataQuality, GoalForecast } from "@/features/biometrics/engine/forecast"
 import { bodyFatBand, whtrBand } from "@/features/biometrics/engine/reference"
 import type { LabReportSummary } from "@/features/labs/engine/report"
@@ -23,7 +24,7 @@ import { ACTIVITY_LEVELS } from "@/config/constants"
 import type { TrainingReport } from "@/features/training/engine/report"
 import { resolveNutrient } from "@/features/supplements/engine/nutrients"
 import { daysBetween, formatDate, formatNumber, formatSigned, isNum } from "@/lib/format"
-import type { Profile, Supplement } from "@/types/domain"
+import type { Profile, Supplement, WellbeingCheckin } from "@/types/domain"
 
 export type AdviceCategory = "goals" | "body" | "training" | "nutrition" | "labs" | "supplements" | "heart" | "lifestyle" | "checkups"
 export type AdvicePriority = "high" | "medium" | "low"
@@ -72,6 +73,10 @@ export interface AdviceInput {
   training?: TrainingReport | null
   /** dati giornalieri da Apple Salute (assenti se non collegata) */
   health?: Record<HealthMetric, MetricSummary> | null
+  /** contesto festività / periodi personali */
+  periodContext?: ActivePeriodContext | null
+  /** ultimo check-in di benessere */
+  latestCheckin?: WellbeingCheckin | null
 }
 
 const PRIORITY_ORDER: Record<AdvicePriority, number> = { high: 0, medium: 1, low: 2 }
@@ -136,7 +141,7 @@ export function buildAdvice(input: AdviceInput): Advice[] {
         id: `goal-${f.key}`,
         category: "goals",
         priority: late ? "medium" : "low",
-        positive: !late && f.pace !== "too_fast",
+        positive: !late && f.pace !== "too_fast" && f.pace !== "too_fast_gain",
         title: f.eta ? `${f.label}: arrivo stimato ${formatDate(f.eta, "medium")}` : `${f.label}: nella direzione giusta, ma lontano`,
         why: `Tendenza ${rate} (${f.points} misure, affidabilità ${f.confidence === "high" ? "alta" : f.confidence === "medium" ? "media" : "bassa"}). Mancano ${formatSigned(f.remaining, f.digits)}${unit}.${late && profile?.target_date ? ` La data obiettivo è il ${formatDate(profile.target_date, "medium")}.` : ""}`,
         action: late ? `A questo ritmo arrivi dopo la data prevista: serve una variazione di circa ${formatSigned(f.remaining / Math.max(daysBetween(today, profile?.target_date ?? today) / 30.4, 0.5), f.digits)}${unit}/mese, oppure sposta la data.` : f.paceNote || "Continua così.",
@@ -155,8 +160,20 @@ export function buildAdvice(input: AdviceInput): Advice[] {
     } else if (f.direction === "flat") {
       add({ id: `goal-${f.key}`, category: "goals", priority: "medium", title: `${f.label}: fermo da settimane`, why: `Variazione ${rate}: il valore è stabile, mancano ${formatSigned(f.remaining, f.digits)}${unit}.`, action: "Uno stallo di oltre 3–4 settimane è il momento giusto per piccoli aggiustamenti (calorie, passi giornalieri, carichi in palestra)." })
     }
-    if (f.pace === "too_fast" && f.direction !== "away") {
-      add({ id: `pace-${f.key}`, category: "goals", priority: "high", title: `${f.label}: ritmo troppo rapido`, why: f.paceNote, action: f.key === "weight" ? "Aumenta leggermente le calorie (100–200 kcal) e mantieni le proteine alte per proteggere la massa magra." : "Verifica la misura alla prossima visita, nelle stesse condizioni (mattino, a digiuno, dopo il bagno)." })
+    if ((f.pace === "too_fast" || f.pace === "too_fast_gain") && f.direction !== "away") {
+      add({
+        id: `pace-${f.key}`,
+        category: "goals",
+        priority: "high",
+        title: `${f.label}: ritmo troppo rapido`,
+        why: f.paceNote,
+        action:
+          f.pace === "too_fast_gain"
+            ? "Riduci leggermente il surplus calorico (150–250 kcal al giorno, soprattutto da grassi/zuccheri extra) mantenendo alte le proteine."
+            : f.key === "weight"
+              ? "Aumenta leggermente le calorie (100–200 kcal) e mantieni le proteine alte per proteggere la massa magra."
+              : "Verifica la misura alla prossima visita, nelle stesse condizioni (mattino, a digiuno, dopo il bagno).",
+      })
     }
   }
 
@@ -548,6 +565,34 @@ export function buildAdvice(input: AdviceInput): Advice[] {
       add({ id: "hl-hrv-down", category: "lifestyle", priority: "low", title: "Variabilità cardiaca più bassa del solito", why: `Media 7 giorni ${formatMetric("hrv_ms", hrv.avg7)} contro ${formatMetric("hrv_ms", hrv.avg28)} del mese: il sistema nervoso è sotto carico.`, action: "Privilegia sonno e sessioni meno intense finché non torna ai tuoi valori abituali." })
   }
 
+  /* ================================ CHECK-IN & PERIODI ================================ */
+  if (input.periodContext?.bannerText) {
+    add({
+      id: "period-active",
+      category: "lifestyle",
+      priority: input.periodContext.active.length ? "medium" : "low",
+      positive: Boolean(input.periodContext.justEnded),
+      title: input.periodContext.active[0]?.label ?? input.periodContext.upcoming[0]?.label ?? "Ripartenza graduale",
+      why: input.periodContext.bannerText,
+      action:
+        input.periodContext.pauseStreaks
+          ? "La costanza e le streak sono protette: goditi il momento o gestisci l'impegno senza ansia da punteggio."
+          : "Riprendi con allenamenti leggeri e pasti regolari: conta tornare sul binario con calma.",
+      link: { href: "/checkin", label: "Check-in & Periodi" },
+    })
+  }
+  if (input.latestCheckin && (input.latestCheckin.mood_trend === "tough" || input.latestCheckin.mood_trend === "overwhelmed")) {
+    add({
+      id: "checkin-recalibrate",
+      category: "lifestyle",
+      priority: "medium",
+      title: "Periodo impegnativo segnalato nel check-in",
+      why: "Quando stress, esami o stanchezza salgono, forzare i ritmi standard peggiora recupero e aderenza.",
+      action: "Usa il prompt di Ricalibrazione Adattiva nel Check-in per alleggerire temporaneamente dieta e sedute senza perdere slancio.",
+      link: { href: "/checkin", label: "Ricalibra con IA" },
+    })
+  }
+
   /* ================================ CONTROLLI ================================ */
   if (bio && isNum(bio.daysSinceLatest) && bio.daysSinceLatest > 45) {
     add({ id: "checkup-due", category: "checkups", priority: bio.daysSinceLatest > 90 ? "medium" : "low", title: `Ultima visita ${bio.daysSinceLatest} giorni fa`, why: "Con controlli ogni 3–6 settimane i trend e le previsioni restano affidabili.", action: "Programma la prossima misurazione BIA, nelle stesse condizioni delle precedenti.", link: { href: "/checkups?new=1", label: "Nuova visita" } })
@@ -577,9 +622,11 @@ export function healthScore(input: AdviceInput): HealthScore {
 
   if (bio?.latestBia && isNum(bio.latestBia.fat_mass_pct)) {
     const b = bodyFatBand(bio.latestBia.fat_mass_pct, profile?.sex ?? null, bio.age)
-    let s = b.band === "optimal" ? 90 : b.band === "elevated" ? 65 : b.band === "low" ? 60 : 35
-    if (bio.latest && isNum(bio.latest.waist_to_height)) s = (s + (bio.latest.waist_to_height < 0.5 ? 95 : bio.latest.waist_to_height < 0.6 ? 60 : 30)) / 2
-    parts.push({ key: "body", label: "Composizione", score: Math.round(s), weight: 3, detail: `${b.label}${isNum(bio.latest?.waist_to_height) ? `, vita/altezza ${formatNumber(bio.latest?.waist_to_height, 2)}` : ""}` })
+    if (b.band !== "unknown") {
+      let s = b.band === "optimal" ? 90 : b.band === "elevated" ? 65 : b.band === "low" ? 60 : 35
+      if (bio.latest && isNum(bio.latest.waist_to_height)) s = (s + (bio.latest.waist_to_height < 0.5 ? 95 : bio.latest.waist_to_height < 0.6 ? 60 : 30)) / 2
+      parts.push({ key: "body", label: "Composizione", score: Math.round(s), weight: 3, detail: `${b.label}${isNum(bio.latest?.waist_to_height) ? `, vita/altezza ${formatNumber(bio.latest?.waist_to_height, 2)}` : ""}` })
+    }
   }
   if (labs && labs.series.length > 0) {
     const latest = labs.series.filter((s) => s.latest.date === labs.latestDate && s.latest.flag !== "unknown")

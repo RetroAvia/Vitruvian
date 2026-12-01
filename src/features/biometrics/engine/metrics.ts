@@ -15,12 +15,14 @@ export type MetricKey =
   | "visceral"
   | "waist"
   | "abdomen"
+  | "hips"
   | "chest"
   | "arm"
   | "thigh"
   | "bmi"
   | "ffmi"
   | "whtr"
+  | "whr"
 
 export interface MetricDef {
   key: MetricKey
@@ -44,10 +46,12 @@ export const METRICS: Record<MetricKey, MetricDef> = {
   visceral: { key: "visceral", label: "Grasso viscerale", unit: "", digits: 1, bia: true, polarity: "lower-better", get: (c) => c.visceral_fat },
   waist: { key: "waist", label: "Vita", unit: "cm", digits: 1, bia: false, polarity: "lower-better", get: (c) => c.waist_cm },
   abdomen: { key: "abdomen", label: "Addome", unit: "cm", digits: 1, bia: false, polarity: "lower-better", get: (c) => c.abdomen_cm },
+  hips: { key: "hips", label: "Fianchi", unit: "cm", digits: 1, bia: false, polarity: "neutral", get: (c) => c.hips_cm },
   chest: { key: "chest", label: "Torace", unit: "cm", digits: 1, bia: false, polarity: "neutral", get: (c) => c.chest_cm },
   arm: { key: "arm", label: "Braccio", unit: "cm", digits: 1, bia: false, polarity: "neutral", get: (c) => c.arm_cm },
   thigh: { key: "thigh", label: "Coscia", unit: "cm", digits: 1, bia: false, polarity: "neutral", get: (c) => c.thigh_cm },
   bmi: { key: "bmi", label: "BMI", unit: "", digits: 1, bia: false, polarity: "neutral", get: (c) => c.bmi },
   ffmi: { key: "ffmi", label: "FFMI", unit: "", digits: 2, bia: true, polarity: "higher-better", get: (c) => c.ffmi },
   whtr: { key: "whtr", label: "Vita / Altezza", unit: "", digits: 3, bia: false, polarity: "lower-better", get: (c) => c.waist_to_height },
+  whr: { key: "whr", label: "Vita / Fianchi", unit: "", digits: 2, bia: false, polarity: "lower-better", get: (c) => c.waist_to_hip },
 }

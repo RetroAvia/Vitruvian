@@ -4,6 +4,8 @@ import { useMemo } from "react"
 
 import { dataQuality, forecastGoals } from "@/features/biometrics/engine/forecast"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
+import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
+import { useCalendarPeriods, useCheckins } from "@/features/checkin/api/checkin"
 import { useHealthDays } from "@/features/health/api/health"
 import { summarizeHealth } from "@/features/health/engine/health"
 import { useLabResults } from "@/features/labs/api/labs"
@@ -37,6 +39,8 @@ export function useHealthContext() {
   const logsQ = useMealLogs(from)
   const training = useTraining()
   const healthQ = useHealthDays()
+  const periodsQ = useCalendarPeriods()
+  const checkinsQ = useCheckins()
 
   const isPending =
     bioPending || training.isPending || labsQ.isPending || medQ.isPending || supQ.isPending || plansQ.isPending || (Boolean(activePlan) && treeQ.isPending)
@@ -53,10 +57,11 @@ export function useHealthContext() {
     const food = tree ? foodProfile(tree.days) : null
     const planKcal = tree?.plan.target_kcal ?? (food?.avgKcal ? Math.round(food.avgKcal) : null)
     const balance = report ? energyBalance(planKcal, report.energy.tdee, report.energy.bmr) : null
+    const periodContext = getActivePeriodContext(today, periodsQ.data ?? [])
     let mealAdherence: number | null = null
     if (tree) {
       const since = tree.plan.valid_from ?? tree.plan.created_at.slice(0, 10)
-      const adh = adherenceScore(adherenceSeries(tree.days, logsQ.data ?? [], today, 14, since))
+      const adh = adherenceScore(adherenceSeries(tree.days, logsQ.data ?? [], today, 14, since, periodContext.pausedDates))
       mealAdherence = adh.score !== null && adh.trackedDays >= 3 ? Math.round(adh.score * 100) : null
     }
     const forecasts = report ? forecastGoals(report, profile, today) : []
@@ -78,9 +83,11 @@ export function useHealthContext() {
       medical,
       training: training.report,
       health: summarizeHealth(healthQ.data ?? [], today),
+      periodContext,
+      latestCheckin: (checkinsQ.data ?? [])[0] ?? null,
     }
     return { input, advice: buildAdvice(input), score: healthScore(input) }
-  }, [isPending, profile, report, labsQ.data, medQ.data, supQ.data, activePlan, treeQ.data, logsQ.data, training.report, healthQ.data])
+  }, [isPending, profile, report, labsQ.data, medQ.data, supQ.data, activePlan, treeQ.data, logsQ.data, training.report, healthQ.data, periodsQ.data, checkinsQ.data])
 
   return { ...result, isPending }
 }

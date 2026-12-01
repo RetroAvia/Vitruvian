@@ -15,9 +15,11 @@ import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
 import { useParsedImport } from "../lib/use-parsed-import"
+import { useBridgeSnapshot } from "../lib/use-bridge-snapshot"
+import type { BridgeMode } from "../prompts/diet-prompt"
 import { buildTrainingPrompt } from "../prompts/training-prompt"
 import { normalizeTrainingInput, trainingImportSchema, type TrainingImport } from "../schemas/training-import"
-import { PasteStep, PromptStep, StepCard } from "./bridge-steps"
+import { BridgeModeToggle, PasteStep, PromptStep, StepCard } from "./bridge-steps"
 
 const LABELS = { plan: "Scheda", days: "Giorno", exercises: "Esercizio", history: "Sessione", sets: "Serie" }
 const DOW = ["", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
@@ -56,6 +58,7 @@ function previewTree(plan: NonNullable<TrainingImport["plan"]>): TrainingTree {
         duration_min: e.duration_min ?? null,
         superset_group: null,
         notes: null,
+        alternatives: [],
         technique: e.technique,
         set_scheme: null,
         sort_order: j,
@@ -78,8 +81,13 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
   const [done, setDone] = useState<{ workouts: number; sets: number; plan: boolean; active: boolean } | null>(null)
   /** null = segue il campo "activate" della risposta dell'IA */
   const [activateChoice, setActivateChoice] = useState<boolean | null>(null)
+  const [mode, setMode] = useState<BridgeMode>("optimize")
+  const snapshot = useBridgeSnapshot()
 
-  const prompt = useMemo(() => buildTrainingPrompt(), [])
+  const prompt = useMemo(
+    () => buildTrainingPrompt(embeddedText === undefined ? { mode, snapshot: mode === "optimize" ? snapshot : undefined } : { mode: "faithful" }),
+    [embeddedText, mode, snapshot],
+  )
   const parsed = useParsedImport(embeddedText ?? text, trainingImportSchema, normalizeTrainingInput, LABELS, "vitruvian.training.v1")
 
   const preview = useMemo(() => {
@@ -133,6 +141,12 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
   return (
     <div className="space-y-4">
       {embeddedText === undefined ? (
+      <>
+      <BridgeModeToggle
+        mode={mode}
+        onChange={setMode}
+        optimizeHint="Incrocia la scheda del preparatore con distretti carenti, stalli e confronto visita-su-visita per tarare volumi, aggiustare squilibri e generare varianti focus per ogni esercizio."
+      />
       <div className="grid gap-4 lg:grid-cols-2">
           <PromptStep
             prompt={prompt}
@@ -140,7 +154,7 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
               <ol className="list-inside list-decimal space-y-0.5">
                 <li>Incolla il prompt in Gemini, ChatGPT o Claude.</li>
                 <li>Allega la scheda (foto, PDF o testo) e, se ce l&apos;hai, il diario degli ultimi mesi con carichi e ripetizioni.</li>
-                <li>Incolla qui la risposta: l&apos;app calcola volume per muscolo, progressi e la collega alle tue misure.</li>
+                <li>Incolla qui la risposta: l&apos;app calcola volume per muscolo, progressi{mode === "optimize" ? ", varianti" : ""} e la collega alle tue misure.</li>
               </ol>
             }
           />
@@ -153,6 +167,7 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
             status={status}
           />
         </div>
+      </>
       ) : (
         status &&
         !status.ok && (

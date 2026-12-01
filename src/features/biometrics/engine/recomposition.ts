@@ -26,6 +26,15 @@ export type RecompType =
 export type Tone = "good" | "neutral" | "warn" | "bad"
 
 export const NOISE = { fatKg: 0.6, ffmKg: 0.8 } as const
+
+/** Soglie adattate al peso corporeo: un soggetto da 50 kg ha soglie più fini di uno da 90 kg. */
+export function recompNoise(weightKg: number | null | undefined) {
+  if (!isNum(weightKg) || weightKg <= 0) return { ...NOISE }
+  return {
+    fatKg: Math.max(0.4, Math.round(weightKg * 0.008 * 10) / 10),
+    ffmKg: Math.max(0.5, Math.round(weightKg * 0.01 * 10) / 10),
+  }
+}
 /** Rapporto acqua/FFM fisiologico ≈ 0,73: scostamenti marcati indicano variazioni idriche */
 const HYDRATION_SHIFT = 0.03
 
@@ -111,6 +120,8 @@ export interface RecompResult {
   days: number | null
   /** Coerenza tra circonferenza vita e massa grassa (null se non valutabile) */
   waistConsistent: boolean | null
+  /** Nota idrica (non maschera eventuali aumenti reali di grasso) */
+  hydrationNote: "retention" | "dehydration" | null
 }
 
 function hydrationRatio(c: Checkup) {
@@ -127,28 +138,32 @@ export function classifyRecomposition(from: Checkup | null | undefined, to: Chec
     dWaist: null,
     days: null,
     waistConsistent: null,
+    hydrationNote: null as "retention" | "dehydration" | null,
   }
   const insufficient = (): RecompResult => ({ ...base, type: "insufficient", ...RECOMP_META.insufficient })
 
-  if (!from || from.protocol_id !== to.protocol_id) return insufficient()
+  if (!from || from.protocol_id !== to.protocol_id || from.checkup_date >= to.checkup_date) return insufficient()
   if (!isNum(from.fat_mass_kg) || !isNum(to.fat_mass_kg) || !isNum(from.ffm_kg) || !isNum(to.ffm_kg)) {
     return insufficient()
   }
 
+  const noise = recompNoise(to.weight_kg ?? from.weight_kg)
   const dFat = to.fat_mass_kg - from.fat_mass_kg
   const dFfm = to.ffm_kg - from.ffm_kg
-  const fatUp = dFat > NOISE.fatKg
-  const fatDown = dFat < -NOISE.fatKg
-  const ffmUp = dFfm > NOISE.ffmKg
-  const ffmDown = dFfm < -NOISE.ffmKg
+  const fatUp = dFat > noise.fatKg
+  const fatDown = dFat < -noise.fatKg
+  const ffmUp = dFfm > noise.ffmKg
+  const ffmDown = dFfm < -noise.ffmKg
 
   const hFrom = hydrationRatio(from)
   const hTo = hydrationRatio(to)
   const dHydration = hFrom !== null && hTo !== null ? hTo - hFrom : 0
+  const hydrationNote: "retention" | "dehydration" | null =
+    ffmUp && dHydration > HYDRATION_SHIFT ? "retention" : ffmDown && dHydration < -HYDRATION_SHIFT ? "dehydration" : null
 
   let type: RecompType
-  if (ffmUp && dHydration > HYDRATION_SHIFT) type = "water_retention"
-  else if (ffmDown && dHydration < -HYDRATION_SHIFT) type = "dehydration"
+  if (!fatUp && !fatDown && ffmUp && hydrationNote === "retention") type = "water_retention"
+  else if (!fatUp && ffmDown && hydrationNote === "dehydration") type = "dehydration"
   else if (fatDown && ffmUp) type = "recomp"
   else if (!fatUp && !fatDown && ffmUp) type = "lean_gain"
   else if (fatUp && ffmUp) type = dFfm >= dFat ? "lean_bulk" : "dirty_bulk"
@@ -160,9 +175,8 @@ export function classifyRecomposition(from: Checkup | null | undefined, to: Chec
   else type = "stable"
 
   const dWaist = isNum(from.waist_cm) && isNum(to.waist_cm) ? to.waist_cm - from.waist_cm : null
-  // Vita in crescita (>1 cm) mentre il grasso scende, o viceversa → dati incoerenti
   const waistConsistent =
-    dWaist === null ? null : !((fatDown && dWaist > 1) || (fatUp && dWaist < -1.5))
+    dWaist === null || (!fatDown && !fatUp) ? null : !((fatDown && dWaist > 1) || (fatUp && dWaist < -1))
 
   return {
     ...base,
@@ -174,5 +188,6 @@ export function classifyRecomposition(from: Checkup | null | undefined, to: Chec
     dWaist,
     days: daysBetween(from.checkup_date, to.checkup_date),
     waistConsistent,
+    hydrationNote,
   }
 }

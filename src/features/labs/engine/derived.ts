@@ -114,23 +114,27 @@ export function computeDerived(
     },
   ]
 
-  if (egfrReported.size === 0 && ctx.sex && crea.size > 0) {
-    out.push({
-      code: "egfr_calc",
-      name: "eGFR (calcolato)",
-      unit: "mL/min/1,73m²",
-      digits: 0,
-      description: "CKD-EPI 2021 dalla creatinina. Con molta massa muscolare può sottostimare la funzione renale.",
-      refLow: 90,
-      refHigh: null,
-      points: [...crea.entries()]
-        .map(([date, c]) => {
-          const age = ctx.ageAt(date)
-          return { date, value: age === null ? null : ckdEpi2021(c, age, ctx.sex as Sex) }
-        })
-        .filter((p): p is { date: string; value: number } => isNum(p.value))
-        .sort((a, b) => a.date.localeCompare(b.date)),
-    })
+  if (ctx.sex && crea.size > 0) {
+    const calcPoints = [...crea.entries()]
+      .filter(([date]) => !egfrReported.has(date))
+      .map(([date, c]) => {
+        const age = ctx.ageAt(date)
+        return { date, value: age === null ? null : ckdEpi2021(c, age, ctx.sex as Sex) }
+      })
+      .filter((p): p is { date: string; value: number } => isNum(p.value))
+      .sort((a, b) => a.date.localeCompare(b.date))
+    if (calcPoints.length > 0) {
+      out.push({
+        code: "egfr_calc",
+        name: "eGFR (calcolato)",
+        unit: "mL/min/1,73m²",
+        digits: 0,
+        description: "CKD-EPI 2021 dalla creatinina nei referti senza eGFR diretto.",
+        refLow: 90,
+        refHigh: null,
+        points: calcPoints,
+      })
+    }
   }
 
   return out.filter((d) => d.points.length > 0)

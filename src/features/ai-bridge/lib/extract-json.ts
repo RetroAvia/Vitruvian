@@ -17,8 +17,8 @@ export function extractJson(raw: string, expectSchema?: string): ExtractResult {
 
   if (expectSchema) {
     const blocks = [...text.matchAll(/```(?:json|JSON)?\s*([\s\S]*?)```/g)].map((m) => m[1] ?? "")
-    const candidates = blocks.length > 1 ? blocks : topLevelObjects(text)
-    if (candidates.length > 1) {
+    const candidates = blocks.length > 0 ? blocks : topLevelObjects(text)
+    if (candidates.length > 0) {
       let found = false
       for (const c of candidates) {
         const r = extractJson(c)

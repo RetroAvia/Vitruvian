@@ -9,7 +9,7 @@ import { katchMcArdle, mifflinStJeor, tdee } from "./energy"
 import { ageAt } from "./indices"
 import { buildInsights, nutritionistNotes, type Insight } from "./insights"
 import { classifyRecomposition, type RecompResult } from "./recomposition"
-import { segmentByProtocol, type Segment } from "./segments"
+import { hasComposition, segmentByProtocol, type Segment } from "./segments"
 
 export interface EnergyReport {
   bmr: number | null
@@ -36,18 +36,16 @@ export interface BiometricReport {
   notes: string
 }
 
-const hasBia = (c: Checkup) => isNum(c.fat_mass_kg) && isNum(c.ffm_kg)
-
 export function analyze(checkups: Checkup[], profile: Profile | null, today: string = todayISO()): BiometricReport {
   const chronological = [...checkups].sort((a, b) => a.checkup_date.localeCompare(b.checkup_date))
   const segments = segmentByProtocol(chronological)
   const latest = chronological[chronological.length - 1] ?? null
-  const latestBia = [...chronological].reverse().find(hasBia) ?? null
+  const latestBia = [...chronological].reverse().find(hasComposition) ?? null
   const age = ageAt(profile?.birth_date, today)
 
   const intervals: RecompResult[] = []
   for (const seg of segments) {
-    const bia = seg.checkups.filter(hasBia)
+    const bia = seg.checkups.filter(hasComposition)
     for (let i = 1; i < bia.length; i++) intervals.push(classifyRecomposition(bia[i - 1], bia[i] as Checkup))
   }
 
@@ -55,18 +53,21 @@ export function analyze(checkups: Checkup[], profile: Profile | null, today: str
   let segmentRecomp: RecompResult | null = null
   if (latestBia) {
     const seg = segments.find((s) => s.checkups.some((c) => c.id === latestBia.id))
-    const bia = seg?.checkups.filter(hasBia) ?? []
+    const bia = seg?.checkups.filter(hasComposition) ?? []
     if (bia.length >= 2) {
       lastRecomp = classifyRecomposition(bia[bia.length - 2], latestBia)
       if (bia.length >= 3) segmentRecomp = classifyRecomposition(bia[0], latestBia)
     }
   }
 
+  const katch = katchMcArdle(latestBia?.ffm_kg)
+  const mifflin = mifflinStJeor(latest?.weight_kg, profile?.height_cm, age, profile?.sex)
+  const baseBmr = latestBia?.bmr_kcal ?? katch ?? mifflin
   const energy: EnergyReport = {
     bmr: latestBia?.bmr_kcal ?? null,
-    tdee: tdee(latestBia?.bmr_kcal, profile?.activity_level),
-    katchMcArdle: katchMcArdle(latestBia?.ffm_kg),
-    mifflin: mifflinStJeor(latest?.weight_kg, profile?.height_cm, age, profile?.sex),
+    tdee: tdee(baseBmr, profile?.activity_level),
+    katchMcArdle: katch,
+    mifflin,
   }
 
   const daysSinceLatest = latest ? daysBetween(latest.checkup_date, today) : null
@@ -99,6 +100,6 @@ export function analyze(checkups: Checkup[], profile: Profile | null, today: str
     age,
     daysSinceLatest,
     insights,
-    notes: latest ? nutritionistNotes(insights, latest, today) : "",
+    notes: latest ? nutritionistNotes(insights, latest, today, latestBia) : "",
   }
 }

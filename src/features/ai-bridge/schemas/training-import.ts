@@ -43,6 +43,18 @@ export const planExerciseSchema = z
     duration_min: num(0.5, 600),
     superset_group: int(1, 50),
     notes: text,
+    alternatives: z
+      .array(
+        z.object({
+          code: text,
+          name: z.string().trim().min(1),
+          muscle_focus: text,
+          reason: text,
+        }),
+      )
+      .optional()
+      .catch([])
+      .default([]),
     technique: z.enum(TECHNIQUE_KEYS).optional().catch("straight").default("straight"),
     set_scheme: z
       .array(z.object({ reps: z.coerce.number().int().min(1).max(100), load_pct: z.coerce.number().min(10).max(150).nullable().optional() }))

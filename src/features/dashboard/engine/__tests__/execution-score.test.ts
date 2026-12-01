@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest"
+
+import { computeExecutionScore } from "../execution-score"
+
+const base = {
+  today: "2026-10-20",
+  workouts7d: 0,
+  hasTrainingPlan: false,
+  plannedDaysPerWeek: 0,
+  workouts14d: 0,
+  hasDietPlan: false,
+  nutritionAdherence7dPct: null,
+  healthDays: [],
+  skincareProducts: [],
+  skincareRoutines: [],
+  skincareLogs: [],
+  supplements: [],
+  supplementLogs: [],
+  checkins: [],
+  checkinCadenceDays: 14,
+  hasAnyCheckup: false,
+}
+
+describe("computeExecutionScore", () => {
+  it("restituisce null con azione di onboarding quando nessun modulo è attivo", () => {
+    const res = computeExecutionScore(base)
+    expect(res.score).toBeNull()
+    expect(res.activePillars).toHaveLength(0)
+    expect(res.topAction.href).toBe("/coach")
+  })
+
+  it("pesa dinamicamente solo i moduli attivi senza penalizzare quelli non usati", () => {
+    const res = computeExecutionScore({
+      ...base,
+      hasTrainingPlan: true,
+      plannedDaysPerWeek: 3,
+      workouts7d: 3,
+      workouts14d: 6,
+      hasDietPlan: true,
+      nutritionAdherence7dPct: 100,
+    })
+    expect(res.activePillars.map((p) => p.id)).toEqual(["training", "nutrition"])
+    expect(res.score).toBe(100)
+  })
+
+  it("individua il pilastro più debole per l'Azione #1 della Settimana", () => {
+    const res = computeExecutionScore({
+      ...base,
+      hasTrainingPlan: true,
+      plannedDaysPerWeek: 4,
+      workouts7d: 1,
+      workouts14d: 2,
+      hasDietPlan: true,
+      nutritionAdherence7dPct: 92,
+    })
+    expect(res.score).toBeLessThan(70)
+    expect(res.topAction.href).toBe("/training")
+  })
+})

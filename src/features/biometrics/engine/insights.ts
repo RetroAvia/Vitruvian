@@ -66,29 +66,34 @@ export function buildInsights(input: InsightInput): Insight[] {
   /* --- Composizione attuale --- */
   if (latestBia && isNum(latestBia.fat_mass_pct)) {
     const b = bodyFatBand(latestBia.fat_mass_pct, sex, age)
-    const value = `${formatNumber(latestBia.fat_mass_pct, 1)}%`
-    add({
-      id: "fat-band",
-      kind: b.band === "optimal" ? "strength" : b.band === "high" ? "alert" : "watch",
-      title: `Massa grassa ${value}: ${b.label.toLowerCase()}`,
-      detail:
-        b.band === "optimal"
-          ? "Percentuale di grasso nel range salutare per sesso ed età."
-          : b.band === "low"
-            ? "Percentuale molto bassa: attenzione a energia, ormoni e recupero."
-            : "Sopra il range di riferimento per sesso ed età.",
-    })
+    if (b.band !== "unknown") {
+      const value = `${formatNumber(latestBia.fat_mass_pct, 1)}%`
+      add({
+        id: "fat-band",
+        kind: b.band === "optimal" ? "strength" : b.band === "high" ? "alert" : "watch",
+        title: `Massa grassa ${value}: ${b.label.toLowerCase()}`,
+        detail:
+          b.band === "optimal"
+            ? "Percentuale di grasso nel range salutare per sesso ed età."
+            : b.band === "low"
+              ? "Percentuale molto bassa: attenzione a energia, ormoni e recupero."
+              : "Sopra il range di riferimento per sesso ed età.",
+      })
+    }
   }
 
   if (latestBia && isNum(latestBia.ffmi)) {
-    const b = ffmiBand(latestBia.ffmi, sex)
-    const good = ["Sopra la media", "Eccellente", "Eccezionale"].includes(b.tier)
-    add({
-      id: "ffmi",
-      kind: good ? "strength" : b.band === "low" ? "watch" : "info",
-      title: `FFMI ${formatNumber(latestBia.ffmi, 1)}: ${b.tier.toLowerCase()}`,
-      detail: "Indice di massa magra rispetto all'altezza: misura lo sviluppo muscolare indipendentemente dal grasso.",
-    })
+    const ffmiNorm = latestBia.ffmi_normalized ?? latestBia.ffmi
+    const b = ffmiBand(ffmiNorm, sex)
+    if (b.band !== "unknown") {
+      const good = ["Sopra la media", "Eccellente", "Eccezionale"].includes(b.tier)
+      add({
+        id: "ffmi",
+        kind: good ? "strength" : b.band === "low" ? "watch" : "info",
+        title: `FFMI ${formatNumber(latestBia.ffmi, 1)}: ${b.tier.toLowerCase()}`,
+        detail: "Indice di massa magra rispetto all'altezza: misura lo sviluppo muscolare indipendentemente dal grasso.",
+      })
+    }
   }
 
   if (isNum(latest.waist_to_height)) {
@@ -113,7 +118,7 @@ export function buildInsights(input: InsightInput): Insight[] {
 
   if (latestBia && isNum(latestBia.total_body_water_pct)) {
     const b = hydrationBand(latestBia.total_body_water_pct, sex)
-    if (b.band !== "optimal") {
+    if (b.band !== "optimal" && b.band !== "unknown") {
       add({
         id: "hydration",
         kind: "watch",
@@ -239,13 +244,14 @@ export function buildInsights(input: InsightInput): Insight[] {
 }
 
 /** Testo pronto da copiare per il prossimo controllo. */
-export function nutritionistNotes(insights: Insight[], latest: Checkup, today: string): string {
+export function nutritionistNotes(insights: Insight[], latest: Checkup, today: string, latestBia?: Checkup | null): string {
   const relevant = insights.filter((i) => i.kind === "alert" || i.kind === "watch")
+  const fatPct = latestBia?.fat_mass_pct ?? latest.fat_mass_pct
   const lines = [
     `Note per il controllo — ${formatDate(today, "long")}`,
     `Ultima misurazione: ${formatDate(latest.checkup_date, "long")}` +
       (isNum(latest.weight_kg) ? ` · ${formatNumber(latest.weight_kg, 1)} kg` : "") +
-      (isNum(latest.fat_mass_pct) ? ` · MG ${formatNumber(latest.fat_mass_pct, 1)}%` : ""),
+      (isNum(fatPct) ? ` · MG ${formatNumber(fatPct, 1)}%` : ""),
     "",
     ...(relevant.length
       ? relevant.map((i) => `• ${i.title}. ${i.detail}`)

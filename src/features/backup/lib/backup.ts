@@ -33,14 +33,27 @@ const TABLES = [
   "diet_days",
   "meals",
   "meal_items",
+  "diet_recipes",
   "meal_logs",
   "training_plans",
   "training_days",
   "training_exercises",
   "workouts",
+  "health_daily",
+  "wellbeing_checkins",
+  "calendar_periods",
+  "skincare_products",
+  "skincare_routines",
+  "skincare_routine_steps",
+  "skincare_logs",
+  "progress_photos",
 ] as const
 
 type TableName = (typeof TABLES)[number]
+
+const TABLE_ORDER: Partial<Record<TableName, string>> = {
+  health_daily: "day",
+}
 
 /** Tabella delle serie della migrazione 0007 (backup precedenti alla 0008). */
 interface LegacySet {
@@ -68,8 +81,9 @@ const PAGE = 1000
 
 async function fetchAll(client: Client, table: TableName): Promise<unknown[]> {
   const rows: unknown[] = []
+  const orderCol = TABLE_ORDER[table] ?? "id"
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await client.from(table).select("*").range(from, from + PAGE - 1)
+    const { data, error } = await client.from(table).select("*").order(orderCol, { ascending: true }).range(from, from + PAGE - 1)
     if (error) {
       // tabella non ancora creata (migrazione non eseguita): la saltiamo
       if (error.code === "42P01" || error.code === "PGRST205") return []
@@ -86,18 +100,17 @@ export async function createBackup(client: Client, account: string, onProgress?:
   const counts: BackupFile["counts"] = {}
   let i = 0
   for (const t of TABLES) {
-    let rows = await fetchAll(client, t)
-    // cataloghi di sistema (user_id null) esclusi: si ricreano con le migrazioni
-    if (t === "measurement_sites" || t === "lab_analytes") rows = rows.filter((r) => (r as { user_id: string | null }).user_id !== null)
-    tables[t] = rows
-    counts[t] = rows.length
+    const allRows = await fetchAll(client, t)
+    if (t === "measurement_sites" || t === "lab_analytes") {
+      // Salviamo tutti i record (inclusi i di sistema per tradurre gli id al ripristino) ma contiamo solo quelli personali
+      tables[t] = allRows
+      counts[t] = allRows.filter((r) => (r as { user_id: string | null }).user_id !== null).length
+    } else {
+      tables[t] = allRows
+      counts[t] = allRows.length
+    }
     onProgress?.(++i / TABLES.length)
   }
-  // i siti/esami di sistema servono per tradurre gli id in codici durante il ripristino
-  const sites = await fetchAll(client, "measurement_sites")
-  const analytes = await fetchAll(client, "lab_analytes")
-  tables.measurement_sites = sites
-  tables.lab_analytes = analytes
   return { format: BACKUP_FORMAT, app: "Vitruvian", exported_at: new Date().toISOString(), account, counts, tables }
 }
 
@@ -121,8 +134,16 @@ export function parseBackup(text: string): BackupFile {
     throw new Error("Il file non è un JSON valido")
   }
   const b = data as Partial<BackupFile>
-  if (!b || b.format !== BACKUP_FORMAT || typeof b.tables !== "object" || b.tables === null) {
-    throw new Error("Il file non è un backup di Vitruvian")
+  if (
+    !b ||
+    b.format !== BACKUP_FORMAT ||
+    typeof b.tables !== "object" ||
+    b.tables === null ||
+    typeof b.exported_at !== "string" ||
+    typeof b.counts !== "object" ||
+    b.counts === null
+  ) {
+    throw new Error("Il file non è un backup valido di Vitruvian")
   }
   return b as BackupFile
 }
@@ -140,13 +161,29 @@ export interface RestoreReport {
   mealLogs: number
   skippedDiets: string[]
   trainingPlans: number
+  skippedTrainingPlans: string[]
   workouts: number
+  healthDays: number
 }
 
-const rows = <T,>(b: BackupFile, t: TableName | "workout_sets") => (b.tables[t] ?? []) as T[]
+const rows = <T,>(b: BackupFile, t: TableName | "workout_sets") => (Array.isArray(b.tables[t]) ? (b.tables[t] as T[]) : [])
 
 export async function restoreBackup(client: Client, b: BackupFile, onStep?: (label: string) => void): Promise<RestoreReport> {
-  const report: RestoreReport = { protocols: 0, checkups: 0, labs: 0, medical: 0, supplements: 0, supplementLogs: 0, diets: 0, mealLogs: 0, skippedDiets: [], trainingPlans: 0, workouts: 0 }
+  const report: RestoreReport = {
+    protocols: 0,
+    checkups: 0,
+    labs: 0,
+    medical: 0,
+    supplements: 0,
+    supplementLogs: 0,
+    diets: 0,
+    mealLogs: 0,
+    skippedDiets: [],
+    trainingPlans: 0,
+    skippedTrainingPlans: [],
+    workouts: 0,
+    healthDays: 0,
+  }
 
   /* 1. Strumenti BIA: per nome, creando quelli mancanti */
   onStep?.("Strumenti BIA")
@@ -175,10 +212,16 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
     const { data: cur } = await client.from("profiles").select("*").maybeSingle()
     if (cur) {
       const patch: Record<string, unknown> = {}
-      for (const k of ["display_name", "sex", "birth_date", "height_cm", "goal", "target_weight_kg", "target_fat_pct", "target_waist_cm", "target_ffm_kg", "goals_start_date", "target_date"] as const) {
+      for (const k of ["display_name", "sex", "birth_date", "height_cm", "activity_level", "goal", "target_weight_kg", "target_fat_pct", "target_waist_cm", "target_ffm_kg", "goals_start_date", "target_date"] as const) {
         if ((cur as Record<string, unknown>)[k] == null && (oldProfile as Record<string, unknown>)[k] != null) patch[k] = (oldProfile as Record<string, unknown>)[k]
       }
-      if (Object.keys(patch).length) await client.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", cur.id)
+      if (oldProfile.activity_level && cur.activity_level === "moderate" && oldProfile.activity_level !== "moderate") {
+        patch.activity_level = oldProfile.activity_level
+      }
+      if (Object.keys(patch).length) {
+        const { error: prErr } = await client.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", cur.id)
+        if (prErr) throw new Error(`Profilo: ${prErr.message}`)
+      }
     }
   }
 
@@ -288,57 +331,70 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
     report.supplementLogs = logs.length
   }
 
-  /* 7. Diete (solo quelle che non esistono già) */
+  /* 7. Diete (non sovrascrive piani esistenti, ma ripristina comunque i meal_logs mancanti) */
   onStep?.("Diete")
-  const { data: curPlans } = await client.from("diet_plans").select("name")
-  const existing = new Set((curPlans ?? []).map((p) => p.name))
+  const { data: curPlans, error: cpErr } = await client.from("diet_plans").select("id, name")
+  if (cpErr) throw new Error(cpErr.message)
+  const existingDietByName = new Map((curPlans ?? []).map((p) => [p.name.toLowerCase(), p.id]))
   const days = rows<Tables<"diet_days">>(b, "diet_days")
   const meals = rows<Tables<"meals">>(b, "meals")
   const items = rows<Tables<"meal_items">>(b, "meal_items")
+  const recipes = rows<Tables<"diet_recipes">>(b, "diet_recipes")
+  const oldLogs = rows<Tables<"meal_logs">>(b, "meal_logs")
   for (const plan of rows<Tables<"diet_plans">>(b, "diet_plans")) {
-    if (existing.has(plan.name)) {
+    let targetPlanId = existingDietByName.get(plan.name.toLowerCase())
+    if (targetPlanId) {
       report.skippedDiets.push(plan.name)
-      continue
+    } else {
+      const payload = {
+        name: plan.name,
+        professional: plan.professional,
+        valid_from: plan.valid_from,
+        valid_to: plan.valid_to,
+        activate: plan.is_active,
+        notes: plan.notes,
+        source: "manual",
+        audit: false,
+        targets: { kcal: plan.target_kcal, protein_g: plan.target_protein_g, carbs_g: plan.target_carbs_g, fat_g: plan.target_fat_g, fiber_g: plan.target_fiber_g },
+        days: days
+          .filter((d) => d.plan_id === plan.id)
+          .sort((a, c) => a.sort_order - c.sort_order)
+          .map((d) => ({
+            day_of_week: d.day_of_week,
+            label: d.label,
+            meals: meals
+              .filter((m) => m.day_id === d.id)
+              .sort((a, c) => a.sort_order - c.sort_order)
+              .map((m) => ({
+                slot: m.slot,
+                label: m.label,
+                time: m.time_hint ? m.time_hint.slice(0, 5) : null,
+                notes: m.notes,
+                alternatives: Array.isArray(m.alternatives) ? m.alternatives : [],
+                items: items
+                  .filter((it) => it.meal_id === m.id)
+                  .sort((a, c) => a.sort_order - c.sort_order)
+                  .map((it) => ({ food: it.food_name, quantity: it.quantity, unit: it.unit, kcal: it.kcal, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g, fiber_g: it.fiber_g, alternative_group: it.alternative_group, notes: it.notes })),
+              })),
+          })),
+        recipes: recipes
+          .filter((r) => r.plan_id === plan.id)
+          .map(({ id: _rid, user_id: _ru, plan_id: _rpid, created_at: _rc, updated_at: _rup, ...rest }) => rest),
+      }
+      const { data: newPlanId, error } = await client.rpc("import_diet_plan", { p: payload as unknown as Json })
+      if (error) throw new Error(`Dieta ${plan.name}: ${error.message}`)
+      targetPlanId = newPlanId ?? undefined
+      report.diets++
     }
-    const payload = {
-      name: plan.name,
-      professional: plan.professional,
-      valid_from: plan.valid_from,
-      valid_to: plan.valid_to,
-      activate: plan.is_active,
-      notes: plan.notes,
-      source: "manual",
-      targets: { kcal: plan.target_kcal, protein_g: plan.target_protein_g, carbs_g: plan.target_carbs_g, fat_g: plan.target_fat_g, fiber_g: plan.target_fiber_g },
-      days: days
-        .filter((d) => d.plan_id === plan.id)
-        .sort((a, c) => a.sort_order - c.sort_order)
-        .map((d) => ({
-          day_of_week: d.day_of_week,
-          label: d.label,
-          meals: meals
-            .filter((m) => m.day_id === d.id)
-            .sort((a, c) => a.sort_order - c.sort_order)
-            .map((m) => ({
-              slot: m.slot,
-              label: m.label,
-              time: m.time_hint ? m.time_hint.slice(0, 5) : null,
-              notes: m.notes,
-              items: items
-                .filter((it) => it.meal_id === m.id)
-                .sort((a, c) => a.sort_order - c.sort_order)
-                .map((it) => ({ food: it.food_name, quantity: it.quantity, unit: it.unit, kcal: it.kcal, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g, fiber_g: it.fiber_g, alternative_group: it.alternative_group, notes: it.notes })),
-            })),
-        })),
-    }
-    const { data: newPlanId, error } = await client.rpc("import_diet_plan", { p: payload as unknown as Json })
-    if (error) throw new Error(`Dieta ${plan.name}: ${error.message}`)
-    report.diets++
 
-    // checklist dei pasti: i pasti nuovi corrispondono ai vecchi nello stesso ordine (giorno → pasto)
-    const oldLogs = rows<Tables<"meal_logs">>(b, "meal_logs")
-    if (oldLogs.length && newPlanId) {
-      const { data: nDays } = await client.from("diet_days").select("id, sort_order").eq("plan_id", newPlanId).order("sort_order")
-      const { data: nMeals } = await client.from("meals").select("id, day_id, sort_order").in("day_id", (nDays ?? []).map((d) => d.id)).order("sort_order")
+    if (oldLogs.length && targetPlanId) {
+      const { data: nDays, error: ndErr } = await client.from("diet_days").select("id, sort_order").eq("plan_id", targetPlanId).order("sort_order")
+      if (ndErr) throw new Error(ndErr.message)
+      const dayIds = (nDays ?? []).map((d) => d.id)
+      const { data: nMeals, error: nmErr } = dayIds.length
+        ? await client.from("meals").select("id, day_id, sort_order").in("day_id", dayIds).order("sort_order")
+        : { data: [], error: null }
+      if (nmErr) throw new Error(nmErr.message)
       const oDays = days.filter((d) => d.plan_id === plan.id).sort((a, c) => a.sort_order - c.sort_order)
       const mealMap = new Map<string, string>()
       oDays.forEach((od, i) => {
@@ -360,8 +416,11 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
     }
   }
 
-  /* 8. Allenamento: schede (con le sessioni collegate) e poi le sessioni libere */
+  /* 8. Allenamento: schede (non distruttivo se già presenti) e sessioni */
   onStep?.("Allenamento")
+  const { data: curTrainingPlans, error: tpErr } = await client.from("training_plans").select("id, name")
+  if (tpErr) throw new Error(tpErr.message)
+  const existingTrainingNames = new Set((curTrainingPlans ?? []).map((p) => p.name.toLowerCase()))
   const tDays = rows<Tables<"training_days">>(b, "training_days")
   const tEx = rows<Tables<"training_exercises">>(b, "training_exercises")
   const legacy = rows<LegacySet>(b, "workout_sets")
@@ -371,12 +430,12 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
   const toHistory = (w: Tables<"workouts">) => {
     let exercises: Array<{ code: string; name: string; sets: unknown[] }>
     if (Array.isArray(w.exercises) && w.exercises.length > 0) {
-      // formato compatto (0008): { c, n, s: [[reps, kg, rpe, tipo]], m }
-      exercises = (w.exercises as Array<{ c: string; n: string; s?: Array<[number, number | null, number | null, number]>; m?: number | null }>).map((e) => ({
-        code: e.c,
-        name: e.n,
-        sets: e.m ? [{ reps: null, weight_kg: null, duration_min: e.m }] : (e.s ?? []).map((x) => ({ reps: x[0], weight_kg: x[1], rpe: x[2], type: TYPES[x[3]] ?? "normal" })),
-      }))
+      // formato compatto (0008): { c, n, s: [[reps, kg, rpe, tipo]], m } — preserva sia serie forza sia cardio
+      exercises = (w.exercises as Array<{ c: string; n: string; s?: Array<[number, number | null, number | null, number]>; m?: number | null }>).map((e) => {
+        const setsList: unknown[] = (e.s ?? []).map((x) => ({ reps: x[0], weight_kg: x[1], rpe: x[2], type: TYPES[x[3]] ?? "normal" }))
+        if (e.m) setsList.push({ reps: null, weight_kg: null, duration_min: e.m })
+        return { code: e.c, name: e.n, sets: setsList }
+      })
     } else {
       const byCode = new Map<string, { code: string; name: string; sets: unknown[] }>()
       for (const s of legacy.filter((x) => x.workout_id === w.id).sort((a, c) => a.set_index - c.set_index)) {
@@ -394,8 +453,22 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
     const dayIds = new Set(days.map((d) => d.id))
     const history = allWorkouts.filter((w) => w.plan_day_id && dayIds.has(w.plan_day_id))
     history.forEach((w) => linked.add(w.id))
+
+    if (existingTrainingNames.has(plan.name.toLowerCase())) {
+      report.skippedTrainingPlans.push(plan.name)
+      for (let i = 0; i < history.length; i += 200) {
+        const { data, error } = await client.rpc("import_training", {
+          p: { audit: false, source: "manual", history: history.slice(i, i + 200).map(toHistory) } as unknown as Json,
+        })
+        if (error) throw new Error(`Sessioni ${plan.name}: ${error.message}`)
+        report.workouts += (data as { workouts?: number } | null)?.workouts ?? 0
+      }
+      continue
+    }
+
     const payload = {
       source: "manual",
+      audit: false,
       activate: plan.is_active,
       plan: {
         name: plan.name,
@@ -425,9 +498,67 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
   }
   const free = allWorkouts.filter((w) => !linked.has(w.id)).map(toHistory)
   for (let i = 0; i < free.length; i += 200) {
-    const { data, error } = await client.rpc("import_training", { p: { source: "manual", history: free.slice(i, i + 200) } as unknown as Json })
+    const { data, error } = await client.rpc("import_training", { p: { audit: false, source: "manual", history: free.slice(i, i + 200) } as unknown as Json })
     if (error) throw new Error(`Sessioni: ${error.message}`)
     report.workouts += (data as { workouts?: number } | null)?.workouts ?? 0
+  }
+
+  /* 9. Apple Salute (health_daily) */
+  onStep?.("Apple Salute")
+  const healthRows = rows<Tables<"health_daily">>(b, "health_daily")
+  if (healthRows.length) {
+    const payload = healthRows.map(({ user_id: _u, updated_at: _up, ...rest }) => rest)
+    for (let i = 0; i < payload.length; i += 500) {
+      const { error: he } = await client.from("health_daily").upsert(payload.slice(i, i + 500), { onConflict: "user_id,day" })
+      if (he && he.code !== "42P01" && he.code !== "PGRST205") throw new Error(`Apple Salute: ${he.message}`)
+    }
+    report.healthDays = payload.length
+  }
+
+  /* 10. Check-in & periodi */
+  const checkins = rows<Tables<"wellbeing_checkins">>(b, "wellbeing_checkins")
+  if (checkins.length) {
+    const payload = checkins.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: ce } = await client.from("wellbeing_checkins").upsert(payload, { onConflict: "id" })
+    if (ce && ce.code !== "42P01" && ce.code !== "PGRST205") throw new Error(`Check-in: ${ce.message}`)
+  }
+  const periods = rows<Tables<"calendar_periods">>(b, "calendar_periods")
+  if (periods.length) {
+    const payload = periods.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: pe2 } = await client.from("calendar_periods").upsert(payload, { onConflict: "id" })
+    if (pe2 && pe2.code !== "42P01" && pe2.code !== "PGRST205") throw new Error(`Periodi: ${pe2.message}`)
+  }
+
+  /* 11. Skincare & Foto (metadati) */
+  const skProducts = rows<Tables<"skincare_products">>(b, "skincare_products")
+  if (skProducts.length) {
+    const payload = skProducts.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: se } = await client.from("skincare_products").upsert(payload, { onConflict: "id" })
+    if (se && se.code !== "42P01" && se.code !== "PGRST205") throw new Error(`Skincare prodotti: ${se.message}`)
+  }
+  const skRoutines = rows<Tables<"skincare_routines">>(b, "skincare_routines")
+  if (skRoutines.length) {
+    const payload = skRoutines.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: se } = await client.from("skincare_routines").upsert(payload, { onConflict: "id" })
+    if (se && se.code !== "42P01" && se.code !== "PGRST205") throw new Error(`Skincare routine: ${se.message}`)
+  }
+  const skSteps = rows<Tables<"skincare_routine_steps">>(b, "skincare_routine_steps")
+  if (skSteps.length) {
+    const payload = skSteps.map(({ user_id: _u, created_at: _c, ...rest }) => rest)
+    const { error: se } = await client.from("skincare_routine_steps").upsert(payload, { onConflict: "id" })
+    if (se && se.code !== "42P01" && se.code !== "PGRST205") throw new Error(`Skincare step: ${se.message}`)
+  }
+  const skLogs = rows<Tables<"skincare_logs">>(b, "skincare_logs")
+  if (skLogs.length) {
+    const payload = skLogs.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: se } = await client.from("skincare_logs").upsert(payload, { onConflict: "user_id,log_date" })
+    if (se && se.code !== "42P01" && se.code !== "PGRST205") throw new Error(`Skincare log: ${se.message}`)
+  }
+  const photos = rows<Tables<"progress_photos">>(b, "progress_photos")
+  if (photos.length) {
+    const payload = photos.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => rest)
+    const { error: phErr } = await client.from("progress_photos").upsert(payload, { onConflict: "id" })
+    if (phErr && phErr.code !== "42P01" && phErr.code !== "PGRST205") throw new Error(`Foto progressi: ${phErr.message}`)
   }
 
   return report

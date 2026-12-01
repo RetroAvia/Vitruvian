@@ -21,10 +21,10 @@ export interface GoalProgress {
 }
 
 const DEFS = [
-  { key: "weight", label: "Peso", unit: "kg", digits: 1, bia: false, get: (c: Checkup) => c.weight_kg, target: (p: Profile) => p.target_weight_kg },
-  { key: "fat_pct", label: "Massa grassa", unit: "%", digits: 1, bia: true, get: (c: Checkup) => c.fat_mass_pct, target: (p: Profile) => p.target_fat_pct },
-  { key: "waist", label: "Vita", unit: "cm", digits: 1, bia: false, get: (c: Checkup) => c.waist_cm, target: (p: Profile) => p.target_waist_cm },
-  { key: "ffm", label: "Massa magra", unit: "kg", digits: 1, bia: true, get: (c: Checkup) => c.ffm_kg, target: (p: Profile) => p.target_ffm_kg },
+  { key: "weight", label: "Peso", unit: "kg", digits: 1, bia: false, tol: 0.3, get: (c: Checkup) => c.weight_kg, target: (p: Profile) => p.target_weight_kg },
+  { key: "fat_pct", label: "Massa grassa", unit: "%", digits: 1, bia: true, tol: 0.3, get: (c: Checkup) => c.fat_mass_pct, target: (p: Profile) => p.target_fat_pct },
+  { key: "waist", label: "Vita", unit: "cm", digits: 1, bia: false, tol: 0.5, get: (c: Checkup) => c.waist_cm, target: (p: Profile) => p.target_waist_cm },
+  { key: "ffm", label: "Massa magra", unit: "kg", digits: 1, bia: true, tol: 0.3, get: (c: Checkup) => c.ffm_kg, target: (p: Profile) => p.target_ffm_kg },
 ] as const
 
 export function hasGoals(p: Profile | null | undefined): boolean {
@@ -56,12 +56,14 @@ export function computeGoals(profile: Profile | null, chronological: Checkup[]):
 
     let progress: number | null = null
     if (isNum(start) && isNum(current)) {
-      if (start === target) progress = current === target ? 1 : 0
+      if (start === target) progress = Math.abs(current - target) <= d.tol ? 1 : 0
       else progress = Math.max(0, Math.min(1, (current - start) / (target - start)))
     }
     const remaining = isNum(current) ? target - current : null
     const achieved =
-      isNum(current) && isNum(start) ? (target <= start ? current <= target : current >= target) : false
+      isNum(current) && isNum(start)
+        ? Math.abs(current - target) <= d.tol || (target < start ? current <= target : target > start ? current >= target : false)
+        : false
 
     out.push({ key: d.key, label: d.label, unit: d.unit, digits: d.digits, start, current, target, progress, remaining, achieved })
   }

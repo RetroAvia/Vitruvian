@@ -13,14 +13,15 @@ import { PageHeader } from "@/components/shared/page-header"
 import { ScoreRing } from "@/components/shared/score-ring"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { computeDelta } from "@/features/biometrics/engine/deltas"
+import { METRICS, type MetricKey } from "@/features/biometrics/engine/metrics"
 import { bodyFatBand, whtrBand } from "@/features/biometrics/engine/reference"
 import { isScheduled } from "@/features/supplements/engine/analysis"
 import { EXERCISES, MUSCLES, VOLUME_ZONES, type Muscle } from "@/features/training/engine/catalog"
 import { formatDate, formatNumber, isNum, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type { Checkup } from "@/types/domain"
 
-import { fmtDelta, useBodyData } from "./use-body-data"
+import { fmtDelta, useBodyData, useBodyMapCardData } from "./use-body-data"
 
 const MODES: Array<{ value: BodyMapMode; label: string }> = [
   { value: "measures", label: "Misure" },
@@ -42,17 +43,6 @@ const LEGEND: Record<BodyMapMode, Array<{ cls: string; label: string }>> = {
   ],
 }
 
-function prevComparable(chronological: Checkup[], latest: Checkup, key: keyof Checkup, bia: boolean): number | null {
-  for (let i = chronological.length - 2; i >= 0; i--) {
-    const c = chronological[i] as Checkup
-    if (c.id === latest.id) continue
-    const v = c[key]
-    if (bia && c.protocol_id !== latest.protocol_id) continue
-    if (isNum(v)) return v
-  }
-  return null
-}
-
 export function BodyView() {
   const { body, input, score, isPending } = useBodyData()
   const [view, setView] = useState<View>("front")
@@ -64,23 +54,22 @@ export function BodyView() {
     const l = bio?.latest
     const b = bio?.latestBia
     if (!bio || !l) return null
-    const chrono = bio.chronological
-    const d = (key: keyof Checkup, bia = false) => {
-      const row = bia ? b : l
-      const cur = row?.[key]
-      const prev = row ? prevComparable(chrono, row, key, bia) : null
-      return isNum(cur) && isNum(prev) ? cur - prev : null
+    const d = (key: MetricKey, bia = false) => {
+      const target = bia ? b : l
+      if (!target) return null
+      const res = computeDelta(bio.chronological, bio.segments, target, METRICS[key], "previous")
+      return res.comparable ? res.value : null
     }
     const fat = isNum(b?.fat_mass_pct) ? bodyFatBand(b.fat_mass_pct, input?.profile?.sex ?? null, bio.age) : null
     return [
-      { label: "Peso", value: l.weight_kg, unit: "kg", digits: 1, delta: d("weight_kg"), good: null as "up" | "down" | null },
-      { label: "Massa grassa", value: b?.fat_mass_pct ?? null, unit: "%", digits: 1, delta: d("fat_mass_pct", true), good: "down" as const, hint: fat?.label },
-      { label: "Massa magra", value: b?.ffm_kg ?? null, unit: "kg", digits: 1, delta: d("ffm_kg", true), good: "up" as const },
+      { label: "Peso", value: l.weight_kg, unit: "kg", digits: 1, delta: d("weight"), good: null as "up" | "down" | null },
+      { label: "Massa grassa", value: b?.fat_mass_pct ?? null, unit: "%", digits: 1, delta: d("fat_pct", true), good: "down" as const, hint: fat && fat.band !== "unknown" ? fat.label : undefined },
+      { label: "Massa magra", value: b?.ffm_kg ?? null, unit: "kg", digits: 1, delta: d("ffm", true), good: "up" as const },
       { label: "FFMI", value: b?.ffmi ?? null, unit: "", digits: 1, delta: d("ffmi", true), good: "up" as const },
-      { label: "Vita/altezza", value: l.waist_to_height, unit: "", digits: 2, delta: d("waist_to_height"), good: "down" as const, hint: isNum(l.waist_to_height) ? whtrBand(l.waist_to_height).label : undefined },
-      { label: "Acqua", value: b?.total_body_water_pct ?? null, unit: "%", digits: 1, delta: d("total_body_water_pct", true), good: null },
-      { label: "Grasso viscerale", value: b?.visceral_fat ?? null, unit: "", digits: 0, delta: d("visceral_fat", true), good: "down" as const },
-      { label: "Metabolismo basale", value: b?.bmr_kcal ?? null, unit: "kcal", digits: 0, delta: d("bmr_kcal", true), good: "up" as const },
+      { label: "Vita/altezza", value: l.waist_to_height, unit: "", digits: 2, delta: d("whtr"), good: "down" as const, hint: isNum(l.waist_to_height) ? whtrBand(l.waist_to_height).label : undefined },
+      { label: "Acqua", value: b?.total_body_water_pct ?? null, unit: "%", digits: 1, delta: d("tbw_pct", true), good: null },
+      { label: "Grasso viscerale", value: b?.visceral_fat ?? null, unit: "", digits: 1, delta: d("visceral", true), good: "down" as const },
+      { label: "Metabolismo basale", value: b?.bmr_kcal ?? null, unit: "kcal", digits: 0, delta: d("bmr", true), good: "up" as const },
     ].filter((s) => isNum(s.value))
   }, [input])
 
@@ -265,16 +254,15 @@ function Row({ icon: Icon, label, value, hint, href, tone }: { icon: typeof Pill
   return href ? <Link href={href}>{body}</Link> : body
 }
 
-/** Versione compatta per la dashboard. */
+/** Versione compatta per la dashboard (usa dati leggeri senza waterfall completo). */
 export function BodyMapCard() {
-  const { body, input, isPending } = useBodyData()
+  const { data, isPending } = useBodyMapCardData()
   if (isPending) return <Skeleton className="h-[420px] rounded-2xl" />
-  if (!body || !input?.bio?.latest) return null
-  const l = input.bio.latest
-  const b = input.bio.latestBia
+  if (!data) return null
+  const { latest: l, latestBia: b, sites, deltas, figure } = data
   return (
     <GlassCard raised className="grid gap-4 p-4 sm:grid-cols-[1fr_220px] sm:p-5">
-      <BodyMap className="mx-auto aspect-[424/452] w-full max-w-[420px]" view="front" mode="measures" sites={body.sites} deltas={body.deltas} markers={body.markers} figure={body.figure} compact />
+      <BodyMap className="mx-auto aspect-[424/452] w-full max-w-[420px]" view="front" mode="measures" sites={sites} deltas={deltas} figure={figure} compact />
       <div className="flex flex-col justify-between gap-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
           {[

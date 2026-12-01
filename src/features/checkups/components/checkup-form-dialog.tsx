@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Activity, CalendarDays, ChevronDown, LoaderCircle, Ruler, ScanLine, TriangleAlert } from "lucide-react"
 import Link from "next/link"
-import { useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -87,12 +87,22 @@ function CheckupForm({ checkup, checkups, sites, protocols, heightCm, onDone, on
     handleSubmit,
     control,
     setError,
-    formState: { errors, isSubmitting },
+    setValue,
+    getValues,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<CheckupFormInput, unknown, CheckupFormValues>({
     resolver: zodResolver(checkupFormSchema),
     defaultValues,
     mode: "onTouched",
   })
+
+  // Sincronizza lo strumento BIA predefinito se i dati arrivano dopo l'apertura di /checkups?new=1
+  useEffect(() => {
+    if (isEdit || dirtyFields.protocol_id) return
+    if (!getValues("protocol_id") && defaultValues.protocol_id) {
+      setValue("protocol_id", defaultValues.protocol_id, { shouldDirty: false })
+    }
+  }, [isEdit, dirtyFields.protocol_id, defaultValues.protocol_id, getValues, setValue])
 
   const values = useWatch({ control }) as CheckupFormInput
 
@@ -167,13 +177,17 @@ function CheckupForm({ checkup, checkups, sites, protocols, heightCm, onDone, on
         toast.error("Salvataggio non riuscito", { description: message })
       }
     },
-    () => toast.error("Controlla i campi evidenziati"),
+    (errs) => {
+      if (BIA_SECONDARY_FIELDS.some((f) => Boolean(errs[f.name]))) setShowMoreBia(true)
+      if (errs.circumferences) setShowAllSites(true)
+      toast.error("Controlla i campi evidenziati")
+    },
   )
 
   function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
-      void onSubmit()
+      if (!isSubmitting) void onSubmit()
     }
   }
 
