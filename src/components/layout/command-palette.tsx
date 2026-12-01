@@ -144,10 +144,10 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault()
-              setIndex((i) => Math.min(i + 1, results.length - 1))
+              if (results.length > 0) setIndex((i) => Math.min(i + 1, results.length - 1))
             } else if (e.key === "ArrowUp") {
               e.preventDefault()
-              setIndex((i) => Math.max(i - 1, 0))
+              if (results.length > 0) setIndex((i) => Math.max(i - 1, 0))
             } else if (e.key === "Enter") {
               e.preventDefault()
               run(results[index])
@@ -160,13 +160,15 @@ export function CommandPalette() {
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <input
               autoFocus
+              role="combobox"
+              aria-expanded
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cerca sezioni e azioni…"
               aria-label="Cerca"
               aria-controls="palette-list"
               aria-activedescendant={results[index] ? `palette-${results[index].id}` : undefined}
-              className="h-14 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
             />
             <kbd className="hidden rounded-md border px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">Esc</kbd>
           </div>

@@ -46,7 +46,10 @@ export function NetworkStatus() {
         })
     }
     if (document.readyState === "complete") register()
-    else window.addEventListener("load", register, { once: true })
+    else {
+      window.addEventListener("load", register, { once: true })
+      return () => window.removeEventListener("load", register)
+    }
   }, [])
 
   useEffect(() => {

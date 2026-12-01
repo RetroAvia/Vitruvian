@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react"
 
 import { MUSCLES, type Muscle } from "@/features/training/engine/catalog"
 import { formatNumber, formatSigned, isNum } from "@/lib/format"
@@ -155,30 +155,31 @@ export const BodyMap = memo(function BodyMap({ view, mode, sites, deltas, muscle
     }
   }, [compact])
 
+  const gid = useId().replace(/:/g, "")
   const callouts = useMemo(() => (mode === "measures" ? layoutCallouts(sites, deltas, compact ? 36 : 27, geo.anchors) : []), [mode, sites, deltas, compact, geo])
   const interactive = Boolean(onSelect) && mode !== "measures"
 
   const face = (v: View) => (
     <svg viewBox="-112 0 424 452" className="h-full w-full" role="img" aria-label={`Corpo, vista ${v === "front" ? "frontale" : "posteriore"}`}>
       <defs>
-        <linearGradient id={`bm-body-${v}`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`bm-body-${gid}-${v}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="var(--neon)" stopOpacity="0.22" />
           <stop offset="1" stopColor="var(--bia)" stopOpacity="0.06" />
         </linearGradient>
-        <radialGradient id={`bm-floor-${v}`} cx="0.5" cy="0.5" r="0.5">
+        <radialGradient id={`bm-floor-${gid}-${v}`} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="var(--neon)" stopOpacity="0.45" />
           <stop offset="1" stopColor="var(--neon)" stopOpacity="0" />
         </radialGradient>
       </defs>
 
       {/* piattaforma */}
-      <ellipse cx="100" cy="436" rx="70" ry="9" fill={`url(#bm-floor-${v})`} />
+      <ellipse cx="100" cy="436" rx="70" ry="9" fill={`url(#bm-floor-${gid}-${v})`} />
       <ellipse cx="100" cy="436" rx="52" ry="6" fill="none" className="stroke-neon/40" strokeWidth="0.8" />
 
       {/* silhouette */}
       <g className="stroke-neon/70" strokeWidth="0.8" strokeLinejoin="round">
         {geo.silhouette.map((p, i) => (
-          <polygon key={i} points={toPoints(p)} fill={`url(#bm-body-${v})`} />
+          <polygon key={i} points={toPoints(p)} fill={`url(#bm-body-${gid}-${v})`} />
         ))}
       </g>
 
@@ -191,8 +192,26 @@ export const BodyMap = memo(function BodyMap({ view, mode, sites, deltas, muscle
             <polygon
               key={i}
               points={toPoints(s.points)}
-              className={cn(TONE_CLASS[mode === "measures" ? "none" : tone], isSel && "fill-foreground/40 stroke-foreground", interactive && "cursor-pointer transition-[fill-opacity] hover:fill-foreground/25")}
+              role={interactive && s.muscle ? "button" : undefined}
+              tabIndex={interactive && s.muscle ? 0 : undefined}
+              aria-label={interactive && s.muscle ? `${MUSCLES[s.muscle]}${muscleLabel?.[s.muscle] ? `, ${muscleLabel[s.muscle]}` : ""}` : undefined}
+              aria-pressed={interactive && s.muscle ? Boolean(isSel) : undefined}
+              className={cn(
+                TONE_CLASS[mode === "measures" ? "none" : tone],
+                isSel && "fill-foreground/40 stroke-foreground",
+                interactive && "cursor-pointer outline-none transition-[fill-opacity] hover:fill-foreground/25 focus-visible:stroke-foreground focus-visible:stroke-[1.6]",
+              )}
               onClick={interactive && s.muscle ? () => onSelect?.(selected === s.muscle ? null : s.muscle) : undefined}
+              onKeyDown={
+                interactive && s.muscle
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        onSelect?.(selected === s.muscle ? null : s.muscle)
+                      }
+                    }
+                  : undefined
+              }
             >
               {s.muscle && <title>{`${MUSCLES[s.muscle]}${muscleLabel?.[s.muscle] ? ` · ${muscleLabel[s.muscle]}` : ""}`}</title>}
             </polygon>
@@ -239,7 +258,7 @@ export const BodyMap = memo(function BodyMap({ view, mode, sites, deltas, muscle
                   cm
                 </tspan>
                 {isNum(c.delta) && Math.abs(c.delta) >= 0.1 && (
-                  <tspan className={c.key === "waist" ? (c.delta > 0 ? "fill-warn" : "fill-gain") : c.delta > 0 ? "fill-gain" : "fill-warn"} style={{ fontSize: compact ? 11 : 9 }}>
+                  <tspan className={c.key === "waist" || c.key === "abdomen" ? (c.delta > 0 ? "fill-warn" : "fill-gain") : c.delta > 0 ? "fill-gain" : "fill-warn"} style={{ fontSize: compact ? 11 : 9 }}>
                     {" "}
                     {formatSigned(c.delta, 1)}
                   </tspan>

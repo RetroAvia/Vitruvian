@@ -19,11 +19,14 @@ let signedOut = false
  */
 export function useCacheOwner(userId: string) {
   const qc = useQueryClient()
-  if (signedOut) return
-  if (cacheOwner !== userId) {
-    if (cacheOwner !== null) qc.clear()
-    cacheOwner = userId
-  }
+  useEffect(() => {
+    // Un nuovo mount autenticato dopo re-login resetta il blocco signedOut
+    signedOut = false
+    if (cacheOwner !== userId) {
+      if (cacheOwner !== null) qc.clear()
+      cacheOwner = userId
+    }
+  }, [qc, userId])
 }
 
 /** Collega la cache di TanStack Query a localStorage (vedi lib/local-cache). */
@@ -54,10 +57,10 @@ export function QueryPersistence({ userId }: { userId: string }) {
     const unsub = qc.getQueryCache().subscribe((e) => {
       if (e.type !== "updated" || e.action.type !== "success") return
       clearTimeout(timer)
-      timer = setTimeout(() => cacheOwner === userId && saveCache(qc, userId), 1500)
+      timer = setTimeout(() => !signedOut && cacheOwner === userId && saveCache(qc, userId), 1500)
     })
     const onHide = () => {
-      if (document.visibilityState === "hidden" && cacheOwner === userId) saveCache(qc, userId)
+      if (document.visibilityState === "hidden" && !signedOut && cacheOwner === userId) saveCache(qc, userId)
     }
     document.addEventListener("visibilitychange", onHide)
     return () => {

@@ -23,7 +23,7 @@ export function Sidebar() {
     <aside
       aria-label="Navigazione principale"
       className={cn(
-        "glass-strong fixed inset-y-3 left-3 z-40 hidden flex-col rounded-2xl border shadow-[var(--shadow-card)] lg:flex",
+        "glass-strong no-print fixed inset-y-3 left-3 z-40 hidden flex-col rounded-2xl border shadow-[var(--shadow-card)] lg:flex",
         "transition-[width] duration-300 ease-out",
         collapsed ? "w-[68px]" : "w-[256px]",
       )}
@@ -39,10 +39,10 @@ export function Sidebar() {
       <div className="mx-3 h-px bg-sidebar-border" />
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {NAV_GROUPS.map((group) => (
+        {NAV_GROUPS.map((group, idx) => (
           <div key={group.label} className="space-y-1">
             {collapsed ? (
-              <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border first:hidden" aria-hidden />
+              idx > 0 && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" aria-hidden />
             ) : (
               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
                 {group.label}

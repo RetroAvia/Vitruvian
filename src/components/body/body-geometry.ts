@@ -127,6 +127,7 @@ export const SITE_ANCHORS: Record<string, { at: Pt; side: "left" | "right" }> = 
   forearm_left: { at: [44, 196], side: "left" },
   forearm_right: { at: [156, 196], side: "right" },
   waist: { at: [76, 184], side: "left" },
+  abdomen: { at: [100, 198], side: "right" },
   hips: { at: [130, 222], side: "right" },
   thigh_left: { at: [76, 272], side: "left" },
   thigh_right: { at: [124, 272], side: "right" },
@@ -168,7 +169,12 @@ function widthAt(y: number): number {
   return 1
 }
 
-const warp = ([x, y]: Pt): Pt => [Math.round((100 + (x - 100) * widthAt(y)) * 10) / 10, y]
+const warp = ([x, y]: Pt): Pt => {
+  // Braccia e avambracci laterali (|x - 100| > 42 tra y=100 e y=260) restano slanciati invece di allargarsi con i fianchi
+  const isLateralArm = Math.abs(x - 100) > 42 && y >= 100 && y <= 260
+  const factor = isLateralArm ? Math.min(0.94, widthAt(y)) : widthAt(y)
+  return [Math.round((100 + (x - 100) * factor) * 10) / 10, y]
+}
 
 export interface BodyGeometry {
   silhouette: Pt[][]

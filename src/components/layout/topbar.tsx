@@ -1,13 +1,19 @@
 "use client"
 
-import { ChevronRight, Plus, Search, Sparkles } from "lucide-react"
+import { CalendarHeart, Camera, ChevronRight, Dumbbell, Plus, Search, Sparkles } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 
 import { LogoMark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { findNavItem } from "@/config/nav"
+import { useWorkoutSession } from "@/features/training/session/workout-session"
 import { formatDate, todayISO } from "@/lib/format"
 
 import { openCommandPalette } from "./command-palette"
@@ -16,58 +22,76 @@ import { UserMenu } from "./user-menu"
 
 export function Topbar() {
   const pathname = usePathname()
+  const router = useRouter()
   const current = findNavItem(pathname)
-  const Icon = current?.icon
+  const today = formatDate(todayISO())
 
   return (
-    <header className="no-print sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-5">
-      <div className="glass-strong flex h-14 items-center gap-2 rounded-2xl border px-3 shadow-[var(--shadow-card)] sm:gap-3 sm:px-4">
+    <header className="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/70 px-4 backdrop-blur-xl md:px-8">
+      <div className="flex min-w-0 items-center gap-3">
         <Link href="/dashboard" className="lg:hidden" aria-label="Dashboard">
           <LogoMark className="size-8" />
         </Link>
 
-        {/* Breadcrumb */}
-        <nav aria-label="Percorso" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
-          <span className="hidden text-muted-foreground sm:inline">Vitruvian</span>
-          <ChevronRight className="hidden size-3.5 text-muted-foreground/60 sm:block" aria-hidden />
-          <span className="flex min-w-0 items-center gap-1.5 font-medium">
-            {Icon && <Icon className="size-4 shrink-0 text-neon" aria-hidden />}
-            <span className="truncate">{current?.label ?? "Vitruvian"}</span>
-          </span>
-          <span className="ml-3 hidden text-xs capitalize text-muted-foreground xl:inline" suppressHydrationWarning>
-            {new Intl.DateTimeFormat("it-IT", { weekday: "long" }).format(new Date())} {formatDate(todayISO(), "long")}
-          </span>
-        </nav>
+        <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+          <span className="font-medium text-foreground/80">Vitruvian</span>
+          <ChevronRight className="size-3.5 opacity-50" />
+          <span className="font-medium text-foreground">{current?.label ?? "Panoramica"}</span>
+        </div>
+
+        <span className="truncate font-display text-base font-semibold sm:hidden">{current?.label ?? "Vitruvian"}</span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <span className="hidden text-xs text-muted-foreground xl:inline">{today}</span>
 
         <Button
-          variant="ghost"
+          type="button"
+          variant="outline"
           size="sm"
-          className="rounded-xl text-muted-foreground"
           onClick={openCommandPalette}
-          aria-label="Cerca sezioni e azioni (Ctrl+K)"
+          aria-label="Cerca nell'app (Ctrl+K)"
+          className="text-muted-foreground"
         >
           <Search className="size-4" />
-          <kbd className="hidden rounded-md border px-1.5 py-0.5 font-sans text-[10px] lg:inline">Ctrl K</kbd>
+          <span className="hidden md:inline">Cerca…</span>
+          <kbd className="surface-inset hidden rounded px-1.5 py-0.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
         </Button>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="sm" className="rounded-xl">
-              <Link href="/bridge" aria-label="Importa con AI">
-                <Sparkles className="size-4 text-neon" />
-                <span className="hidden md:inline">Importa con AI</span>
-              </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" aria-label="Azioni rapide">
+              <Plus className="size-4" />
+              <span className="hidden sm:inline">Azioni rapide</span>
             </Button>
-          </TooltipTrigger>
-          <TooltipContent className="md:hidden">Importa con AI</TooltipContent>
-        </Tooltip>
-
-        <Button asChild size="sm" className="rounded-xl shadow-[0_6px_20px_-8px_var(--neon)]">
-          <Link href="/checkups?new=1" aria-label="Nuova visita">
-            <Plus className="size-4" />
-            <span className="hidden sm:inline">Nuova visita</span>
-          </Link>
-        </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem
+              onSelect={() => {
+                useWorkoutSession.getState().start({ kind: "today" })
+              }}
+            >
+              <Dumbbell className="size-4 text-neon" />
+              Avvia allenamento di oggi
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push("/checkin")}>
+              <CalendarHeart className="size-4 text-primary" />
+              Nuovo check-in
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push("/photos")}>
+              <Camera className="size-4 text-primary" />
+              Aggiungi foto progressi
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push("/checkups?new=1")}>
+              <Plus className="size-4 text-primary" />
+              Nuova visita / misure
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push("/bridge")}>
+              <Sparkles className="size-4 text-neon" />
+              Importa con AI
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <ThemeToggle />
         <UserMenu />

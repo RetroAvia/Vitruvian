@@ -2,7 +2,7 @@
 
 import { LoaderCircle, Sparkles } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -36,8 +36,9 @@ export function Onboarding() {
   const [height, setHeight] = useState("")
 
   const p = profileQ.data
+  const initialized = useRef(false)
   useEffect(() => {
-    if (!profileQ.isSuccess) return
+    if (!profileQ.isSuccess || initialized.current) return
     const incomplete = !p?.sex || !p?.birth_date || !isNum(p?.height_cm)
     let skipped = false
     try {
@@ -46,6 +47,7 @@ export function Onboarding() {
       /* ignore */
     }
     if (incomplete && !skipped) {
+      initialized.current = true
       setName(p?.display_name ?? "")
       setSex(p?.sex ?? "")
       setBirth(p?.birth_date ?? "")

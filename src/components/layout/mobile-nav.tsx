@@ -23,7 +23,7 @@ export function MobileNav() {
     <>
       <nav
         aria-label="Navigazione principale"
-        className="glass-strong no-print fixed inset-x-3 bottom-3 z-40 rounded-2xl border pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-raised)] lg:hidden"
+        className="glass-strong no-print fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border shadow-[var(--shadow-raised)] lg:hidden"
       >
         <ul className="grid grid-cols-5">
           {MOBILE_NAV.map((item) => {

@@ -1,4 +1,4 @@
-import { formatDate, formatNumber } from "@/lib/format"
+import { formatDate, formatNumber, formatSigned } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 export interface TooltipItem {
@@ -10,6 +10,7 @@ export interface TooltipItem {
   /** Riga secondaria (es. variazione) */
   note?: string
   emphasis?: boolean
+  signed?: boolean
 }
 
 interface ChartTooltipProps {
@@ -35,7 +36,7 @@ export function ChartTooltip({ active, date, subtitle, items, footer }: ChartToo
               {it.label}
             </dt>
             <dd className={cn("text-right tabular text-foreground", it.emphasis && "font-semibold")}>
-              {formatNumber(it.value, it.digits ?? 1)}
+              {it.signed ? formatSigned(it.value, it.digits ?? 1) : formatNumber(it.value, it.digits ?? 1)}
               {it.unit && it.value != null && <span className="ml-0.5 text-muted-foreground">{it.unit}</span>}
               {it.note && <span className="ml-1.5 text-[10px] text-muted-foreground">{it.note}</span>}
             </dd>

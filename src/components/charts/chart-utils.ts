@@ -39,13 +39,18 @@ export function monthTicks(min: number, max: number, maxTicks = 6): number[] {
     ticks.push(d.getTime())
     d.setMonth(d.getMonth() + step)
   }
-  return ticks
+  return ticks.length > 0 ? ticks : [min, max]
 }
 
 export function rangeStartISO(range: TimeRange, lastISO: string): string | null {
   if (range === "all") return null
+  const deltaMonths = range === "3m" ? 3 : range === "6m" ? 6 : 12
   const d = parseISODate(lastISO)
-  d.setMonth(d.getMonth() - (range === "3m" ? 3 : range === "6m" ? 6 : 12))
+  const origDay = d.getDate()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - deltaMonths)
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+  d.setDate(Math.min(origDay, lastDay))
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }

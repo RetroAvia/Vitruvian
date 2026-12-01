@@ -49,23 +49,34 @@ export function IdleLogout() {
         return 0
       }
     }
-    EVENTS.forEach((e) => window.addEventListener(e, bump, { passive: true }))
-    const id = setInterval(async () => {
-      if (useWorkoutSession.getState().open || !navigator.onLine || draftInfo(user.id)) {
+    let signingOut = false
+    const checkIdle = async () => {
+      if (signingOut || useWorkoutSession.getState().open || !navigator.onLine || draftInfo(user.id)) {
         last.current = Date.now()
         return
       }
       if (Date.now() - Math.max(last.current, shared()) < minutes * 60_000) return
-      clearInterval(id)
-      await createClient().auth.signOut({ scope: "local" })
-      clearLocalData(qc)
-      toast.info("Disconnessione automatica per inattività")
-      router.replace("/login")
-      router.refresh()
-    }, 30_000)
+      signingOut = true
+      try {
+        await createClient().auth.signOut({ scope: "local" })
+        clearLocalData(qc)
+        toast.info("Disconnessione automatica per inattività")
+        router.replace("/login")
+        router.refresh()
+      } catch {
+        signingOut = false
+      }
+    }
+    const onVis = () => {
+      if (document.visibilityState === "visible") void checkIdle()
+    }
+    EVENTS.forEach((e) => window.addEventListener(e, bump, { passive: true }))
+    document.addEventListener("visibilitychange", onVis)
+    const id = setInterval(() => void checkIdle(), 30_000)
     return () => {
       clearInterval(id)
       EVENTS.forEach((e) => window.removeEventListener(e, bump))
+      document.removeEventListener("visibilitychange", onVis)
     }
   }, [minutes, qc, router, user.id])
 

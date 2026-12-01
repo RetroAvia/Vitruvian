@@ -1,5 +1,7 @@
 "use client"
 
+import { useId } from "react"
+
 import { formatNumber } from "@/lib/format"
 import { useCountUp } from "@/lib/use-count-up"
 import { cn } from "@/lib/utils"
@@ -18,6 +20,8 @@ export function ScoreRing({
   label?: string
   className?: string
 }) {
+  const gid = useId().replace(/:/g, "")
+  const gradId = `score-ring-${gid}`
   const animated = useCountUp(score)
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
@@ -28,7 +32,7 @@ export function ScoreRing({
     <div className={cn("relative grid place-items-center", className)} style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden>
         <defs>
-          <linearGradient id="score-ring-grad" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor={color} />
             <stop offset="100%" stopColor="var(--neon)" />
           </linearGradient>
@@ -39,7 +43,7 @@ export function ScoreRing({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="url(#score-ring-grad)"
+          stroke={`url(#${gradId})`}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
