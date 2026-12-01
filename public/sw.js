@@ -99,11 +99,11 @@ async function staleWhileRevalidate(request, event) {
   const cache = await caches.open(ASSETS)
   const hit = await cache.match(request)
   const update = fetch(request)
-    .then((res) => {
-      if (res.ok) cache.put(request, res.clone())
+    .then(async (res) => {
+      if (res.ok) await cache.put(request, res.clone()).catch(() => {})
       return res
     })
-    .catch(() => hit)
+    .catch(() => hit || Response.error())
   if (hit) {
     event.waitUntil(update.catch(() => {}))
     return hit
@@ -205,9 +205,13 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
-      // app già aperta (il registro è lì): basta riportarla in primo piano
       const open = all.find((c) => new URL(c.url).origin === self.location.origin)
-      if (open) return open.focus()
+      if (open) {
+        if (new URL(open.url).pathname !== new URL(target).pathname && typeof open.navigate === "function") {
+          await open.navigate(target).catch(() => {})
+        }
+        return open.focus()
+      }
       return self.clients.openWindow(target)
     })(),
   )
