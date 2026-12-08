@@ -200,11 +200,10 @@ export function HealthConnectCard() {
                   <span className="rounded-full bg-gain/10 px-2 py-0.5 text-[10px] font-medium text-gain">Senza token</span>
                 </div>
                 <p className="leading-relaxed text-muted-foreground">
-                  Crea una sola volta questo Comando Rapido su iPhone: a fine allenamento salvi durata, ora e calorie su Apple Salute in 1 tocco.
+                  Crea una sola volta questo Comando Rapido su iPhone: a fine allenamento salvi durata e calorie su Apple Salute in 1 tocco.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   <CopyPill label="Nome" value={APPLE_SHORTCUT_NAME} />
-                  <CopyPill value="date" />
                   <CopyPill value="durationMin" />
                   <CopyPill value="activeKcal" />
                 </div>
@@ -226,9 +225,10 @@ export function HealthConnectCard() {
                     <p className="font-semibold text-foreground">Aggiungi &ldquo;Registra allenamento&rdquo; (app Salute)</p>
                     <ul className="space-y-1 leading-relaxed">
                       <li>• <strong>Tipo</strong>: scegli <V>Allenamento della forza tradizionale</V> dal menu</li>
-                      <li>• <strong>Data</strong>: tieni premuto sul campo → <V>Seleziona variabile</V> → <V>Dizionario</V> → chiave <V>date</V></li>
-                      <li>• <strong>Durata</strong>: tieni premuto sul numero → <V>Dizionario</V> → chiave <V>durationMin</V>, unità <V>minuti</V></li>
-                      <li>• <strong>Calorie</strong>: tieni premuto sul numero → <V>Dizionario</V> → chiave <V>activeKcal</V>, unità <V>kcal</V></li>
+                      <li>• <strong>Data</strong>: lascia <V>Data attuale</V> (non collegare nulla, evita errori di formato su iOS)</li>
+                      <li>• <strong>Durata</strong>: tieni premuto sul numero → <V>Dizionario</V> → tocca il fumetto <em>Dizionario</em> → Tipo: <V>Numero</V>, chiave <V>durationMin</V>, unità <V>minuti</V></li>
+                      <li>• <strong>Calorie</strong>: tieni premuto sul numero → <V>Dizionario</V> → Tipo: <V>Numero</V>, chiave <V>activeKcal</V>, unità <V>kcal</V></li>
+                      <li>• <strong>Distanza</strong> (se visibile): imposta <V>0</V> (lasciarlo vuoto manda in errore Apple Salute)</li>
                     </ul>
                   </div>
                 </li>
@@ -243,9 +243,19 @@ export function HealthConnectCard() {
                 </li>
               </ol>
 
-              <div className="rounded-xl border border-warn/30 bg-warn/[0.07] p-3 text-xs leading-relaxed text-foreground/90">
-                <strong className="text-warn">Trucco iPhone:</strong> per inserire una variabile nei campi Durata, Calorie e Data devi{" "}
-                <strong>TENERE PREMUTO</strong> sul campo (non un semplice tocco), poi toccare <strong>Dizionario</strong> e scrivere il nome della chiave.
+              <div className="space-y-1.5 rounded-xl border border-warn/30 bg-warn/[0.07] p-3 text-xs leading-relaxed text-foreground/90">
+                <p className="font-semibold text-warn">Se esce &ldquo;Si è verificato un problema durante l&apos;esecuzione&rdquo;:</p>
+                <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
+                  <li>
+                    Apri <strong className="text-foreground">Impostazioni iPhone → Salute → Accesso dati e dispositivi → Comandi Rapidi</strong> e attiva <V>Allenamenti</V> ed <V>Energia attiva</V>.
+                  </li>
+                  <li>
+                    In <em>Registra allenamento</em> lascia <V>Data attuale</V> (non mettere testo in Data) e imposta <V>Distanza = 0</V> se presente.
+                  </li>
+                  <li>
+                    Lancia il test sempre dal pulsante qui sotto (se premi ▶ dentro Comandi Rapidi senza dati da Vitruvian, <em>Dizionario</em> è vuoto).
+                  </li>
+                </ol>
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

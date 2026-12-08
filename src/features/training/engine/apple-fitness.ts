@@ -117,8 +117,15 @@ export interface ShortcutWorkoutInput {
 
 /** Deep-link per eseguire il Comando Rapido "Vitruvian Fitness" su iPhone in 1 tocco. */
 export function buildAppleFitnessShortcutUrl(workout: ShortcutWorkoutInput): string {
-  const payload: ShortcutWorkoutInput & { date: string } = {
+  const durationMin = Math.max(1, Math.round(workout.durationMin || 30))
+  const activeKcal =
+    isNum(workout.activeKcal) && workout.activeKcal > 0
+      ? Math.round(workout.activeKcal)
+      : Math.max(10, Math.round(durationMin * 5))
+  const payload: ShortcutWorkoutInput & { date: string; durationMin: number; activeKcal: number } = {
     ...workout,
+    durationMin,
+    activeKcal,
     date: workout.date ?? formatLocalShortcutDate(workout.startedAt),
   }
   const text = JSON.stringify(payload)
