@@ -11,7 +11,7 @@ import { Emoji } from "@/components/shared/emoji"
 import { formatDate, formatNumber, relativeDay, shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-import { estimateMinutes, exerciseEmoji, isoWeekday, lastPerformance, resolveExercise, setsLabel } from "../engine/analysis"
+import { estimateMinutes, exerciseEmoji, isoWeekday, lastPerformanceInPlan, resolveExercise, setsLabel } from "../engine/analysis"
 import type { TrainingReport } from "../engine/report"
 import { TECHNIQUES } from "../engine/techniques"
 import type { TrainingDay, Workout, WorkoutSummary } from "../types"
@@ -45,13 +45,14 @@ export function TodayPanel({
   const figure = profile?.sex === "female" ? "female" : "male"
   const t = report.today
   const target = t.doneToday ? null : t.rest ? t.next : t.day
+  const planDayIds = new Set((report.tree?.days ?? []).map((d) => d.id))
 
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         {/* Seduta di oggi */}
-        <GlassCard raised className="relative overflow-hidden p-5">
-          <div aria-hidden className="absolute -right-16 -top-16 size-48 rounded-full bg-neon/15 blur-3xl" />
+        <GlassCard raised className="relative overflow-hidden p-4 sm:p-5">
+          <div aria-hidden className="absolute -right-16 -top-16 hidden size-48 rounded-full bg-neon/15 blur-3xl sm:block" />
           <div className="relative flex flex-wrap items-center gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neon/90">{t.doneToday ? "Oggi · fatto" : t.rest ? "Oggi · riposo" : "Oggi"}</p>
             {draft && <span className="rounded-full bg-gain/15 px-2 py-0.5 text-[11px] font-medium text-gain">sessione in corso</span>}
@@ -105,7 +106,14 @@ export function TodayPanel({
               <ol className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border bg-background/30">
                 {target.exercises.map((e, i) => {
                   const r = resolveExercise(e.exercise_code, e.name, e)
-                  const last = r.pattern === "cardio" ? null : lastPerformance(r.code, recent, workouts)
+                  const last =
+                    r.pattern === "cardio"
+                      ? null
+                      : lastPerformanceInPlan(r.code, recent, workouts, {
+                          planId: report.tree?.plan.id ?? null,
+                          planDayId: target.id,
+                          planDayIds,
+                        })
                   const top = last?.sets[0]
                   return (
                     <li key={e.id} className="flex items-center gap-2.5 px-2.5 py-2">

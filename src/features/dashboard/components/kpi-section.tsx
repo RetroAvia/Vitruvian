@@ -46,7 +46,7 @@ export function KpiSection({ report }: { report: BiometricReport }) {
           ]}
         />
       </div>
-      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         {KPIS.map(({ key, icon, accent, info }) => {
           const metric = METRICS[key]
           const target = metric.bia ? latestBia : latest

@@ -47,22 +47,22 @@ function Stat({
   const positive = !flat && ((good === "up" && (delta as number) > 0) || (good === "down" && (delta as number) < 0))
   const Icon = flat ? Minus : (delta as number) > 0 ? ArrowUpRight : ArrowDownRight
   return (
-    <div className="surface-inset rounded-xl p-4">
-      <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-        {label} <InfoTip term={info} />
+    <div className="surface-inset rounded-xl p-2.5 sm:p-4">
+      <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground sm:gap-1.5 sm:text-[11px] sm:tracking-[0.12em]">
+        <span className="truncate">{label}</span> <InfoTip term={info} />
       </p>
-      <p className="mt-2 font-display text-3xl font-semibold tabular">
+      <p className="mt-1.5 font-display text-lg font-semibold tabular sm:mt-2 sm:text-3xl">
         {formatNumber(value, digits)}
-        <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span>
+        <span className="ml-0.5 text-xs font-medium text-muted-foreground sm:ml-1 sm:text-sm">{unit}</span>
       </p>
       <p
         className={cn(
-          "mt-1 inline-flex items-center gap-0.5 text-xs tabular",
+          "mt-1 flex items-center gap-0.5 truncate text-[10px] tabular sm:inline-flex sm:text-xs",
           flat || good === null ? "text-muted-foreground" : positive ? "text-gain" : "text-warn",
         )}
       >
-        <Icon className="size-3.5" />
-        {delta === null ? "nessun confronto" : `${formatSigned(delta, digits)} ${unit} vs precedente`}
+        <Icon className="size-3 shrink-0 sm:size-3.5" />
+        <span className="truncate">{delta === null ? "—" : `${formatSigned(delta, digits)} ${unit}`}</span>
       </p>
     </div>
   )
@@ -87,7 +87,7 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
   return (
     <GlassCard raised className="relative overflow-hidden">
       <div aria-hidden className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent to-transparent opacity-60", TONE[summary.tone].split(" ")[0])} />
-      <div className="relative grid gap-6 p-5 sm:p-7 xl:grid-cols-[1.1fr_1.4fr]">
+      <div className="relative grid gap-4 p-4 sm:gap-6 sm:p-7 xl:grid-cols-[1.1fr_1.4fr]">
         {/* Sintesi */}
         <div className="flex flex-col">
           <p className="text-sm text-muted-foreground">
@@ -125,8 +125,8 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
         </div>
 
         {/* Numeri chiave + obiettivi */}
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Stat
               label="Peso"
               value={latest.weight_kg}

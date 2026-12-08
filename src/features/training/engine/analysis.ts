@@ -6,7 +6,7 @@
  */
 import { daysBetween, isNum, shiftISO } from "@/lib/format"
 
-import type { CompactSet, TrainingDay, TrainingExercise, TrainingTree, Workout, WorkoutSummary } from "../types"
+import type { CompactSet, SchemeStep, TrainingDay, TrainingExercise, TrainingTree, Workout, WorkoutSummary } from "../types"
 import { findExercise, isMuscle, MUSCLE_KEYS, slug, type Muscle, type Pattern } from "./catalog"
 
 /* ------------------------------ Esercizi ------------------------------ */
@@ -98,7 +98,7 @@ export function planVolume(tree: TrainingTree): PlanVolume {
         cardioMin += (e.duration_min ?? 0) * scale
         continue
       }
-      const sets = e.sets ?? 3
+      const sets = (e.set_scheme && e.set_scheme.length > 0 ? e.set_scheme.length : e.sets) ?? 3
       addSets(perMuscle, ex, sets * scale)
       if (ex.primary) dayMap[ex.primary] += sets
       patterns[ex.pattern] += sets * scale
@@ -499,8 +499,13 @@ export function activityCalendar(workouts: WorkoutSummary[], today: string, days
 }
 
 /** Durata stimata di un giorno di scheda (serie × (recupero + 40 s) + cardio). */
-export function estimateMinutes(day: { exercises: Array<{ sets: number | null; rest_seconds: number | null; duration_min: number | null }> }) {
-  return Math.round(day.exercises.reduce((n, e) => n + (e.sets ?? 0) * (((e.rest_seconds ?? 90) + 40) / 60) + (e.duration_min ?? 0), 0))
+export function estimateMinutes(day: { exercises: Array<{ sets: number | null; set_scheme?: SchemeStep[] | null; rest_seconds: number | null; duration_min: number | null }> }) {
+  return Math.round(
+    day.exercises.reduce((n, e) => {
+      const sets = e.set_scheme && e.set_scheme.length > 0 ? e.set_scheme.length : (e.sets ?? 0)
+      return n + sets * (((e.rest_seconds ?? 90) + 40) / 60) + (e.duration_min ?? 0)
+    }, 0),
+  )
 }
 
 /** Gruppo di una serie per il confronto con la volta precedente. */
@@ -520,8 +525,9 @@ export function previousSet(last: LastPerformance | null, types: number[], index
   return pool[k] ?? (g === 0 ? (pool[pool.length - 1] ?? null) : null)
 }
 
-/** "4 × 8–10", "4 × max" (ripetizioni libere) o "a sensazione" se non indicato. */
-export function setsLabel(e: { sets: number | null; reps_min: number | null; reps_max: number | null }) {
+/** "4 × 8–10", "12-12-10-10" (schema per serie), "4 × max" o "libero". */
+export function setsLabel(e: { sets: number | null; reps_min: number | null; reps_max: number | null; set_scheme?: SchemeStep[] | null }) {
+  if (e.set_scheme && e.set_scheme.length > 0) return e.set_scheme.map((s) => s.reps).join("-")
   if (!e.sets && !e.reps_min && !e.reps_max) return "libero"
   const reps = e.reps_min ? `${e.reps_min}${e.reps_max && e.reps_max !== e.reps_min ? `–${e.reps_max}` : ""}` : e.reps_max ? `${e.reps_max}` : "max"
   return `${e.sets ?? "?"} × ${reps}`

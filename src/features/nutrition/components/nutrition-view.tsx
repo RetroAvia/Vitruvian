@@ -97,7 +97,7 @@ export function NutritionView() {
       trackedDays: adh.trackedDays,
     })
     return { totals, balance, weight, series, adh, insights, source: plan.target_kcal ? ("target" as const) : ("sum" as const) }
-  }, [tree, day, report, logsQ.data])
+  }, [tree, day, report, logsQ.data, periodsQ.data])
 
   const header = (
     <PageHeader

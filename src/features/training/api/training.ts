@@ -31,7 +31,7 @@ import type {
 const missingTable = (code?: string) => code === "42P01" || code === "PGRST205" || code === "42703"
 const PAGE = 1000
 const SUMMARY_COLUMNS =
-  "id,user_id,workout_date,plan_day_id,plan_id,title,duration_min,session_rpe,notes,source,total_sets,total_volume,summary,created_at,updated_at"
+  "id,user_id,workout_date,plan_day_id,plan_id,title,duration_min,session_rpe,notes,source,total_sets,total_volume,summary,started_at,ended_at,activity_type,est_active_kcal,apple_health_synced_at,created_at,updated_at"
 const SUMMARY_COLUMNS_LEGACY =
   "id,user_id,workout_date,plan_day_id,title,duration_min,session_rpe,notes,source,total_sets,total_volume,summary,created_at,updated_at"
 
@@ -247,6 +247,20 @@ export function useActivateTrainingPlan() {
       if (error) throw new Error(error.message)
     },
     onSuccess: () => invalidateAll(qc),
+  })
+}
+
+export function useMarkWorkoutAppleSynced() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await createClient().rpc("mark_workout_apple_synced", { p_id: id })
+      if (error) throw new Error(error.message)
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.training.workouts })
+      void qc.invalidateQueries({ queryKey: queryKeys.training.recent })
+    },
   })
 }
 

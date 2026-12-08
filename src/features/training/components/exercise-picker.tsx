@@ -79,7 +79,7 @@ export function ExercisePicker({
         </DialogHeader>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Es. panca, curl, squat…" className="h-11 rounded-xl pl-9" aria-label="Cerca esercizio" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Es. panca, curl, squat…" className="h-11 rounded-xl pl-9" aria-label="Cerca esercizio" />
         </div>
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
           {(["all", ...MUSCLE_KEYS, "cardio"] as const).map((m) => (

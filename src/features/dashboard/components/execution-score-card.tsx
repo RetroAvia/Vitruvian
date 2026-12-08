@@ -106,8 +106,8 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
   }
 
   return (
-    <GlassCard className="p-5">
-      <div className="grid gap-5 lg:grid-cols-[auto_1fr_280px] lg:items-center">
+    <GlassCard className="p-4 sm:p-5">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[auto_1fr_280px] lg:items-center">
         <div className="flex items-center gap-4">
           <ScoreRing score={result.score} size={92} stroke={8} />
           <div>
@@ -123,7 +123,7 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
           </div>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
           {result.activePillars.map((p) => (
             <Link
               key={p.id}

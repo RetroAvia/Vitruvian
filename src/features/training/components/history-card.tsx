@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronDown, FileDown, LoaderCircle, Pencil, Trash2 } from "lucide-react"
+import { CheckCircle2, ChevronDown, FileDown, HeartPulse, LoaderCircle, Pencil, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
@@ -8,11 +8,13 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/shared/emoji"
+import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { formatDate, formatNumber, shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-import { exportWorkoutsCsv, useDeleteWorkout, useWorkoutDetail } from "../api/training"
+import { exportWorkoutsCsv, useDeleteWorkout, useMarkWorkoutAppleSynced, useWorkoutDetail } from "../api/training"
 import { activityCalendar, exerciseEmoji, isoWeekday } from "../engine/analysis"
+import { buildAppleFitnessFromSummary, buildAppleFitnessShortcutUrl } from "../engine/apple-fitness"
 import { SET_TYPE_LABELS, type WorkoutSummary } from "../types"
 
 /** Calendario a "quadretti" degli ultimi 6 mesi (stile GitHub). */
@@ -108,8 +110,14 @@ export function HistoryCard({ workouts, onEdit }: { workouts: WorkoutSummary[]; 
                   <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : w.id)} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300", isOpen && "rotate-180")} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">
-                        {w.title} <span className="font-normal text-muted-foreground">· {formatDate(w.workout_date, "medium")}</span>
+                      <span className="flex items-center gap-1.5 truncate text-sm font-medium">
+                        <span className="truncate">{w.title}</span>
+                        <span className="shrink-0 font-normal text-muted-foreground">· {formatDate(w.workout_date, "medium")}</span>
+                        {w.apple_health_synced_at && (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gain/12 px-1.5 py-0.5 text-[10px] font-medium text-gain">
+                            <CheckCircle2 className="size-2.5" /> Salute
+                          </span>
+                        )}
                       </span>
                       <span className="block truncate text-[11px] text-muted-foreground">
                         {[`${w.summary.length} esercizi`, `${w.total_sets} serie`, Number(w.total_volume) > 0 ? `${formatNumber(Number(w.total_volume) / 1000, 1)} t` : null, w.duration_min ? `${w.duration_min} min` : null, w.session_rpe ? `RPE ${formatNumber(w.session_rpe, 1)}` : null]
@@ -160,6 +168,8 @@ export function HistoryCard({ workouts, onEdit }: { workouts: WorkoutSummary[]; 
 
 function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
   const q = useWorkoutDetail(workout.id)
+  const { report: bio } = useBiometricReport()
+  const markSynced = useMarkWorkoutAppleSynced()
   if (q.isPending) {
     return (
       <div className="flex justify-center border-t p-3">
@@ -168,24 +178,38 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
     )
   }
   const ex = q.data?.exercises ?? []
+  function syncToApple() {
+    const payload = buildAppleFitnessFromSummary(workout, bio?.latest?.weight_kg ?? null)
+    const url = buildAppleFitnessShortcutUrl(payload)
+    markSynced.mutate(workout.id)
+    window.location.href = url
+  }
+
   return (
-    <ul className="animate-page-in space-y-1.5 border-t px-3 py-2 text-xs">
-      {ex.map((e, i) => (
-        <li key={`${e.c}-${i}`} className="flex justify-between gap-3">
-          <span className="truncate"><Emoji e={exerciseEmoji(e.c, e.n)} className="mr-1" />{e.n}</span>
-          <span className="text-right tabular text-muted-foreground">
-            {e.m
-              ? `${formatNumber(e.m, 0)} min`
-              : (e.s ?? []).map((s, j) => (
-                  <span key={j} className={cn("ml-1.5 inline-block", s[3] === 1 && "text-warn/80", s[3] >= 2 && "text-bia")} title={SET_TYPE_LABELS[s[3]]}>
-                    {s[1] ? `${formatNumber(s[1], 1)}×` : ""}
-                    {s[0]}
-                  </span>
-                ))}
-          </span>
-        </li>
-      ))}
-      {workout.notes && <li className="pt-1 italic text-muted-foreground">{workout.notes}</li>}
-    </ul>
+    <div className="animate-page-in border-t px-3 py-2 text-xs">
+      <ul className="space-y-1.5">
+        {ex.map((e, i) => (
+          <li key={`${e.c}-${i}`} className="flex justify-between gap-3">
+            <span className="truncate"><Emoji e={exerciseEmoji(e.c, e.n)} className="mr-1" />{e.n}</span>
+            <span className="text-right tabular text-muted-foreground">
+              {e.m
+                ? `${formatNumber(e.m, 0)} min`
+                : (e.s ?? []).map((s, j) => (
+                    <span key={j} className={cn("ml-1.5 inline-block", s[3] === 1 && "text-warn/80", s[3] >= 2 && "text-bia")} title={SET_TYPE_LABELS[s[3]]}>
+                      {s[1] ? `${formatNumber(s[1], 1)}×` : ""}
+                      {s[0]}
+                    </span>
+                  ))}
+            </span>
+          </li>
+        ))}
+        {workout.notes && <li className="pt-1 italic text-muted-foreground">{workout.notes}</li>}
+      </ul>
+      <div className="mt-2.5 flex items-center justify-end border-t border-border/60 pt-2">
+        <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px] text-danger hover:bg-danger/10 hover:text-danger" onClick={syncToApple}>
+          <HeartPulse className="size-3.5" /> {workout.apple_health_synced_at ? "Reinvia ad Apple Salute" : "Salva in Apple Salute"}
+        </Button>
+      </div>
+    </div>
   )
 }

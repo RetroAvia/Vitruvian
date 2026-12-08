@@ -1,17 +1,36 @@
 "use client"
 
-import { Check, ChevronDown, Copy, HeartPulse, LoaderCircle, RefreshCw, Unplug } from "lucide-react"
+import {
+  Activity,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  Dumbbell,
+  HeartPulse,
+  KeyRound,
+  LoaderCircle,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Unplug,
+  Watch,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { GlassCard } from "@/components/shared/glass-card"
 import { Button } from "@/components/ui/button"
+import { APPLE_SHORTCUT_NAME, buildTestAppleFitnessShortcutUrl } from "@/features/training/engine/apple-fitness"
 import { formatDate } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
+import { useUiStore } from "@/stores/ui-store"
 
 import { useCreateHealthToken, useDisconnectHealth, useHealthDays, useHealthLink } from "../api/health"
+import { formatMetric } from "../engine/health"
 
 function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false)
@@ -23,7 +42,7 @@ function CopyField({ label, value, secret }: { label: string; value: string; sec
         <Button
           size="icon"
           variant="outline"
-          className="size-9 shrink-0 rounded-lg"
+          className="size-10 shrink-0 rounded-lg"
           aria-label={`Copia ${label}`}
           onClick={async () => {
             try {
@@ -43,35 +62,66 @@ function CopyField({ label, value, secret }: { label: string; value: string; sec
   )
 }
 
-const V = ({ children }: { children: React.ReactNode }) => <span className="rounded bg-accent/60 px-1.5 py-0.5 font-medium text-foreground">{children}</span>
+function CopyPill({ label, value }: { label?: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value)
+          setCopied(true)
+          playSound("check")
+          setTimeout(() => setCopied(false), 1400)
+        } catch {
+          toast.error("Copia non riuscita")
+        }
+      }}
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border bg-background/70 px-2.5 py-1 text-xs font-medium transition-colors hover:border-neon/40 active:scale-[0.98]"
+    >
+      {label && <span className="text-muted-foreground">{label}:</span>}
+      <code className="font-mono text-foreground">{value}</code>
+      {copied ? <Check className="size-3.5 text-gain" /> : <Copy className="size-3 text-muted-foreground" />}
+    </button>
+  )
+}
 
-/** Collegamento con Apple Salute tramite Comandi Rapidi (e Mi Band tramite Mi Fitness). */
+const V = ({ children }: { children: React.ReactNode }) => (
+  <span className="rounded bg-accent/70 px-1.5 py-0.5 font-medium text-foreground">{children}</span>
+)
+
+type HealthTab = "workouts" | "daily"
+
+/** Collegamento con Apple Salute / Apple Fitness tramite Comandi Rapidi (e Mi Band tramite Mi Fitness). */
 export function HealthConnectCard() {
   const linkQ = useHealthLink()
   const daysQ = useHealthDays()
   const create = useCreateHealthToken()
   const disconnect = useDisconnectHealth()
+  const autoLaunch = useUiStore((s) => s.autoLaunchAppleFitness)
+  const setAutoLaunch = useUiStore((s) => s.setAutoLaunchAppleFitness)
+
+  const [tab, setTab] = useState<HealthTab>("workouts")
   const [token, setToken] = useState<string | null>(null)
-  const [guide, setGuide] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [origin, setOrigin] = useState("")
+
   useEffect(() => {
     setOrigin(window.location.origin)
-    // arrivo da "Collega Apple Salute" in dashboard: porta qui la card
-    if (window.location.hash === "#salute") setTimeout(() => document.getElementById("salute")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200)
+    if (window.location.hash === "#salute") {
+      setTimeout(() => document.getElementById("salute")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200)
+    }
   }, [])
 
   const link = linkQ.data
-  const lastDay = daysQ.data?.[0]?.day ?? null
+  const latestDay = daysQ.data?.[0] ?? null
   const url = `${origin}/api/health`
   const workoutsPullUrl = `${origin}/api/health/workouts`
-  const workoutsAckUrl = `${origin}/api/health/workouts/ack`
 
   async function generate() {
     try {
       const t = await create.mutateAsync()
       setToken(t)
-      setGuide(true)
       playSound("success")
     } catch (e) {
       playSound("error")
@@ -80,14 +130,14 @@ export function HealthConnectCard() {
   }
 
   return (
-    <GlassCard className="p-5 sm:p-6" id="salute">
+    <GlassCard className="p-4 sm:p-6" id="salute">
       <div className="mb-4 flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-xl bg-danger/10 text-danger ring-1 ring-inset ring-danger/25">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-danger/10 text-danger ring-1 ring-inset ring-danger/25">
           <HeartPulse className="size-4" />
         </span>
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">Apple Salute e Mi Band</h2>
-          <p className="text-xs text-muted-foreground">Passi, sonno, battiti a riposo, calorie attive e peso, in automatico ogni giorno.</p>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">Apple Salute e Fitness</h2>
+          <p className="text-xs text-muted-foreground">Invia gli allenamenti su iPhone e ricevi passi, sonno e battiti.</p>
         </div>
       </div>
 
@@ -97,116 +147,243 @@ export function HealthConnectCard() {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
             {link ? (
-              <span className="rounded-full bg-gain/15 px-2.5 py-1 text-xs font-medium text-gain">
-                ✅ Collegato{link.last_used_at ? ` · ultimo invio ${formatDate(link.last_used_at.slice(0, 10), "medium")}` : " · in attesa del primo invio"}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gain/15 px-2.5 py-1 font-medium text-gain">
+                <CheckCircle2 className="size-3.5" />
+                Collegato{link.last_used_at ? ` · ultimo invio ${formatDate(link.last_used_at.slice(0, 10), "medium")}` : " · pronto"}
               </span>
             ) : (
-              <span className="rounded-full bg-accent px-2.5 py-1 text-xs text-muted-foreground">Non collegato</span>
+              <span className="rounded-full bg-accent px-2.5 py-1 text-muted-foreground">Sync giornaliera non collegata</span>
             )}
-            {lastDay && <span className="text-xs text-muted-foreground">dati fino al {formatDate(lastDay, "medium")}</span>}
+            {latestDay && (
+              <span className="text-muted-foreground">dati fino al {formatDate(latestDay.day, "medium")}</span>
+            )}
           </div>
 
-          {token && (
-            <div className="mt-4 space-y-3 rounded-xl border border-neon/30 bg-neon/[0.04] p-4">
-              <p className="text-xs text-muted-foreground">
-                Copia questi valori nel Comando Rapido. <strong className="text-foreground">Il codice si vede solo adesso</strong>: se lo perdi, generane uno nuovo.
-              </p>
-              <CopyField label="Apple Salute → Vitruvian (URL)" value={url} />
-              <CopyField label="Vitruvian → Apple Fitness Pull (URL)" value={workoutsPullUrl} />
-              <CopyField label="Vitruvian → Apple Fitness Conferma Ack (URL)" value={workoutsAckUrl} />
-              <CopyField label="Codice personale (token Bearer)" value={token} secret />
+          <div role="tablist" aria-label="Modalità Apple Salute" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border bg-background/40 p-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "workouts"}
+              onClick={() => setTab("workouts")}
+              className={cn(
+                "flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors",
+                tab === "workouts" ? "bg-neon/15 text-neon ring-1 ring-inset ring-neon/30" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Dumbbell className="size-3.5 shrink-0" />
+              <span className="truncate">Allenamenti → Salute</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "daily"}
+              onClick={() => setTab("daily")}
+              className={cn(
+                "flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors",
+                tab === "daily" ? "bg-neon/15 text-neon ring-1 ring-inset ring-neon/30" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Activity className="size-3.5 shrink-0" />
+              <span className="truncate">Salute → Vitruvian</span>
+            </button>
+          </div>
+
+          {tab === "workouts" && (
+            <div className="space-y-3.5 text-xs">
+              <div className="surface-inset space-y-2.5 rounded-xl p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 font-semibold text-foreground">
+                    <Smartphone className="size-3.5 text-neon" /> Setup 1-Tap su iPhone (3 azioni, 2 min)
+                  </p>
+                  <span className="rounded-full bg-gain/10 px-2 py-0.5 text-[10px] font-medium text-gain">Senza token</span>
+                </div>
+                <p className="leading-relaxed text-muted-foreground">
+                  Crea una sola volta questo Comando Rapido su iPhone: a fine allenamento salvi durata, ora e calorie su Apple Salute in 1 tocco.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  <CopyPill label="Nome" value={APPLE_SHORTCUT_NAME} />
+                  <CopyPill value="date" />
+                  <CopyPill value="durationMin" />
+                  <CopyPill value="activeKcal" />
+                </div>
+              </div>
+
+              <ol className="space-y-2 text-muted-foreground">
+                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">1</span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-foreground">Crea il comando &ldquo;{APPLE_SHORTCUT_NAME}&rdquo;</p>
+                    <p className="leading-relaxed">
+                      App <V>Comandi Rapidi</V> → <V>+</V> → rinomina in <V>{APPLE_SHORTCUT_NAME}</V> → aggiungi <V>Ottieni dizionario da input</V> (lascia <em>Input comando rapido</em>).
+                    </p>
+                  </div>
+                </li>
+                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">2</span>
+                  <div className="min-w-0 space-y-1.5">
+                    <p className="font-semibold text-foreground">Aggiungi &ldquo;Registra allenamento&rdquo; (app Salute)</p>
+                    <ul className="space-y-1 leading-relaxed">
+                      <li>• <strong>Tipo</strong>: scegli <V>Allenamento della forza tradizionale</V> dal menu</li>
+                      <li>• <strong>Data</strong>: tieni premuto sul campo → <V>Seleziona variabile</V> → <V>Dizionario</V> → chiave <V>date</V></li>
+                      <li>• <strong>Durata</strong>: tieni premuto sul numero → <V>Dizionario</V> → chiave <V>durationMin</V>, unità <V>minuti</V></li>
+                      <li>• <strong>Calorie</strong>: tieni premuto sul numero → <V>Dizionario</V> → chiave <V>activeKcal</V>, unità <V>kcal</V></li>
+                    </ul>
+                  </div>
+                </li>
+                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">3</span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-foreground">Conferma visiva (facoltativo)</p>
+                    <p className="leading-relaxed">
+                      Aggiungi <V>Mostra notifica</V> con testo <V>Allenamento salvato in Salute</V>.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+
+              <div className="rounded-xl border border-warn/30 bg-warn/[0.07] p-3 text-xs leading-relaxed text-foreground/90">
+                <strong className="text-warn">Trucco iPhone:</strong> per inserire una variabile nei campi Durata, Calorie e Data devi{" "}
+                <strong>TENERE PREMUTO</strong> sul campo (non un semplice tocco), poi toccare <strong>Dizionario</strong> e scrivere il nome della chiave.
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-10 rounded-xl"
+                  onClick={() => {
+                    playSound("tap")
+                    window.location.href = buildTestAppleFitnessShortcutUrl()
+                  }}
+                >
+                  <Play className="size-3.5" /> Testa Comando Rapido (prova 1 min)
+                </Button>
+              </div>
+
+              <label className="surface-inset flex cursor-pointer items-center justify-between gap-3 rounded-xl p-3 text-xs">
+                <span className="min-w-0">
+                  <span className="block font-medium text-foreground">Apri automaticamente a fine allenamento</span>
+                  <span className="block text-[11px] text-muted-foreground">Su iPhone lancia subito il Comando Rapido appena salvi la seduta.</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={autoLaunch}
+                  onChange={(e) => setAutoLaunch(e.target.checked)}
+                  className="size-5 shrink-0 accent-[var(--neon)]"
+                />
+              </label>
+
+              <details className="surface-inset group rounded-xl p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+                  <span>Opzionale: sincronizzazione automatica notturna (zero tap)</span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-2.5 space-y-2 border-t pt-2.5 leading-relaxed text-muted-foreground">
+                  <p>
+                    Se non vuoi toccare nulla a fine seduta, crea un Comando Rapido con <strong>1 sola chiamata HTTP</strong> e impostalo come Automazione alle 23:35:
+                  </p>
+                  <ol className="list-decimal space-y-1.5 pl-4">
+                    <li>
+                      <V>Ottieni contenuti di URL</V> → Metodo <V>POST</V>, Corpo <V>JSON</V> con campi Testo <V>token</V> (il tuo codice personale) e <V>auto_ack</V> = <V>true</V>.
+                    </li>
+                    <li>
+                      <V>Ottieni valore dizionario</V> per chiave <V>latest</V> (l&apos;ultimo allenamento non sincronizzato, già confermato lato server).
+                    </li>
+                    <li>
+                      <V>Registra allenamento</V> usando da quel dizionario <V>started_at_local</V> (Data), <V>duration_min</V> (Durata) e <V>active_kcal</V> (Calorie).
+                    </li>
+                  </ol>
+                  <CopyField label="Endpoint Sync Automatica (POST)" value={workoutsPullUrl} />
+                </div>
+              </details>
             </div>
           )}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" className="rounded-lg" onClick={() => void generate()} disabled={create.isPending || linkQ.isPending}>
-              {create.isPending ? <LoaderCircle className="size-4 animate-spin" /> : link ? <RefreshCw className="size-4" /> : <HeartPulse className="size-4" />}
-              {link ? "Nuovo codice" : "Collega Apple Salute"}
-            </Button>
-            <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setGuide((g) => !g)} aria-expanded={guide}>
-              Guida passo passo <ChevronDown className={cn("size-4 transition-transform", guide && "rotate-180")} />
-            </Button>
-            {link && (
-              <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={() => setConfirm(true)}>
-                <Unplug className="size-4" /> Scollega
-              </Button>
-            )}
-          </div>
+          {tab === "daily" && (
+            <div className="space-y-3.5 text-xs">
+              {latestDay && (
+                <div className="surface-inset flex flex-wrap items-center justify-between gap-2 rounded-xl p-3">
+                  <span className="font-semibold text-foreground">Ultimo giorno ricevuto ({formatDate(latestDay.day, "medium")})</span>
+                  <span className="text-muted-foreground tabular">
+                    {[
+                      latestDay.steps !== null ? `${formatMetric("steps", latestDay.steps)} passi` : null,
+                      latestDay.sleep_min !== null ? formatMetric("sleep_min", latestDay.sleep_min / 60) : null,
+                      latestDay.resting_hr !== null ? formatMetric("resting_hr", latestDay.resting_hr) : null,
+                      latestDay.active_kcal !== null ? formatMetric("active_kcal", latestDay.active_kcal) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Nessuna metrica"}
+                  </span>
+                </div>
+              )}
 
-          {guide && (
-            <div className="mt-4 space-y-4 text-sm">
-              <section>
-                <h3 className="font-semibold">⌚ 1. Mi Band → Apple Salute</h3>
-                <p className="mt-1 text-muted-foreground">
-                  Nell&apos;app <V>Mi Fitness</V> apri <V>Profilo</V> e cerca <V>Apple Salute</V> (in alcune versioni sta in «Servizi di terze parti»): attivala e consenti tutte le
-                  categorie. Da lì passi, sonno e battiti arrivano in Salute; se usi solo iPhone o Apple Watch salta questo passaggio.
-                </p>
-              </section>
-              <section>
-                <h3 className="font-semibold">🔑 2. Codice personale</h3>
-                <p className="mt-1 text-muted-foreground">
-                  Tocca <V>{link ? "Nuovo codice" : "Collega Apple Salute"}</V> qui sopra e tieni a portata di mano indirizzo e codice.
-                </p>
-              </section>
-              <section>
-                <h3 className="font-semibold">🧩 3. Comando Rapido (5 minuti)</h3>
-                <p className="mt-1 text-muted-foreground">
-                  App <V>Comandi Rapidi</V> → <V>+</V> → nome «Vitruvian». Aggiungi queste azioni (cerca il nome in basso):
-                </p>
-                <ol className="mt-2 list-decimal space-y-2 pl-5 text-muted-foreground">
-                  <li>
-                    <V>Trova campioni di Salute</V> dove Tipo è <V>Passi</V> e Data di inizio è <V>Oggi</V>, poi <V>Calcola statistiche</V> → <V>Somma</V>.
-                  </li>
-                  <li>
-                    Stesse due azioni con Tipo <V>Energia attiva</V> → <V>Somma</V>.
-                  </li>
-                  <li>
-                    <V>Trova campioni di Salute</V> con Tipo <V>Frequenza cardiaca a riposo</V>, ordina per <V>Data di inizio</V> dal più recente, limite <V>1</V>. (Facoltativi
-                    allo stesso modo: <V>Variabilità frequenza cardiaca</V> e <V>Peso</V>.)
-                  </li>
-                  <li>
-                    Sonno (facoltativo): <V>Trova campioni di Salute</V> con Tipo <V>Analisi del sonno</V>, Data di inizio <V>nell&apos;ultimo 1 giorno</V>, Valore diverso da{" "}
-                    <V>A letto</V> e da <V>Sveglio</V>; poi <V>Ottieni dettagli dei campioni di Salute</V> → <V>Durata</V> e <V>Calcola statistiche</V> → <V>Somma</V>.
-                  </li>
-                  <li>
-                    <V>Ottieni contenuto dell&apos;URL</V>: incolla l&apos;indirizzo, Metodo <V>POST</V>, Corpo della richiesta <V>JSON</V> con i campi (tipo Testo):{" "}
-                    <V>token</V> = il codice, <V>steps</V>, <V>active_kcal</V>, <V>resting_hr</V>, <V>hrv</V>, <V>weight_kg</V>, <V>sleep_hours</V> = i risultati delle azioni
-                    sopra (tocca il campo e scegli la variabile). I campi che non ti servono puoi non metterli.
-                  </li>
-                  <li>
-                    <V>Mostra risultato</V>: esegui il comando con ▶︎ e consenti l&apos;accesso a Salute. Se vedi <V>&quot;ok&quot;: true</V> con i tuoi valori, funziona.
-                  </li>
-                </ol>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Ore e minuti del sonno vanno bene in qualunque formato (7,5 · 450 · «7 h 30 min»). Una volta provato, puoi togliere «Mostra risultato».
-                </p>
-              </section>
-              <section>
-                <h3 className="font-semibold">⏰ 4. In automatico ogni sera</h3>
-                <p className="mt-1 text-muted-foreground">
-                  Comandi Rapidi → <V>Automazione</V> → <V>+</V> → <V>Ora del giorno</V> (es. 23:30, ogni giorno) → <V>Esegui immediatamente</V> → scegli «Vitruvian». Puoi
-                  aggiungerne una anche al mattino per il sonno appena finito: ogni invio aggiorna i valori del giorno.
-                </p>
-              </section>
-              <section className="rounded-xl border border-danger/20 bg-danger/[0.04] p-3">
-                <h3 className="font-semibold">🏋️ 5. Allenamenti → Apple Fitness (Automatico &amp; 1-Tap)</h3>
-                <p className="mt-1 text-muted-foreground">
-                  Ogni sessione salvata registra inizio, fine, tipo di attività e kcal stimate per chiudere gli anelli di Apple Fitness senza doppio inserimento:
-                </p>
-                <ol className="mt-2 list-decimal space-y-2 pl-5 text-muted-foreground">
-                  <li>
-                    <strong>Modalità automatica (zero tap):</strong> crea un Comando Rapido «Sync Fitness» con <V>Ottieni contenuto dell&apos;URL</V> (<V>GET {workoutsPullUrl}</V>, header <V>Authorization: Bearer &lt;token&gt;</V>) → per ogni elemento in <V>workouts</V> esegui <V>Registra allenamento</V> (Salute) usando <V>apple_activity</V>, <V>started_at</V>, <V>ended_at</V>, <V>active_kcal</V> → infine <V>POST {workoutsAckUrl}</V> con <V>{`{"ids": ...}`}</V>. Impostalo come Automazione giornaliera alle 23:35 o alla chiusura di Vitruvian.
-                  </li>
-                  <li>
-                    <strong>Modalità istantanea (1 tap):</strong> crea un Comando Rapido chiamato esattamente <V>Vitruvian Fitness</V> che riceve Testo da Input (JSON), legge <V>Dizionario da Input</V> e chiama <V>Registra allenamento</V> con <V>appleActivity</V>, <V>startedAt</V>, <V>endedAt</V>, <V>activeKcal</V>. A fine allenamento usa il pulsante «Salva in Apple Fitness» (o attiva l&apos;apertura automatica).
-                  </li>
-                </ol>
-              </section>
-              <p className="rounded-lg bg-accent/40 px-3 py-2 text-xs text-muted-foreground">
-                🔒 Il codice permette solo di <em>inviare</em> questi valori al tuo account: non legge nulla. Nel database c&apos;è solo la sua impronta. Puoi scollegarlo
-                quando vuoi.
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="h-10 rounded-xl" onClick={() => void generate()} disabled={create.isPending || linkQ.isPending}>
+                  {create.isPending ? <LoaderCircle className="size-4 animate-spin" /> : link ? <RefreshCw className="size-4" /> : <KeyRound className="size-4" />}
+                  {link ? "Nuovo codice" : "Collega Apple Salute"}
+                </Button>
+                {link && (
+                  <Button size="sm" variant="ghost" className="h-10 rounded-xl text-muted-foreground" onClick={() => setConfirm(true)}>
+                    <Unplug className="size-4" /> Scollega
+                  </Button>
+                )}
+              </div>
+
+              {token && (
+                <div className="space-y-2.5 rounded-xl border border-neon/30 bg-neon/[0.04] p-3.5">
+                  <p className="text-xs text-muted-foreground">
+                    Copia questi valori nel Comando Rapido. <strong className="text-foreground">Il codice si vede solo adesso</strong>: se lo perdi, generane uno nuovo.
+                  </p>
+                  <CopyField label="Indirizzo invio dati (URL)" value={url} />
+                  <CopyField label="Codice personale (token)" value={token} secret />
+                </div>
+              )}
+
+              <div className="surface-inset flex gap-2.5 rounded-xl p-3">
+                <Watch className="mt-0.5 size-4 shrink-0 text-neon" />
+                <div className="min-w-0 space-y-1 text-muted-foreground">
+                  <p className="font-semibold text-foreground">Mi Band / Xiaomi (facoltativo)</p>
+                  <p className="leading-relaxed">
+                    In <V>Mi Fitness</V> → <V>Profilo</V> → <V>Servizi di terze parti</V> attiva <V>Apple Salute</V> e consenti tutte le categorie. Se usi iPhone o Apple Watch salta questo passo.
+                  </p>
+                </div>
+              </div>
+
+              <ol className="space-y-2 text-muted-foreground">
+                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">1</span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-foreground">Raccogli passi, energia e battiti</p>
+                    <p className="leading-relaxed">
+                      In <V>Comandi Rapidi</V> → <V>+</V> → <V>Trova campioni Salute</V> per <V>Passi</V> (Data: Oggi) → <V>Calcola statistiche</V> → <V>Somma</V>. Ripeti per <V>Energia attiva</V> e <V>Frequenza cardiaca a riposo</V> (Ordina: più recente, Limite 1).
+                    </p>
+                  </div>
+                </li>
+                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">2</span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-foreground">Sonno (facoltativo)</p>
+                    <p className="leading-relaxed">
+                      <V>Trova campioni Salute</V> (<V>Analisi del sonno</V>, ultimo 1 giorno, Valore diverso da <em>A letto</em> e <em>Sveglio</em>) → <V>Ottieni dettagli dei campioni Salute</V> (<V>Durata</V>) → <V>Calcola statistiche</V> (<V>Somma</V>).
+                    </p>
+                  </div>
+                </li>
+                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">3</span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-foreground">Invia a Vitruvian ogni sera</p>
+                    <p className="leading-relaxed">
+                      <V>Ottieni contenuti di URL</V> → <V>POST</V> verso <V>/api/health</V> → Corpo <V>JSON</V> con <V>token</V>, <V>steps</V>, <V>active_kcal</V>, <V>resting_hr</V>, <V>sleep_hours</V>. Poi crea un&apos;Automazione alle <strong>23:30</strong> con <V>Esegui immediatamente</V>.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+
+              <p className="flex items-start gap-2 rounded-xl bg-accent/40 px-3 py-2 text-[11px] text-muted-foreground">
+                <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-gain" />
+                <span>Il codice permette solo di inviare i dati al tuo account (nel database c&apos;è solo l&apos;impronta SHA-256). Puoi scollegarlo quando vuoi.</span>
               </p>
             </div>
           )}

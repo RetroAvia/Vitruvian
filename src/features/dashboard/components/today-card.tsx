@@ -177,9 +177,9 @@ export function TodayCard() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-      <GlassCard raised className="p-5">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-          <div className="flex shrink-0 flex-col items-center gap-2">
+      <GlassCard raised className="p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+          <div className="flex shrink-0 flex-row items-center justify-between gap-4 sm:flex-col sm:justify-start sm:gap-2">
             <ScoreRing score={score?.score ?? null} size={112} stroke={10} label="Salute" />
             <Button asChild variant="ghost" size="sm" className="rounded-lg text-xs text-muted-foreground">
               <Link href="/advice">Come si calcola</Link>
@@ -211,7 +211,7 @@ export function TodayCard() {
         </div>
       </GlassCard>
 
-      <GlassCard className="p-5">
+      <GlassCard className="p-4 sm:p-5">
         <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
           <CalendarCheck className="size-4 text-neon" />
           Agenda di oggi

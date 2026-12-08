@@ -45,7 +45,7 @@ export function PlanCard({
   const activeOpen = open && tree.days.some((d) => d.id === open) ? open : (tree.days[0]?.id ?? null)
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -138,11 +138,20 @@ export function PlanCard({
                           const r = resolveExercise(e.exercise_code, e.name, e)
                           return (
                             <tr key={e.id} className="border-t">
-                              <td className="py-1.5 pr-2">
+                              <td className="py-2 pr-2">
                                 {e.superset_group ? <span className="mr-1 rounded bg-bia/15 px-1 text-[10px] text-bia">SS{e.superset_group}</span> : null}
                                 <Emoji e={exerciseEmoji(e.exercise_code, e.name, e)} />
                                 {e.name}
                                 {e.technique !== "straight" && <span className="ml-1.5 rounded bg-neon/10 px-1 text-[10px] text-neon">{TECHNIQUES[e.technique].short}</span>}
+                                <span className="mt-0.5 block text-[10px] text-muted-foreground sm:hidden">
+                                  {[
+                                    r.pattern === "cardio" ? "Cardio" : r.primary ? MUSCLES[r.primary] : null,
+                                    e.rest_seconds ? `rec. ${Math.floor(e.rest_seconds / 60)}:${String(e.rest_seconds % 60).padStart(2, "0")}` : null,
+                                    e.target_rir !== null && e.target_rir !== undefined ? `RIR ${e.target_rir}` : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
                                 {e.notes && <span className="block text-[10px] text-muted-foreground">{e.notes}</span>}
                                 {Array.isArray(e.alternatives) && e.alternatives.length > 0 && (
                                   <span className="mt-0.5 block text-[10px] text-bia">

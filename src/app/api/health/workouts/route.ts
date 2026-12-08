@@ -16,7 +16,21 @@ function bearerToken(request: Request): string | null {
   return token || null
 }
 
-async function handle(request: Request, token: string | null, daysRaw: number) {
+function toRomeLocalDateTime(iso: unknown): string | null {
+  if (typeof iso !== "string" || !iso) return null
+  const dt = new Date(iso)
+  if (!Number.isFinite(dt.getTime())) return null
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(dt)
+}
+
+async function handle(token: string | null, daysRaw: number, autoAck: boolean) {
   if (!token) {
     return Response.json({ ok: false, error: "Manca il token nell'header Authorization: Bearer <token>" }, { status: 400 })
   }
@@ -35,25 +49,48 @@ async function handle(request: Request, token: string | null, daysRaw: number) {
       { status },
     )
   }
-  const workouts = Array.isArray(data) ? data : []
-  return Response.json({ ok: true, count: workouts.length, workouts })
+  const raw = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []
+  const enriched: Array<Record<string, unknown>> = raw.map((w) => ({
+    ...w,
+    started_at_local: toRomeLocalDateTime(w.started_at),
+  }))
+
+  let ackCount = 0
+  if (autoAck && enriched.length > 0) {
+    const ids = enriched.map((w) => w.id).filter((id): id is string => typeof id === "string" && id.length > 0)
+    if (ids.length > 0) {
+      const ack = await supabase.rpc("ack_synced_workouts", { p_token: token, p_ids: ids })
+      if (!ack.error && typeof ack.data === "number") ackCount = ack.data
+    }
+  }
+
+  return Response.json({
+    ok: true,
+    count: enriched.length,
+    latest: enriched[0] ?? null,
+    workouts: enriched,
+    acked: autoAck ? ackCount : 0,
+  })
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
   const days = Number(url.searchParams.get("days") ?? 14)
-  return handle(request, bearerToken(request), days)
+  const autoAck = url.searchParams.get("auto_ack") === "1" || url.searchParams.get("auto_ack") === "true"
+  return handle(bearerToken(request), days, autoAck)
 }
 
 export async function POST(request: Request) {
   let token = bearerToken(request)
   let days = 14
+  let autoAck = false
   try {
-    const body = (await request.json()) as { token?: unknown; days?: unknown }
+    const body = (await request.json()) as { token?: unknown; days?: unknown; auto_ack?: unknown }
     if (!token && typeof body.token === "string") token = body.token.trim()
     if (body.days !== undefined) days = Number(body.days)
+    if (body.auto_ack === true || body.auto_ack === "true" || body.auto_ack === "1") autoAck = true
   } catch {
     /* corpo vuoto o non JSON */
   }
-  return handle(request, token, days)
+  return handle(token, days, autoAck)
 }

@@ -27,74 +27,76 @@ export function Topbar() {
   const today = formatDate(todayISO())
 
   return (
-    <header className="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/70 px-4 backdrop-blur-xl md:px-8">
-      <div className="flex min-w-0 items-center gap-3">
-        <Link href="/dashboard" className="lg:hidden" aria-label="Dashboard">
-          <LogoMark className="size-8" />
-        </Link>
+    <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/60 bg-background/80 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-4 md:px-8">
+      <div className="flex h-14 items-center justify-between gap-2 sm:h-16 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/dashboard" className="lg:hidden" aria-label="Dashboard">
+            <LogoMark className="size-8" />
+          </Link>
 
-        <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
-          <span className="font-medium text-foreground/80">Vitruvian</span>
-          <ChevronRight className="size-3.5 opacity-50" />
-          <span className="font-medium text-foreground">{current?.label ?? "Panoramica"}</span>
+          <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+            <span className="font-medium text-foreground/80">Vitruvian</span>
+            <ChevronRight className="size-3.5 opacity-50" />
+            <span className="font-medium text-foreground">{current?.label ?? "Panoramica"}</span>
+          </div>
+
+          <span className="truncate font-display text-base font-semibold sm:hidden">{current?.label ?? "Vitruvian"}</span>
         </div>
 
-        <span className="truncate font-display text-base font-semibold sm:hidden">{current?.label ?? "Vitruvian"}</span>
-      </div>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <span className="hidden text-xs text-muted-foreground xl:inline">{today}</span>
 
-      <div className="flex items-center gap-2">
-        <span className="hidden text-xs text-muted-foreground xl:inline">{today}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={openCommandPalette}
+            aria-label="Cerca nell'app (Ctrl+K)"
+            className="text-muted-foreground"
+          >
+            <Search className="size-4" />
+            <span className="hidden md:inline">Cerca…</span>
+            <kbd className="surface-inset hidden rounded px-1.5 py-0.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
+          </Button>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={openCommandPalette}
-          aria-label="Cerca nell'app (Ctrl+K)"
-          className="text-muted-foreground"
-        >
-          <Search className="size-4" />
-          <span className="hidden md:inline">Cerca…</span>
-          <kbd className="surface-inset hidden rounded px-1.5 py-0.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
-        </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" aria-label="Azioni rapide">
+                <Plus className="size-4" />
+                <span className="hidden sm:inline">Azioni rapide</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem
+                onSelect={() => {
+                  useWorkoutSession.getState().start({ kind: "today" })
+                }}
+              >
+                <Dumbbell className="size-4 text-neon" />
+                Avvia allenamento di oggi
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push("/checkin")}>
+                <CalendarHeart className="size-4 text-primary" />
+                Nuovo check-in
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push("/photos")}>
+                <Camera className="size-4 text-primary" />
+                Aggiungi foto progressi
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push("/checkups?new=1")}>
+                <Plus className="size-4 text-primary" />
+                Nuova visita / misure
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push("/bridge")}>
+                <Sparkles className="size-4 text-neon" />
+                Importa con AI
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" aria-label="Azioni rapide">
-              <Plus className="size-4" />
-              <span className="hidden sm:inline">Azioni rapide</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem
-              onSelect={() => {
-                useWorkoutSession.getState().start({ kind: "today" })
-              }}
-            >
-              <Dumbbell className="size-4 text-neon" />
-              Avvia allenamento di oggi
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => router.push("/checkin")}>
-              <CalendarHeart className="size-4 text-primary" />
-              Nuovo check-in
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => router.push("/photos")}>
-              <Camera className="size-4 text-primary" />
-              Aggiungi foto progressi
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => router.push("/checkups?new=1")}>
-              <Plus className="size-4 text-primary" />
-              Nuova visita / misure
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => router.push("/bridge")}>
-              <Sparkles className="size-4 text-neon" />
-              Importa con AI
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <ThemeToggle />
-        <UserMenu />
+          <ThemeToggle />
+          <UserMenu />
+        </div>
       </div>
     </header>
   )

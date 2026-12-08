@@ -147,9 +147,17 @@ export function CheckinView() {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-8 shrink-0 text-muted-foreground hover:text-danger"
+                    className="size-9 shrink-0 text-muted-foreground hover:text-danger"
                     aria-label="Elimina check-in"
-                    onClick={() => void del.mutateAsync(c.id)}
+                    disabled={del.isPending}
+                    onClick={async () => {
+                      try {
+                        await del.mutateAsync(c.id)
+                        toast.success("Check-in eliminato")
+                      } catch (err) {
+                        toast.error("Eliminazione non riuscita", { description: err instanceof Error ? err.message : undefined })
+                      }
+                    }}
                   >
                     <Trash2 className="size-3.5" />
                   </Button>

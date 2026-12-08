@@ -1,4 +1,5 @@
 import type { Tables } from "@/types/database.types"
+import type { ExerciseAlternative } from "@/types/domain"
 
 export type TrainingPlan = Tables<"training_plans">
 
@@ -152,6 +153,7 @@ export interface PlanPayload {
       duration_min?: number | null
       superset_group?: number | null
       notes?: string | null
+      alternatives?: ExerciseAlternative[]
       technique?: Technique
       set_scheme?: SchemeStep[] | null
     }>

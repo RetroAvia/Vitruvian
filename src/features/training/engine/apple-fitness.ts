@@ -6,7 +6,10 @@
  */
 import { isNum } from "@/lib/format"
 
+import type { WorkoutSummary } from "../types"
 import { resolveExercise } from "./analysis"
+
+export const APPLE_SHORTCUT_NAME = "Vitruvian Fitness"
 
 export type AppleActivityType =
   | "traditional_strength_training"
@@ -18,11 +21,19 @@ export type AppleActivityType =
 
 export const APPLE_ACTIVITY_LABELS: Record<AppleActivityType, string> = {
   traditional_strength_training: "Allenamento della forza tradizionale",
-  functional_strength_training: "Allenamento funzionale",
+  functional_strength_training: "Allenamento funzionale della forza",
   running: "Corsa",
   cycling: "Bici",
   walking: "Camminata",
   high_intensity_interval_training: "HIIT",
+}
+
+/** Formatta una data/ora in formato locale `YYYY-MM-DD HH:mm`, affidabile per Comandi Rapidi iOS. */
+export function formatLocalShortcutDate(input: string | number | Date): string {
+  const dt = input instanceof Date ? input : new Date(input)
+  const valid = Number.isFinite(dt.getTime()) ? dt : new Date()
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${valid.getFullYear()}-${pad(valid.getMonth() + 1)}-${pad(valid.getDate())} ${pad(valid.getHours())}:${pad(valid.getMinutes())}`
 }
 
 const MET_BY_ACTIVITY: Record<AppleActivityType, number> = {
@@ -95,6 +106,7 @@ export function estimateActiveKcal(opts: {
 export interface ShortcutWorkoutInput {
   id: string
   title: string
+  date?: string
   startedAt: string
   endedAt: string
   durationMin: number
@@ -105,6 +117,72 @@ export interface ShortcutWorkoutInput {
 
 /** Deep-link per eseguire il Comando Rapido "Vitruvian Fitness" su iPhone in 1 tocco. */
 export function buildAppleFitnessShortcutUrl(workout: ShortcutWorkoutInput): string {
-  const text = JSON.stringify(workout)
-  return `shortcuts://run-shortcut?name=${encodeURIComponent("Vitruvian Fitness")}&input=text&text=${encodeURIComponent(text)}`
+  const payload: ShortcutWorkoutInput & { date: string } = {
+    ...workout,
+    date: workout.date ?? formatLocalShortcutDate(workout.startedAt),
+  }
+  const text = JSON.stringify(payload)
+  return `shortcuts://run-shortcut?name=${encodeURIComponent(APPLE_SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(text)}`
+}
+
+/** Payload di prova (1 min, 10 kcal) per verificare il Comando Rapido da Impostazioni. */
+export function buildTestAppleFitnessShortcutUrl(): string {
+  const now = Date.now()
+  return buildAppleFitnessShortcutUrl({
+    id: "00000000-0000-4000-8000-000000000001",
+    title: "Test Vitruvian",
+    date: formatLocalShortcutDate(now),
+    startedAt: new Date(now - 60_000).toISOString(),
+    endedAt: new Date(now).toISOString(),
+    durationMin: 1,
+    activityType: "traditional_strength_training",
+    appleActivity: APPLE_ACTIVITY_LABELS.traditional_strength_training,
+    activeKcal: 10,
+  })
+}
+
+const VALID_ACTIVITIES = new Set<AppleActivityType>([
+  "traditional_strength_training",
+  "functional_strength_training",
+  "running",
+  "cycling",
+  "walking",
+  "high_intensity_interval_training",
+])
+
+/** Costruisce il payload per Comandi Rapidi partendo da un riepilogo dello storico. */
+export function buildAppleFitnessFromSummary(w: WorkoutSummary, weightKg?: number | null): ShortcutWorkoutInput {
+  const durationMin = isNum(w.duration_min) && w.duration_min > 0 ? Math.round(w.duration_min) : 45
+  const rawAct = w.activity_type && VALID_ACTIVITIES.has(w.activity_type as AppleActivityType) ? (w.activity_type as AppleActivityType) : null
+  const activityType =
+    rawAct ??
+    inferActivityType(
+      (w.summary ?? []).map((s) => ({ code: s.c, name: s.n, sets: s.min ? [{ duration_min: s.min }] : [] })),
+      w.title,
+    )
+  const fallbackEnd = new Date(`${w.workout_date}T18:00:00`)
+  const endedAt = w.ended_at ?? (Number.isFinite(fallbackEnd.getTime()) ? fallbackEnd.toISOString() : new Date().toISOString())
+  const endMs = new Date(endedAt).getTime()
+  const startedAt = w.started_at ?? new Date((Number.isFinite(endMs) ? endMs : Date.now()) - durationMin * 60_000).toISOString()
+  const activeKcal =
+    isNum(w.est_active_kcal) && w.est_active_kcal > 0
+      ? Math.round(w.est_active_kcal)
+      : estimateActiveKcal({
+          durationMin,
+          weightKg,
+          sessionRpe: w.session_rpe,
+          activityType,
+        })
+
+  return {
+    id: w.id,
+    title: w.title,
+    date: formatLocalShortcutDate(startedAt),
+    startedAt,
+    endedAt,
+    durationMin,
+    activityType,
+    appleActivity: APPLE_ACTIVITY_LABELS[activityType],
+    activeKcal,
+  }
 }

@@ -50,6 +50,76 @@ export function roundLoadForEquipment(kg: number, exerciseName = "", pattern = "
 const kg = (x: number) => formatNumber(x, x % 1 ? 1 : 0)
 const rng = (a: number | null, b: number | null) => (a && b && a !== b ? `${a}–${b}` : a ? String(a) : b ? String(b) : "")
 
+export const SCHEME_PRESETS: Record<"pyramid" | "reverse_pyramid" | "custom", Array<{ label: string; reps: number[] }>> = {
+  pyramid: [
+    { label: "12-10-8-6", reps: [12, 10, 8, 6] },
+    { label: "12-12-10-10", reps: [12, 12, 10, 10] },
+    { label: "15-12-10-8", reps: [15, 12, 10, 8] },
+    { label: "10-8-8-6", reps: [10, 8, 8, 6] },
+  ],
+  reverse_pyramid: [
+    { label: "6-8-10-12", reps: [6, 8, 10, 12] },
+    { label: "8-10-12", reps: [8, 10, 12] },
+    { label: "6-8-8-10", reps: [6, 8, 8, 10] },
+  ],
+  custom: [
+    { label: "12-12-10-10", reps: [12, 12, 10, 10] },
+    { label: "12-10-8-6", reps: [12, 10, 8, 6] },
+    { label: "10-10-12-12", reps: [10, 10, 12, 12] },
+  ],
+}
+
+/** Genera uno schema iniziale modificabile serie per serie in base a tecnica, serie e range. */
+export function defaultSetScheme(technique: Technique, sets: number, repsMin: number | null, repsMax: number | null): SchemeStep[] {
+  const n = Math.max(1, Math.min(Math.round(sets || 3), 20))
+  if (technique === "pyramid") {
+    const out: SchemeStep[] = []
+    const hasRange = isNum(repsMin) && isNum(repsMax) && repsMax > repsMin
+    for (let i = 0; i < n; i++) {
+      let reps: number
+      if (hasRange) {
+        const ratio = n === 1 ? 0 : i / (n - 1)
+        reps = Math.max(1, Math.round((repsMax as number) - ((repsMax as number) - (repsMin as number)) * ratio))
+      } else if (isNum(repsMin) && repsMin >= 10) {
+        reps = Math.max(1, repsMin - i * 2)
+      } else {
+        const top = isNum(repsMin) ? repsMin : 6
+        reps = Math.max(1, top + (n - 1 - i) * 2)
+      }
+      const load_pct = n === 1 ? 100 : Math.round(80 + (20 * i) / (n - 1))
+      out.push({ reps, load_pct })
+    }
+    return out
+  }
+  if (technique === "reverse_pyramid") {
+    const first = isNum(repsMin) ? repsMin : 6
+    return Array.from({ length: n }, (_, i) => ({
+      reps: Math.max(1, first + i * 2),
+      load_pct: Math.max(60, Math.round(100 - 10 * i)),
+    }))
+  }
+  const baseReps = Math.max(1, repsMin ?? repsMax ?? 10)
+  return Array.from({ length: n }, () => ({ reps: baseReps, load_pct: null }))
+}
+
+/** Ridimensiona uno schema serie preservando tutti i valori già inseriti dall'utente. */
+export function resizeSetScheme(scheme: SchemeStep[], targetSets: number, fallbackReps = 10): SchemeStep[] {
+  const n = Math.max(1, Math.min(Math.round(targetSets || 1), 20))
+  if (scheme.length >= n) return scheme.slice(0, n)
+  const last = scheme[scheme.length - 1]
+  const extra = Array.from({ length: n - scheme.length }, () => ({
+    reps: last?.reps ?? Math.max(1, fallbackReps),
+    load_pct: last?.load_pct ?? null,
+  }))
+  return [...scheme, ...extra]
+}
+
+/** Formatta uno schema serie personalizzato come "12-12-10-10". */
+export function formatSetScheme(scheme: SchemeStep[] | null | undefined): string | null {
+  if (!scheme || scheme.length === 0) return null
+  return scheme.map((s) => s.reps).join("-")
+}
+
 /**
  * Serie previste per un esercizio, in base a tecnica e carico di lavoro.
  * Il carico di lavoro è quello della serie principale (suggerito dalla progressione).

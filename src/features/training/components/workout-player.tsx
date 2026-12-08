@@ -5,6 +5,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CloudOff,
@@ -25,6 +27,7 @@ import {
   Trophy,
   X,
 } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -37,16 +40,16 @@ import { useProfile } from "@/features/profile/api/profile"
 import { PlateCalculator } from "./plate-calculator"
 import { formatNumber, formatSigned, isNum, relativeDay, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
-import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
 import type { ExerciseAlternative } from "@/types/domain"
 
-import { useSaveWorkout, useWorkoutDetail } from "../api/training"
+import { useMarkWorkoutAppleSynced, useSaveWorkout, useWorkoutDetail } from "../api/training"
 import {
   APPLE_ACTIVITY_LABELS,
   buildAppleFitnessShortcutUrl,
   estimateActiveKcal,
+  formatLocalShortcutDate,
   inferActivityType,
 } from "../engine/apple-fitness"
 import {
@@ -67,7 +70,7 @@ import {
   type ExerciseProgressionAdvice,
   type TrainingPhaseInfo,
 } from "../engine/phase"
-import { BARBELL_EXERCISES, planSets, platesPerSide, TECHNIQUES, warmupSets } from "../engine/techniques"
+import { BARBELL_EXERCISES, formatSetScheme, planSets, platesPerSide, TECHNIQUES, warmupSets } from "../engine/techniques"
 import { isNetworkError, newId, queueWorkout, readDraftRaw, writeDraftRaw } from "../session/storage"
 import { useRestNotifications } from "../session/rest-push"
 import { useWorkoutSession } from "../session/workout-session"
@@ -102,6 +105,7 @@ interface PExercise {
   rest: number
   repsMin: number | null
   repsMax: number | null
+  setSchemeLabel?: string | null
   sets: PSet[]
   minutes: string
   progression: ExerciseProgressionAdvice | null
@@ -202,6 +206,7 @@ function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
     rest: e.rest_seconds ?? (r.strength ? 150 : 90),
     repsMin: e.reps_min,
     repsMax: e.reps_max,
+    setSchemeLabel: formatSetScheme(e.set_scheme),
     sets: planned.map((p, i) => ({
       label: p.label,
       target: p.target,
@@ -360,6 +365,7 @@ const TYPE_NAME: Record<SetType, "normal" | "warmup" | "drop" | "rest_pause" | "
 
 interface Result {
   minutes: number | null
+  durationMin: number
   sets: number
   volume: number
   prs: string[]
@@ -370,10 +376,11 @@ interface Result {
   id: string
   /** kcal stimate per Apple Fitness */
   kcal: number | null
+  startedAtLabel: string
+  activityLabel: string
   /** URL Comandi Rapidi iOS "Vitruvian Fitness" */
   shortcutUrl: string
-  /** already synced (manual 1-tap or auto-launch) */
-  appleSynced: boolean
+  appleStatus: "idle" | "launched" | "synced"
 }
 
 export function WorkoutPlayer({
@@ -411,6 +418,7 @@ export function WorkoutPlayer({
   const autoLaunchApple = useUiStore((s) => s.autoLaunchAppleFitness)
   const setAutoLaunchApple = useUiStore((s) => s.setAutoLaunchAppleFitness)
   const save = useSaveWorkout()
+  const markAppleSynced = useMarkWorkoutAppleSynced()
   const detailQ = useWorkoutDetail(open ? (editId ?? repeatId) : null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [restored, setRestored] = useState(false)
@@ -658,14 +666,15 @@ export function WorkoutPlayer({
     }
     const elapsed = Math.round((Date.now() - draft.startedAt) / 60_000)
     const duration = parseDecimal(draft.duration)
-    const minutes = isNum(duration) && duration > 0 ? Math.min(Math.round(duration), 600) : !draft.id && elapsed >= 5 && elapsed <= 300 ? elapsed : null
+    const minutes = isNum(duration) && duration > 0 ? Math.min(Math.round(duration), 600) : !draft.id && elapsed >= 1 && elapsed <= 300 ? elapsed : null
+    const effectiveMin = minutes ?? 45
     const sessionRpe = clamp(parseDecimal(draft.sessionRpe), 10)
     const endedMs = Date.now()
-    const startedAtIso = new Date(draft.startedAt || endedMs - (minutes ?? 45) * 60_000).toISOString()
+    const startedAtIso = new Date(draft.startedAt || endedMs - effectiveMin * 60_000).toISOString()
     const endedAtIso = new Date(endedMs).toISOString()
     const activityType = inferActivityType(exercises, draft.title)
     const estActiveKcal = estimateActiveKcal({
-      durationMin: minutes ?? 45,
+      durationMin: effectiveMin,
       weightKg,
       sessionRpe,
       activityType,
@@ -709,7 +718,7 @@ export function WorkoutPlayer({
         const code = resolveExercise(e.code, e.name).code
         const best = Math.max(0, ...working.map((s) => e1rm(s.weight_kg, s.reps) ?? 0))
         const bestReps = Math.max(0, ...working.map((s) => s.reps ?? 0))
-        const prevBest = bestSetInPlan(code, recent, summaries, { planId: draft.planId ?? null, planDayIds, excludeWorkoutId: draft.id })
+        const prevBest = bestSetInPlan(code, recent, summaries, { planId: draft.planId ?? null, planDayIds, excludeWorkoutId: draft.id ?? payload.id })
         if (prevBest?.kind === "load" && isNum(prevBest.e1rm) && best > prevBest.e1rm + 0.01) prs.push(e.name)
         else if (prevBest?.kind === "reps" && isNum(prevBest.reps) && bestReps > prevBest.reps) prs.push(e.name)
         const p = draft.exercises.find((x) => x.code === e.code)?.last
@@ -717,26 +726,45 @@ export function WorkoutPlayer({
         if (best > 0 && lastBest > 0) changes.push({ name: e.name, pct: ((best - lastBest) / lastBest) * 100 })
       }
       writeDraftRaw(userId, null, Boolean(draft.id))
+      const startedAtLabel = formatLocalShortcutDate(startedAtIso)
+      const activityLabel = APPLE_ACTIVITY_LABELS[activityType]
       const shortcutUrl = buildAppleFitnessShortcutUrl({
         id: payload.id,
         title: payload.title,
+        date: startedAtLabel,
         startedAt: startedAtIso,
         endedAt: endedAtIso,
-        durationMin: minutes ?? 45,
+        durationMin: effectiveMin,
         activityType,
-        appleActivity: APPLE_ACTIVITY_LABELS[activityType],
+        appleActivity: activityLabel,
         activeKcal: estActiveKcal,
       })
       const onAppleDevice = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent)
-      let appleSynced = false
+      let appleStatus: Result["appleStatus"] = "idle"
       if (!queued && autoLaunchApple && onAppleDevice) {
-        appleSynced = true
-        void Promise.resolve(createClient().rpc("mark_workout_apple_synced", { p_id: payload.id })).catch(() => undefined)
+        appleStatus = "launched"
         window.location.href = shortcutUrl
       }
       playSound(prs.length ? "celebrate" : "success")
-      if (openRef.current) setResult({ minutes, sets, volume, prs, changes, queued, id: payload.id, kcal: estActiveKcal, shortcutUrl, appleSynced })
-      else toast.success("Allenamento salvato")
+      if (openRef.current) {
+        setResult({
+          minutes,
+          durationMin: effectiveMin,
+          sets,
+          volume,
+          prs,
+          changes,
+          queued,
+          id: payload.id,
+          kcal: estActiveKcal,
+          startedAtLabel,
+          activityLabel,
+          shortcutUrl,
+          appleStatus,
+        })
+      } else {
+        toast.success("Allenamento salvato")
+      }
     } catch (err) {
       playSound("error")
       toast.error("Salvataggio non riuscito", { description: `${err instanceof Error ? err.message : ""} La sessione resta salvata sul telefono: riprova.`.trim() })
@@ -754,8 +782,8 @@ export function WorkoutPlayer({
 
   const showRpe = Boolean(draft?.showRpe)
   const gridCols = showRpe
-    ? "grid-cols-[24px_minmax(60px,1fr)_52px_48px_42px_40px]"
-    : "grid-cols-[26px_minmax(0,1fr)_66px_56px_42px]"
+    ? "grid-cols-[22px_minmax(52px,1fr)_56px_48px_42px_42px]"
+    : "grid-cols-[24px_minmax(0,1fr)_68px_58px_44px]"
   const types = ex?.sets.map((s) => s.type) ?? []
   const activeSet = ex?.sets.findIndex((s) => !s.done) ?? -1
 
@@ -801,12 +829,14 @@ export function WorkoutPlayer({
               result={result}
               autoLaunch={autoLaunchApple}
               onToggleAutoLaunch={setAutoLaunchApple}
-              onSyncApple={() => {
-                setResult((r) => (r ? { ...r, appleSynced: true } : r))
-                if (!result.queued) {
-                  void Promise.resolve(createClient().rpc("mark_workout_apple_synced", { p_id: result.id })).catch(() => undefined)
-                }
+              onLaunchApple={() => {
+                setResult((r) => (r ? { ...r, appleStatus: "launched" } : r))
                 window.location.href = result.shortcutUrl
+              }}
+              onConfirmAppleSynced={() => {
+                setResult((r) => (r ? { ...r, appleStatus: "synced" } : r))
+                if (!result.queued) markAppleSynced.mutate(result.id)
+                playSound("check")
               }}
               onClose={() => onOpenChange(false)}
               onEdit={() => {
@@ -912,7 +942,7 @@ export function WorkoutPlayer({
                     </div>
                   </div>
                 ) : (
-                  <div key={ex.key} className="animate-page-in space-y-4">
+                  <div key={ex.key} className="animate-page-in space-y-3 sm:space-y-4">
                     <div className="flex gap-4">
                       <div className="h-28 w-14 shrink-0 rounded-2xl bg-accent/30 p-1.5">
                         <MuscleFigure primary={ex.primary} secondary={ex.secondary} figure={figure} />
@@ -929,7 +959,11 @@ export function WorkoutPlayer({
                               {TECHNIQUES[ex.technique].label}
                             </span>
                           )}
-                          {ex.repsMin && <span className="rounded-full bg-accent/60 px-2 py-0.5 text-[11px]">{ex.repsMin}{ex.repsMax && ex.repsMax !== ex.repsMin ? `–${ex.repsMax}` : ""} rip.</span>}
+                          {ex.setSchemeLabel ? (
+                            <span className="rounded-full bg-accent/60 px-2 py-0.5 text-[11px]">{ex.setSchemeLabel} rip.</span>
+                          ) : (
+                            ex.repsMin && <span className="rounded-full bg-accent/60 px-2 py-0.5 text-[11px]">{ex.repsMin}{ex.repsMax && ex.repsMax !== ex.repsMin ? `–${ex.repsMax}` : ""} rip.</span>
+                          )}
                           {!ex.cardio && <span className="rounded-full bg-accent/60 px-2 py-0.5 text-[11px]">recupero {Math.floor(ex.rest / 60)}:{String(ex.rest % 60).padStart(2, "0")}</span>}
                           <button type="button" onClick={() => setShowCues((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-neon hover:bg-neon/10">
                             <Info className="size-3" /> Tecnica
@@ -1251,29 +1285,35 @@ function ResultScreen({
   result,
   autoLaunch,
   onToggleAutoLaunch,
-  onSyncApple,
+  onLaunchApple,
+  onConfirmAppleSynced,
   onClose,
   onEdit,
 }: {
   result: Result
   autoLaunch: boolean
   onToggleAutoLaunch: (v: boolean) => void
-  onSyncApple: () => void
+  onLaunchApple: () => void
+  onConfirmAppleSynced: () => void
   onClose: () => void
   onEdit: () => void
 }) {
+  const router = useRouter()
+  const [copiedManual, setCopiedManual] = useState(false)
+  const manualText = `${result.activityLabel} · Inizio ${result.startedAtLabel} · Durata ${result.durationMin} min · ~${result.kcal ?? 0} kcal`
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto p-6 text-center">
-      <div className="relative grid size-24 place-items-center rounded-full bg-gain/10 ring-1 ring-gain/30">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center sm:gap-5 sm:p-6">
+      <div className="relative grid size-20 place-items-center rounded-full bg-gain/10 ring-1 ring-gain/30 sm:size-24">
         <span className="animate-ring-burst absolute inset-0 rounded-full ring-2 ring-gain" aria-hidden />
-        {result.prs.length ? <Trophy className="size-10 text-warn" /> : <Check className="size-10 text-gain" />}
+        {result.prs.length ? <Trophy className="size-9 text-warn sm:size-10" /> : <Check className="size-9 text-gain sm:size-10" />}
       </div>
       <h2 className="text-2xl font-semibold">{result.prs.length ? "Nuovo record!" : "Allenamento salvato"}</h2>
       <dl className="grid w-full max-w-sm grid-cols-3 gap-2">
         {[
           { label: "serie", value: String(result.sets) },
           { label: "sollevate", value: result.volume > 0 ? `${formatNumber(result.volume / 1000, result.volume >= 10_000 ? 1 : 2)} t` : "—" },
-          { label: "durata", value: result.minutes ? `${result.minutes}′` : result.kcal ? `~${result.kcal} kcal` : "—" },
+          { label: "durata", value: result.minutes ? `${result.minutes}′` : "—" },
         ].map((x) => (
           <div key={x.label} className="flex flex-col-reverse rounded-2xl bg-accent/40 px-2 py-3">
             <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{x.label}</dt>
@@ -1287,28 +1327,95 @@ function ResultScreen({
         </p>
       )}
       {!result.queued && (
-        <div className="w-full max-w-sm space-y-2 rounded-2xl border border-danger/25 bg-danger/[0.05] p-3 text-left">
+        <div className="w-full max-w-sm space-y-2.5 rounded-2xl border border-danger/25 bg-danger/[0.05] p-3.5 text-left">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold">
               <HeartPulse className="size-4 text-danger" />
-              <span>Apple Fitness</span>
+              <span>Apple Salute / Fitness</span>
             </div>
-            <span className={cn("text-[11px] font-medium", result.appleSynced ? "text-gain" : "text-muted-foreground")}>
-              {result.appleSynced ? "Inviato" : "Pronto per sync"}
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-[11px] font-medium",
+                result.appleStatus === "synced" ? "text-gain" : result.appleStatus === "launched" ? "text-neon" : "text-muted-foreground",
+              )}
+            >
+              {result.appleStatus === "synced" && <CheckCircle2 className="size-3.5" />}
+              {result.appleStatus === "synced" ? "Salvato" : result.appleStatus === "launched" ? "Aperto su iPhone" : "Pronto (1 tap)"}
             </span>
           </div>
-          <Button variant="outline" size="sm" className="h-9 w-full rounded-xl" onClick={onSyncApple}>
-            <HeartPulse className="size-3.5 text-danger" /> {result.appleSynced ? "Reinvia ad Apple Fitness" : "Salva in Apple Fitness (1 tap)"}
-          </Button>
-          <label className="flex cursor-pointer items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
-            <span>Apri automaticamente su iPhone a fine sessione</span>
-            <input
-              type="checkbox"
-              checked={autoLaunch}
-              onChange={(e) => onToggleAutoLaunch(e.target.checked)}
-              className="size-4 accent-[var(--neon)]"
-            />
-          </label>
+
+          <p className="text-[11px] text-muted-foreground tabular">
+            {result.activityLabel} · {result.durationMin} min · ~{result.kcal ?? 0} kcal · inizio {result.startedAtLabel.slice(11)}
+          </p>
+
+          {result.appleStatus === "launched" ? (
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <Button size="sm" className="h-10 rounded-xl" onClick={onConfirmAppleSynced}>
+                <CheckCircle2 className="size-3.5" /> Conferma salvato in Salute
+              </Button>
+              <Button variant="outline" size="sm" className="h-10 rounded-xl" onClick={onLaunchApple}>
+                Riprova
+              </Button>
+            </div>
+          ) : (
+            <Button variant="outline" size="sm" className="h-10 w-full rounded-xl" onClick={onLaunchApple}>
+              <HeartPulse className="size-3.5 text-danger" />
+              {result.appleStatus === "synced" ? "Reinvia ad Apple Salute" : "Salva in Apple Salute (1 tap)"}
+            </Button>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={autoLaunch}
+                onChange={(e) => onToggleAutoLaunch(e.target.checked)}
+                className="size-4 accent-[var(--neon)]"
+              />
+              <span>Apri in automatico su iPhone</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                setTimeout(() => router.push("/settings#salute"), 60)
+              }}
+              className="shrink-0 font-medium text-neon hover:underline"
+            >
+              Guida in 2 min →
+            </button>
+          </div>
+
+          <details className="border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium text-foreground/85 [&::-webkit-details-marker]:hidden">
+              <span>Oppure inserisci a mano in Salute</span>
+              <ChevronDown className="size-3.5" />
+            </summary>
+            <div className="mt-2 space-y-1.5 rounded-xl bg-background/60 p-2.5">
+              <p>Attività: <strong className="text-foreground">{result.activityLabel}</strong></p>
+              <p>Inizio: <strong className="text-foreground tabular">{result.startedAtLabel}</strong></p>
+              <p>Durata: <strong className="text-foreground tabular">{result.durationMin} minuti</strong></p>
+              <p>Calorie attive: <strong className="text-foreground tabular">~{result.kcal ?? 0} kcal</strong></p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 w-full justify-center rounded-lg text-xs"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(manualText)
+                    setCopiedManual(true)
+                    setTimeout(() => setCopiedManual(false), 1500)
+                  } catch {
+                    toast.error("Copia non riuscita")
+                  }
+                }}
+              >
+                {copiedManual ? <Check className="size-3.5 text-gain" /> : <Copy className="size-3.5" />}
+                {copiedManual ? "Copiato" : "Copia riepilogo"}
+              </Button>
+            </div>
+          </details>
         </div>
       )}
       {result.queued && (
