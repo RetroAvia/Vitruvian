@@ -195,81 +195,73 @@ export function HealthConnectCard() {
               <div className="surface-inset space-y-2.5 rounded-xl p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 font-semibold text-foreground">
-                    <Smartphone className="size-3.5 text-neon" /> Setup 1-Tap su iPhone (3 azioni, 2 min)
+                    <Smartphone className="size-3.5 text-neon" /> Setup facile (2 blocchi, 30 sec)
                   </p>
-                  <span className="rounded-full bg-gain/10 px-2 py-0.5 text-[10px] font-medium text-gain">Senza token</span>
+                  <span className="rounded-full bg-gain/10 px-2 py-0.5 text-[10px] font-medium text-gain">Zero JSON</span>
                 </div>
                 <p className="leading-relaxed text-muted-foreground">
-                  Crea una sola volta questo Comando Rapido su iPhone: a fine allenamento salvi durata e calorie su Apple Salute in 1 tocco.
+                  Niente dizionari né codici complessi: Vitruvian invia solo i minuti e il tuo iPhone registra l&apos;allenamento in Salute con <strong>2 blocchi</strong>.
                 </p>
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  <CopyPill label="Nome" value={APPLE_SHORTCUT_NAME} />
-                  <CopyPill value="durationMin" />
-                  <CopyPill value="activeKcal" />
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <CopyPill label="Nome comando" value={APPLE_SHORTCUT_NAME} />
+                </div>
+                <p className="text-[11px] text-warn">
+                  Se avevi già creato un comando chiamato &ldquo;{APPLE_SHORTCUT_NAME}&rdquo;, <strong>eliminalo prima</strong> così parti pulito.
+                </p>
+              </div>
+
+              {/* Anteprima visiva dei 2 blocchi */}
+              <div className="space-y-2 rounded-xl border border-neon/25 bg-neon/[0.04] p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-neon">Come deve apparire su iPhone</p>
+
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] font-semibold text-foreground">Blocco 1 · Calcola</p>
+                  <p className="mt-1 text-muted-foreground">
+                    <V>Input comando rapido</V> <V>×</V> <V>6</V>
+                  </p>
+                </div>
+
+                <div className="rounded-lg border bg-background/80 p-2.5">
+                  <p className="text-[11px] font-semibold text-foreground">Blocco 2 · Registra allenamento (Salute)</p>
+                  <ul className="mt-1 space-y-1 text-muted-foreground">
+                    <li>• <strong>Tipo</strong>: <V>Allenamento della forza tradizionale</V></li>
+                    <li>• <strong>Data</strong>: <V>Data attuale</V> <em>(non toccare)</em></li>
+                    <li>• <strong>Durata</strong>: <V>Input comando rapido</V> · <V>minuti</V></li>
+                    <li>• <strong>Calorie</strong>: <V>Risultato calcolo</V> · <V>kcal</V></li>
+                    <li>• <strong>Distanza</strong> <em>(se visibile)</em>: <V>0</V></li>
+                  </ul>
                 </div>
               </div>
 
-              <ol className="space-y-2 text-muted-foreground">
-                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">1</span>
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-semibold text-foreground">Crea il comando &ldquo;{APPLE_SHORTCUT_NAME}&rdquo;</p>
-                    <p className="leading-relaxed">
-                      App <V>Comandi Rapidi</V> → <V>+</V> → rinomina in <V>{APPLE_SHORTCUT_NAME}</V> → aggiungi <V>Ottieni dizionario da input</V> (lascia <em>Input comando rapido</em>).
-                    </p>
-                  </div>
+              <ol className="surface-inset list-decimal space-y-1.5 rounded-xl p-3 pl-7 leading-relaxed text-muted-foreground">
+                <li>
+                  Apri <strong className="text-foreground">Comandi Rapidi</strong> → <V>+</V> → rinomina esattamente in <V>{APPLE_SHORTCUT_NAME}</V>.
                 </li>
-                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">2</span>
-                  <div className="min-w-0 space-y-1.5">
-                    <p className="font-semibold text-foreground">Aggiungi &ldquo;Registra allenamento&rdquo; (app Salute)</p>
-                    <ul className="space-y-1 leading-relaxed">
-                      <li>• <strong>Tipo</strong>: scegli <V>Allenamento della forza tradizionale</V> dal menu</li>
-                      <li>• <strong>Data</strong>: lascia <V>Data attuale</V> (non collegare nulla, evita errori di formato su iOS)</li>
-                      <li>• <strong>Durata</strong>: tieni premuto sul numero → <V>Dizionario</V> → tocca il fumetto <em>Dizionario</em> → Tipo: <V>Numero</V>, chiave <V>durationMin</V>, unità <V>minuti</V></li>
-                      <li>• <strong>Calorie</strong>: tieni premuto sul numero → <V>Dizionario</V> → Tipo: <V>Numero</V>, chiave <V>activeKcal</V>, unità <V>kcal</V></li>
-                      <li>• <strong>Distanza</strong> (se visibile): imposta <V>0</V> (lasciarlo vuoto manda in errore Apple Salute)</li>
-                    </ul>
-                  </div>
+                <li>
+                  Aggiungi <V>Calcola</V> → tocca il primo numero → scegli <V>Input comando rapido</V> → operazione <V>×</V> → scrivi <V>6</V>.
                 </li>
-                <li className="surface-inset flex gap-2.5 rounded-xl p-3">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-[11px] font-bold text-neon">3</span>
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-semibold text-foreground">Conferma visiva (facoltativo)</p>
-                    <p className="leading-relaxed">
-                      Aggiungi <V>Mostra notifica</V> con testo <V>Allenamento salvato in Salute</V>.
-                    </p>
-                  </div>
+                <li>
+                  Aggiungi <V>Registra allenamento</V> → in <strong>Durata</strong> tieni premuto sul numero e scegli <V>Input comando rapido</V> (unità <V>minuti</V>).
+                </li>
+                <li>
+                  In <strong>Calorie</strong> tieni premuto sul numero e scegli <V>Risultato calcolo</V> (unità <V>kcal</V>); se c&apos;è <strong>Distanza</strong> scrivi <V>0</V>. Lascia <strong>Data</strong> su <V>Data attuale</V>.
                 </li>
               </ol>
 
-              <div className="space-y-1.5 rounded-xl border border-warn/30 bg-warn/[0.07] p-3 text-xs leading-relaxed text-foreground/90">
-                <p className="font-semibold text-warn">Se esce &ldquo;Si è verificato un problema durante l&apos;esecuzione&rdquo;:</p>
-                <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
-                  <li>
-                    Apri <strong className="text-foreground">Impostazioni iPhone → Salute → Accesso dati e dispositivi → Comandi Rapidi</strong> e attiva <V>Allenamenti</V> ed <V>Energia attiva</V>.
-                  </li>
-                  <li>
-                    In <em>Registra allenamento</em> lascia <V>Data attuale</V> (non mettere testo in Data) e imposta <V>Distanza = 0</V> se presente.
-                  </li>
-                  <li>
-                    Lancia il test sempre dal pulsante qui sotto (se premi ▶ dentro Comandi Rapidi senza dati da Vitruvian, <em>Dizionario</em> è vuoto).
-                  </li>
-                </ol>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Button asChild size="sm" className="h-11 rounded-xl">
+                  <a href={buildTestAppleFitnessShortcutUrl()} onClick={() => playSound("tap")}>
+                    <Play className="size-3.5" /> Testa Comando Rapido (prova 1 min)
+                  </a>
+                </Button>
               </div>
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-10 rounded-xl"
-                  onClick={() => {
-                    playSound("tap")
-                    window.location.href = buildTestAppleFitnessShortcutUrl()
-                  }}
-                >
-                  <Play className="size-3.5" /> Testa Comando Rapido (prova 1 min)
-                </Button>
+              <div className="space-y-1 rounded-xl border border-warn/30 bg-warn/[0.07] p-3 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="font-semibold text-warn">Controllo permessi iPhone (1 volta sola)</p>
+                <p>
+                  Se al test esce ancora errore, apri <strong className="text-foreground">Impostazioni iPhone → Salute → Accesso dati e dispositivi → Comandi Rapidi</strong> e attiva{" "}
+                  <V>Allenamenti</V> ed <V>Energia attiva</V>. Avvia il test sempre dal pulsante qui sopra (non da ▶ in Comandi Rapidi).
+                </p>
               </div>
 
               <label className="surface-inset flex cursor-pointer items-center justify-between gap-3 rounded-xl p-3 text-xs">

@@ -831,7 +831,6 @@ export function WorkoutPlayer({
               onToggleAutoLaunch={setAutoLaunchApple}
               onLaunchApple={() => {
                 setResult((r) => (r ? { ...r, appleStatus: "launched" } : r))
-                window.location.href = result.shortcutUrl
               }}
               onConfirmAppleSynced={() => {
                 setResult((r) => (r ? { ...r, appleStatus: "synced" } : r))
@@ -1353,14 +1352,18 @@ function ResultScreen({
               <Button size="sm" className="h-10 rounded-xl" onClick={onConfirmAppleSynced}>
                 <CheckCircle2 className="size-3.5" /> Conferma salvato in Salute
               </Button>
-              <Button variant="outline" size="sm" className="h-10 rounded-xl" onClick={onLaunchApple}>
-                Riprova
+              <Button asChild variant="outline" size="sm" className="h-10 rounded-xl">
+                <a href={result.shortcutUrl} onClick={onLaunchApple}>
+                  Riprova
+                </a>
               </Button>
             </div>
           ) : (
-            <Button variant="outline" size="sm" className="h-10 w-full rounded-xl" onClick={onLaunchApple}>
-              <HeartPulse className="size-3.5 text-danger" />
-              {result.appleStatus === "synced" ? "Reinvia ad Apple Salute" : "Salva in Apple Salute (1 tap)"}
+            <Button asChild variant="outline" size="sm" className="h-10 w-full rounded-xl">
+              <a href={result.shortcutUrl} onClick={onLaunchApple}>
+                <HeartPulse className="size-3.5 text-danger" />
+                {result.appleStatus === "synced" ? "Reinvia ad Apple Salute" : "Salva in Apple Salute (1 tap)"}
+              </a>
             </Button>
           )}
 

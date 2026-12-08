@@ -178,12 +178,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
     )
   }
   const ex = q.data?.exercises ?? []
-  function syncToApple() {
-    const payload = buildAppleFitnessFromSummary(workout, bio?.latest?.weight_kg ?? null)
-    const url = buildAppleFitnessShortcutUrl(payload)
-    markSynced.mutate(workout.id)
-    window.location.href = url
-  }
+  const shortcutUrl = buildAppleFitnessShortcutUrl(buildAppleFitnessFromSummary(workout, bio?.latest?.weight_kg ?? null))
 
   return (
     <div className="animate-page-in border-t px-3 py-2 text-xs">
@@ -206,8 +201,10 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
         {workout.notes && <li className="pt-1 italic text-muted-foreground">{workout.notes}</li>}
       </ul>
       <div className="mt-2.5 flex items-center justify-end border-t border-border/60 pt-2">
-        <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px] text-danger hover:bg-danger/10 hover:text-danger" onClick={syncToApple}>
-          <HeartPulse className="size-3.5" /> {workout.apple_health_synced_at ? "Reinvia ad Apple Salute" : "Salva in Apple Salute"}
+        <Button asChild variant="ghost" size="sm" className="h-8 rounded-lg text-[11px] text-danger hover:bg-danger/10 hover:text-danger">
+          <a href={shortcutUrl} onClick={() => markSynced.mutate(workout.id)}>
+            <HeartPulse className="size-3.5" /> {workout.apple_health_synced_at ? "Reinvia ad Apple Salute" : "Salva in Apple Salute"}
+          </a>
         </Button>
       </div>
     </div>

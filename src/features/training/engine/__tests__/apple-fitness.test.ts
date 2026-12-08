@@ -37,7 +37,7 @@ describe("Apple Fitness sync helper", () => {
     expect(formatted).toBe("2026-10-15 18:05")
   })
 
-  it("costruisce deep-link URL Comandi Rapidi valido con campo date incluso", () => {
+  it("costruisce deep-link URL Comandi Rapidi semplice con soli minuti", () => {
     const url = buildAppleFitnessShortcutUrl({
       id: "11111111-1111-1111-1111-111111111111",
       title: "Push A",
@@ -48,21 +48,12 @@ describe("Apple Fitness sync helper", () => {
       appleActivity: "Allenamento della forza tradizionale",
       activeKcal: 390,
     })
-    expect(url.startsWith("shortcuts://run-shortcut?name=Vitruvian%20Fitness&input=text&text=")).toBe(true)
-    const encodedJson = url.split("&text=")[1]!
-    const parsed = JSON.parse(decodeURIComponent(encodedJson)) as { date?: string; durationMin?: number; activeKcal?: number }
-    expect(parsed.date).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
-    expect(parsed.durationMin).toBe(60)
-    expect(parsed.activeKcal).toBe(390)
+    expect(url).toBe("shortcuts://run-shortcut?name=Vitruvian%20Fitness&input=text&text=60")
   })
 
   it("genera URL di prova valido e payload da WorkoutSummary storico", () => {
     const testUrl = buildTestAppleFitnessShortcutUrl()
-    expect(testUrl.startsWith("shortcuts://run-shortcut?name=Vitruvian%20Fitness&input=text&text=")).toBe(true)
-    const testPayload = JSON.parse(decodeURIComponent(testUrl.split("&text=")[1]!)) as { title: string; durationMin: number; activeKcal: number }
-    expect(testPayload.title).toBe("Test Vitruvian")
-    expect(testPayload.durationMin).toBe(1)
-    expect(testPayload.activeKcal).toBe(10)
+    expect(testUrl).toBe("shortcuts://run-shortcut?name=Vitruvian%20Fitness&input=text&text=1")
 
     const summary = {
       id: "22222222-2222-4222-8222-222222222222",
