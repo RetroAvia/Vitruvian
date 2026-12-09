@@ -144,6 +144,9 @@ export function DietExportView({ initialPlanId }: { initialPlanId?: string }) {
     )
   }
 
+  const basePages = 1 + data.days.length
+  const hasRecipesShown = options.recipes && data.recipes.length > 0
+
   return (
     <>
       {header}
@@ -163,6 +166,9 @@ export function DietExportView({ initialPlanId }: { initialPlanId?: string }) {
               {t.label}
             </button>
           ))}
+          <span className="ml-1 text-[11px] text-muted-foreground">
+            {basePages} pag.{hasRecipesShown ? " + ricettario" : ` (${Math.ceil(basePages / 2)} fogli F/R)`}
+          </span>
         </div>
         {plans.length > 1 && (
           <NativeSelect aria-label="Piano da esportare" value={planId ?? ""} onChange={(e) => setSelected(e.target.value)} className="h-9 rounded-lg sm:w-64">

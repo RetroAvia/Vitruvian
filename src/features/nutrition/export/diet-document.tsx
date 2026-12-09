@@ -1,10 +1,10 @@
 "use client"
 
 /**
- * Documento A4 del piano alimentare: copertina con dati BIA, obiettivi,
- * indicazioni, osservazioni, giorni completi (alternative "oppure",
- * note, varianti equimacro) e ricettario. Solo presentazione: i dati
- * arrivano già calcolati da buildDietDocument().
+ * Documento A4 del piano alimentare ottimizzato per stampa fronte/retro:
+ * - Pagina 1: copertina compatta, obiettivi, dati BIA/circonferenze, indicazioni e consigli
+ * - 1 pagina per ciascun giorno del piano (layout a 2 colonne bilanciate, con alternative, note e varianti)
+ * - Ricettario finale compatto (se presente e attivo)
  */
 import { MEAL_SLOT_LABELS } from "@/config/constants"
 import { BALANCE_LABELS } from "@/features/nutrition/engine/balance"
@@ -13,7 +13,7 @@ import type { MealAlternative, MealSlot } from "@/types/domain"
 
 import { dayShortLabel, type Macros } from "../engine/totals"
 import type { MealItem } from "../types"
-import type { DietDocumentData, DocMetric } from "./build-diet-document"
+import type { DietDocumentData, DocDay, DocMetric } from "./build-diet-document"
 
 import "./diet-document.css"
 
@@ -39,7 +39,7 @@ const SLOT_TONE: Record<MealSlot, string> = {
 }
 
 /* ------------------------------ icone ------------------------------ */
-function Mark({ size = 34 }: { size?: number }) {
+function Mark({ size = 28 }: { size?: number }) {
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden>
       <defs>
@@ -58,7 +58,17 @@ function Mark({ size = 34 }: { size?: number }) {
 }
 
 function KindIcon({ kind }: { kind: string }) {
-  const common = { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true }
+  const common = {
+    width: 11,
+    height: 11,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2.3,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  }
   if (kind === "strength")
     return (
       <svg {...common}>
@@ -94,13 +104,13 @@ function deltaTone(d: DocMetric) {
   return (d.polarity === "higher-better") === up ? "good" : "bad"
 }
 
-function MacroLine({ m, compact = false }: { m: Pick<Macros, "kcal" | "protein_g" | "carbs_g" | "fat_g">; compact?: boolean }) {
+function MacroLine({ m }: { m: Pick<Macros, "kcal" | "protein_g" | "carbs_g" | "fat_g"> }) {
   return (
-    <span className={compact ? "dd-macroline dd-macroline--compact" : "dd-macroline"}>
+    <span className="dd-macroline">
       <b>{n0(m.kcal)} kcal</b>
-      <span className="dd-m dd-m--p">P {n0(m.protein_g)}</span>
-      <span className="dd-m dd-m--c">C {n0(m.carbs_g)}</span>
-      <span className="dd-m dd-m--f">G {n0(m.fat_g)}</span>
+      <span className="dd-m dd-m--p">P{n0(m.protein_g)}</span>
+      <span className="dd-m dd-m--c">C{n0(m.carbs_g)}</span>
+      <span className="dd-m dd-m--f">G{n0(m.fat_g)}</span>
     </span>
   )
 }
@@ -122,12 +132,8 @@ function MetricTile({ m }: { m: DocMetric }) {
   const tone = deltaTone(m)
   return (
     <div className="dd-metric">
-      <p className="dd-metric-label">{m.label}</p>
-      <p className="dd-metric-value">
-        {formatNumber(m.value, m.digits)}
-        {m.unit && <span>{m.unit}</span>}
-      </p>
-      <div className="dd-metric-foot">
+      <div className="dd-metric-top">
+        <p className="dd-metric-label">{m.label}</p>
         {m.delta !== null ? (
           <span className={`dd-delta dd-delta--${tone}`}>
             {formatSigned(m.delta, m.digits)}
@@ -136,6 +142,12 @@ function MetricTile({ m }: { m: DocMetric }) {
         ) : m.notComparable ? (
           <span className="dd-delta dd-delta--muted">n.c.</span>
         ) : null}
+      </div>
+      <div className="dd-metric-bottom">
+        <p className="dd-metric-value">
+          {formatNumber(m.value, m.digits)}
+          {m.unit && <span>{m.unit}</span>}
+        </p>
         {m.band && <span className={`dd-band dd-band--${m.band.band}`}>{m.band.label}</span>}
       </div>
     </div>
@@ -143,6 +155,7 @@ function MetricTile({ m }: { m: DocMetric }) {
 }
 
 function ItemRow({ it, prefix }: { it: MealItem; prefix?: string }) {
+  const hasMacros = isNum(it.protein_g) || isNum(it.carbs_g) || isNum(it.fat_g)
   return (
     <tr>
       <td className="dd-food">
@@ -152,15 +165,147 @@ function ItemRow({ it, prefix }: { it: MealItem; prefix?: string }) {
       </td>
       <td className="dd-num dd-qty">{qty(it)}</td>
       <td className="dd-num">{isNum(it.kcal) ? n0(it.kcal) : "—"}</td>
-      <td className="dd-num dd-p">{isNum(it.protein_g) ? formatNumber(it.protein_g, 0) : "—"}</td>
-      <td className="dd-num dd-c">{isNum(it.carbs_g) ? formatNumber(it.carbs_g, 0) : "—"}</td>
-      <td className="dd-num dd-f">{isNum(it.fat_g) ? formatNumber(it.fat_g, 0) : "—"}</td>
+      <td className="dd-num dd-pcg">
+        {hasMacros ? (
+          <>
+            <span className="dd-p">{isNum(it.protein_g) ? n0(it.protein_g) : "·"}</span>
+            <span className="dd-sep">/</span>
+            <span className="dd-c">{isNum(it.carbs_g) ? n0(it.carbs_g) : "·"}</span>
+            <span className="dd-sep">/</span>
+            <span className="dd-f">{isNum(it.fat_g) ? n0(it.fat_g) : "·"}</span>
+          </>
+        ) : (
+          "—"
+        )}
+      </td>
     </tr>
   )
 }
 
-function dayTitle(d: DietDocumentData["days"][number]["day"]) {
+function dayTitle(d: DocDay["day"]) {
   return d.day_of_week ? (DOW_FULL[d.day_of_week - 1] ?? d.label) : d.label
+}
+
+function mealWeight(m: DocDay["meals"][number], includeVariants: boolean) {
+  const items = m.structure.fixed.length + m.structure.groups.reduce((n, g) => n + g.options.length + 0.7, 0)
+  const variants = includeVariants && Array.isArray(m.meal.alternatives) ? m.meal.alternatives.length * 2.1 : 0
+  const note = m.meal.notes ? 1 : 0
+  return 2.4 + items + variants + note
+}
+
+function splitMeals(meals: DocDay["meals"], includeVariants: boolean): [DocDay["meals"], DocDay["meals"]] {
+  if (meals.length <= 1) return [meals, []]
+  const weights = meals.map((m) => mealWeight(m, includeVariants))
+  const total = weights.reduce((a, b) => a + b, 0)
+  let bestIdx = 1
+  let bestDiff = Infinity
+  let acc = 0
+  for (let i = 1; i < meals.length; i++) {
+    acc += weights[i - 1] ?? 0
+    const diff = Math.abs(total - 2 * acc)
+    if (diff < bestDiff) {
+      bestDiff = diff
+      bestIdx = i
+    }
+  }
+  return [meals.slice(0, bestIdx), meals.slice(bestIdx)]
+}
+
+function MealCard({ entry, includeVariants }: { entry: DocDay["meals"][number]; includeVariants: boolean }) {
+  const { meal, totals, structure } = entry
+  const tone = SLOT_TONE[meal.slot] ?? "slate"
+  const variants = Array.isArray(meal.alternatives) ? (meal.alternatives as unknown as MealAlternative[]) : []
+  return (
+    <div className={`dd-meal dd-tone--${tone}`}>
+      <div className="dd-meal-head">
+        <div className="dd-meal-name">
+          {meal.time_hint && <span className="dd-time">{meal.time_hint.slice(0, 5)}</span>}
+          <h3>{meal.label ?? MEAL_SLOT_LABELS[meal.slot]}</h3>
+          {meal.label && meal.label !== MEAL_SLOT_LABELS[meal.slot] && <span className="dd-slot">{MEAL_SLOT_LABELS[meal.slot]}</span>}
+        </div>
+        <MacroLine m={totals} />
+      </div>
+
+      <table className="dd-items">
+        <thead>
+          <tr>
+            <th>Alimento</th>
+            <th className="dd-num">Qtà</th>
+            <th className="dd-num">kcal</th>
+            <th className="dd-num">P/C/G</th>
+          </tr>
+        </thead>
+        <tbody>
+          {structure.fixed.map((it) => (
+            <ItemRow key={it.id} it={it} />
+          ))}
+        </tbody>
+        {structure.groups.map((g) => (
+          <tbody key={g.group} className="dd-group">
+            <tr className="dd-group-label">
+              <td colSpan={4}>Scegli una opzione</td>
+            </tr>
+            {g.options.map((it, i) => (
+              <ItemRow key={it.id} it={it} prefix={i > 0 ? "oppure" : undefined} />
+            ))}
+          </tbody>
+        ))}
+      </table>
+
+      {meal.notes && (
+        <p className="dd-meal-note">
+          <b>Nota</b> {meal.notes}
+        </p>
+      )}
+
+      {includeVariants && variants.length > 0 && (
+        <div className="dd-variants">
+          <p className="dd-variants-title">Pasti alternativi ({variants.length})</p>
+          <div className="dd-variants-list">
+            {variants.map((alt, idx) => {
+              const sum = alt.items?.reduce(
+                (a, x) => ({
+                  kcal: a.kcal + (x.kcal ?? 0),
+                  protein_g: a.protein_g + (x.protein_g ?? 0),
+                  carbs_g: a.carbs_g + (x.carbs_g ?? 0),
+                  fat_g: a.fat_g + (x.fat_g ?? 0),
+                }),
+                { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+              )
+              const hasMacros = sum && (sum.protein_g > 0 || sum.carbs_g > 0 || sum.fat_g > 0)
+              return (
+                <div key={idx} className="dd-variant">
+                  <div className="dd-variant-head">
+                    <p>
+                      <span className="dd-variant-n">{String.fromCharCode(65 + idx)}</span>
+                      {alt.title}
+                    </p>
+                    {hasMacros && sum ? (
+                      <MacroLine m={{ ...sum, kcal: isNum(alt.kcal) ? alt.kcal : sum.kcal }} />
+                    ) : (
+                      isNum(alt.kcal) && <b className="dd-variant-kcal">{n0(alt.kcal)} kcal</b>
+                    )}
+                  </div>
+                  {alt.items?.length > 0 && (
+                    <p className="dd-variant-items">
+                      {alt.items.map((x, j) => (
+                        <span key={j}>
+                          {j > 0 && " · "}
+                          {x.food} <b>{qty(x)}</b>
+                          {isNum(x.kcal) ? ` (${n0(x.kcal)})` : ""}
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                  {alt.notes && <p className="dd-variant-note">{alt.notes}</p>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 /* ------------------------------ documento ------------------------------ */
@@ -169,413 +314,325 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
   const multiDay = data.days.length > 1
   const insights = [...(body && options.body ? body.insights : []), ...data.nutritionInsights]
   const validity = plan.valid_from
-    ? `dal ${formatDate(plan.valid_from, "long")}${plan.valid_to ? ` al ${formatDate(plan.valid_to, "long")}` : ""}`
-    : `importato il ${formatDate(plan.created_at.slice(0, 10), "long")}`
+    ? `dal ${formatDate(plan.valid_from, "medium")}${plan.valid_to ? ` al ${formatDate(plan.valid_to, "medium")}` : ""}`
+    : `dal ${formatDate(plan.created_at.slice(0, 10), "medium")}`
 
   return (
     <article className="dd-root" aria-label={`Piano alimentare ${plan.name}`}>
-      {/* =============================== COPERTINA =============================== */}
-      <header className="dd-cover">
-        <div className="dd-cover-top">
-          <div className="dd-brand">
-            <Mark />
+      {/* =========================== PAGINA 1: RIEPILOGO =========================== */}
+      <div className="dd-overview-page">
+        <header className="dd-cover">
+          <div className="dd-cover-main">
             <div>
-              <p className="dd-brand-name">VITRUVIAN</p>
-              <p className="dd-brand-sub">Body Intelligence</p>
+              <div className="dd-brand">
+                <Mark />
+                <div>
+                  <p className="dd-brand-name">VITRUVIAN</p>
+                  <p className="dd-brand-sub">Body Intelligence · Piano alimentare</p>
+                </div>
+              </div>
+              <h1 className="dd-cover-title">{plan.name}</h1>
+              <p className="dd-cover-athlete">
+                <b>{data.athlete.name}</b>
+                {data.athlete.line && <span> · {data.athlete.line}</span>}
+              </p>
             </div>
+            <dl className="dd-cover-meta">
+              <div>
+                <dt>Professionista</dt>
+                <dd>{plan.professional || "—"}</dd>
+              </div>
+              <div>
+                <dt>Validità</dt>
+                <dd>{validity}</dd>
+              </div>
+              <div>
+                <dt>Ultima BIA</dt>
+                <dd>{body ? formatDate(body.date, "medium") : "—"}</dd>
+              </div>
+              <div>
+                <dt>Generato il</dt>
+                <dd>{formatDate(data.generatedAt, "medium")}</dd>
+              </div>
+            </dl>
           </div>
-          <p className="dd-cover-kicker">Piano alimentare personalizzato</p>
-        </div>
-        <h1 className="dd-cover-title">{plan.name}</h1>
-        <p className="dd-cover-athlete">
-          <b>{data.athlete.name}</b>
-          {data.athlete.line && <span> · {data.athlete.line}</span>}
-        </p>
-        <dl className="dd-cover-meta">
-          <div>
-            <dt>Professionista</dt>
-            <dd>{plan.professional || "—"}</dd>
-          </div>
-          <div>
-            <dt>Validità</dt>
-            <dd>{validity}</dd>
-          </div>
-          <div>
-            <dt>Ultima misura</dt>
-            <dd>{body ? formatDate(body.date, "long") : "—"}</dd>
-          </div>
-          <div>
-            <dt>Generato il</dt>
-            <dd>{formatDate(data.generatedAt, "long")}</dd>
-          </div>
-        </dl>
-        <div className="dd-cover-stats">
-          <span>
-            <b>{data.days.length}</b> {data.days.length === 1 ? "giorno tipo" : "giorni"}
-          </span>
-          <span>
-            <b>{data.stats.meals}</b> pasti
-          </span>
-          {data.stats.alternatives > 0 && (
+          <div className="dd-cover-stats">
             <span>
-              <b>{data.stats.alternatives}</b> gruppi di alternative
+              <b>{data.days.length}</b> {data.days.length === 1 ? "giorno tipo" : "giorni"}
             </span>
-          )}
-          {options.variants && data.stats.variants > 0 && (
             <span>
-              <b>{data.stats.variants}</b> varianti equimacro
+              <b>{data.stats.meals}</b> pasti
             </span>
-          )}
-          {options.recipes && data.stats.recipes > 0 && (
-            <span>
-              <b>{data.stats.recipes}</b> ricette
-            </span>
-          )}
-        </div>
-      </header>
+            {data.stats.alternatives > 0 && (
+              <span>
+                <b>{data.stats.alternatives}</b> scelte alternative
+              </span>
+            )}
+            {options.variants && data.stats.variants > 0 && (
+              <span>
+                <b>{data.stats.variants}</b> pasti alternativi
+              </span>
+            )}
+            {options.recipes && data.stats.recipes > 0 && (
+              <span>
+                <b>{data.stats.recipes}</b> ricette
+              </span>
+            )}
+          </div>
+        </header>
 
-      {/* =============================== OBIETTIVI =============================== */}
-      <section className="dd-section dd-avoid">
-        <SectionTitle
-          eyebrow="Energia e macronutrienti"
-          title="Obiettivi giornalieri"
-          aside={targets.source === "sum" ? <span className="dd-chip">Calcolati dalla somma degli alimenti</span> : <span className="dd-chip">Dichiarati nel piano</span>}
-        />
-        <div className="dd-targets">
-          <div className="dd-target dd-target--kcal">
-            <p>Energia</p>
-            <p className="dd-target-value">
-              {n0(targets.kcal)}
-              {isNum(targets.kcal) && <span>kcal</span>}
-            </p>
-          </div>
-          {(
-            [
-              ["Proteine", targets.protein_g, "p", data.split.protein],
-              ["Carboidrati", targets.carbs_g, "c", data.split.carbs],
-              ["Grassi", targets.fat_g, "f", data.split.fat],
-            ] as const
-          ).map(([label, g, k, pct]) => (
-            <div key={k} className={`dd-target dd-target--${k}`}>
-              <p>{label}</p>
-              <p className="dd-target-value">
-                {n0(g)}
-                {isNum(g) && <span>g</span>}
-              </p>
-              {pct > 0 && <p className="dd-target-sub">{formatNumber(pct, 0)}% kcal</p>}
-            </div>
-          ))}
-          <div className="dd-target dd-target--fiber">
-            <p>Fibre</p>
-            <p className="dd-target-value">
-              {n0(targets.fiber_g)}
-              {isNum(targets.fiber_g) && <span>g</span>}
-            </p>
-          </div>
-        </div>
-        {data.split.protein + data.split.carbs + data.split.fat > 0 && (
-          <div className="dd-split" aria-label="Ripartizione delle calorie">
-            <span className="dd-split-p" style={{ width: `${data.split.protein}%` }} />
-            <span className="dd-split-c" style={{ width: `${data.split.carbs}%` }} />
-            <span className="dd-split-f" style={{ width: `${data.split.fat}%` }} />
-          </div>
-        )}
-        <div className="dd-energy-row">
-          {data.balance.status !== "unknown" && (
-            <div className={`dd-energy dd-energy--${data.balance.status}`}>
-              <p className="dd-energy-label">Bilancio vs fabbisogno</p>
-              <p className="dd-energy-value">
-                {formatSigned(data.balance.delta, 0)} kcal/giorno
-                <span>{BALANCE_LABELS[data.balance.status]}</span>
-              </p>
-              <p className="dd-energy-sub">
-                TDEE stimato {n0(data.balance.tdee)} kcal ({formatSigned(data.balance.pct, 0)}%)
-              </p>
-            </div>
-          )}
-          {isNum(data.body?.energy.bmr) && (
-            <div className="dd-energy">
-              <p className="dd-energy-label">Metabolismo basale</p>
-              <p className="dd-energy-value">{n0(data.body?.energy.bmr)} kcal</p>
-              <p className="dd-energy-sub">misurato con la BIA</p>
-            </div>
-          )}
-          {isNum(data.proteinPerKg) && (
-            <div className="dd-energy">
-              <p className="dd-energy-label">Proteine per kg</p>
-              <p className="dd-energy-value">{formatNumber(data.proteinPerKg, 1)} g/kg</p>
-              <p className="dd-energy-sub">
-                {isNum(data.proteinPerFfm) ? `${formatNumber(data.proteinPerFfm, 1)} g/kg di massa magra` : "di peso corporeo"}
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* =============================== BIA =============================== */}
-      {options.body && body && (
         <section className="dd-section">
           <SectionTitle
-            eyebrow="Bioimpedenza e antropometria"
-            title="Composizione corporea"
+            eyebrow="Energia e macronutrienti"
+            title="Obiettivi giornalieri"
             aside={
-              <span className="dd-chip">
-                {body.biaDate ? `BIA del ${formatDate(body.biaDate, "medium")}` : `Visita del ${formatDate(body.date, "medium")}`}
-                {body.instrument ? ` · ${body.instrument}` : ""}
-              </span>
+              <span className="dd-chip">{targets.source === "sum" ? "Somma alimenti" : "Dichiarati nel piano"}</span>
             }
           />
-          <div className="dd-metrics">
-            {body.primary.map((m) => (
-              <MetricTile key={m.key} m={m} />
-            ))}
-          </div>
-
-          {body.composition && (
-            <div className="dd-compo dd-avoid">
-              <div className="dd-compo-bar">
-                <span className="dd-compo-fat" style={{ width: `${body.composition.fatPct}%` }}>
-                  {body.composition.fatPct >= 12 && `Grasso ${formatNumber(body.composition.fatKg, 1)} kg`}
-                </span>
-                <span className="dd-compo-ffm">Massa magra {formatNumber(body.composition.ffmKg, 1)} kg</span>
-              </div>
-            </div>
-          )}
-
-          {body.measures.length > 0 && (
-            <div className="dd-measures dd-avoid">
-              <p className="dd-sub-title">Circonferenze e indici</p>
-              <div className="dd-measures-grid">
-                {body.measures.map((m) => {
-                  const tone = deltaTone(m)
-                  return (
-                    <div key={m.key} className="dd-measure">
-                      <span className="dd-measure-label">{m.label}</span>
-                      <span className="dd-measure-value">
-                        {formatNumber(m.value, m.digits)}
-                        {m.unit && <small> {m.unit}</small>}
-                      </span>
-                      {m.delta !== null && <span className={`dd-delta dd-delta--${tone}`}>{formatSigned(m.delta, m.digits)}</span>}
-                      {m.band && <span className={`dd-band dd-band--${m.band.band}`}>{m.band.label}</span>}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {(body.recomp.length > 0 || body.goals.length > 0) && (
-            <div className="dd-two dd-avoid">
-              {body.recomp.length > 0 && (
-                <div>
-                  <p className="dd-sub-title">Ricomposizione</p>
-                  <ul className="dd-recomp">
-                    {body.recomp.map(({ label, r }) => (
-                      <li key={label} className={`dd-recomp--${r.tone}`}>
-                        <p>
-                          <b>{label}</b> · {r.from ? formatDate(r.from.checkup_date, "medium") : ""} → {formatDate(r.to.checkup_date, "medium")}
-                        </p>
-                        <p className="dd-recomp-title">{r.title}</p>
-                        <p className="dd-muted">
-                          Grasso {formatSigned(r.dFatKg, 1)} kg · Massa magra {formatSigned(r.dFfmKg, 1)} kg
-                          {r.dWaist !== null ? ` · Vita ${formatSigned(r.dWaist, 1)} cm` : ""}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {body.goals.length > 0 && (
-                <div>
-                  <p className="dd-sub-title">Obiettivi personali</p>
-                  <ul className="dd-goals">
-                    {body.goals.map((g) => (
-                      <li key={g.key}>
-                        <div className="dd-goal-head">
-                          <span>{g.label}</span>
-                          <span>
-                            {formatNumber(g.current, g.digits)} → <b>{formatNumber(g.target, g.digits)}</b> {g.unit}
-                          </span>
-                        </div>
-                        <div className="dd-goal-bar">
-                          <span style={{ width: `${Math.max(3, Math.min(100, (g.achieved ? 1 : (g.progress ?? 0)) * 100))}%` }} />
-                        </div>
-                        <p className="dd-muted">{g.achieved ? "Raggiunto" : `${formatNumber((g.progress ?? 0) * 100, 0)}% del percorso`}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-          <p className="dd-footnote">
-            Variazioni rispetto alla visita precedente{body.previousDate ? ` (${formatDate(body.previousDate, "medium")})` : ""}. n.c. = non confrontabile:
-            misurato con uno strumento diverso.
-          </p>
-        </section>
-      )}
-
-      {/* ========================= INDICAZIONI + OSSERVAZIONI ========================= */}
-      {plan.notes && (
-        <section className="dd-section dd-avoid">
-          <SectionTitle eyebrow="Dal professionista" title="Indicazioni generali" />
-          <div className="dd-notes">{plan.notes}</div>
-        </section>
-      )}
-
-      {options.insights && insights.length > 0 && (
-        <section className="dd-section">
-          <SectionTitle eyebrow="Analisi Vitruvian" title="Osservazioni e consigli" />
-          <ul className="dd-insights">
-            {insights.map((i) => (
-              <li key={i.id} className={`dd-insight dd-insight--${i.kind}`}>
-                <span className="dd-insight-icon">
-                  <KindIcon kind={i.kind} />
-                </span>
-                <div>
-                  <p className="dd-insight-title">{i.title}</p>
-                  {i.detail && <p className="dd-insight-detail">{i.detail}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* =============================== GIORNI =============================== */}
-      {data.days.map((d, di) => (
-        <section key={d.day.id} className="dd-section dd-day dd-break">
-          <div className="dd-day-head">
-            <div>
-              <p className="dd-eyebrow">
-                {multiDay ? `Giorno ${di + 1} di ${data.days.length}` : "Schema alimentare"}
-                {d.day.day_of_week ? ` · ${dayShortLabel(d.day)}` : ""}
+          <div className="dd-targets">
+            <div className="dd-target dd-target--kcal">
+              <p>Energia</p>
+              <p className="dd-target-value">
+                {n0(targets.kcal)}
+                {isNum(targets.kcal) && <span>kcal</span>}
               </p>
-              <h2>{dayTitle(d.day)}</h2>
             </div>
-            <div className="dd-day-totals">
-              <span className="dd-day-kcal">
-                {n0(d.totals.kcal)}
-                <small>kcal</small>
-              </span>
-              <span className="dd-pill dd-pill--p">P {n0(d.totals.protein_g)} g</span>
-              <span className="dd-pill dd-pill--c">C {n0(d.totals.carbs_g)} g</span>
-              <span className="dd-pill dd-pill--f">G {n0(d.totals.fat_g)} g</span>
-              {d.totals.fiber_g > 0 && <span className="dd-pill">Fibre {n0(d.totals.fiber_g)} g</span>}
+            {(
+              [
+                ["Proteine", targets.protein_g, "p", data.split.protein],
+                ["Carboidrati", targets.carbs_g, "c", data.split.carbs],
+                ["Grassi", targets.fat_g, "f", data.split.fat],
+              ] as const
+            ).map(([label, g, k, pct]) => (
+              <div key={k} className={`dd-target dd-target--${k}`}>
+                <p>{label}</p>
+                <p className="dd-target-value">
+                  {n0(g)}
+                  {isNum(g) && <span>g</span>}
+                  {pct > 0 && <small className="dd-target-pct">{formatNumber(pct, 0)}%</small>}
+                </p>
+              </div>
+            ))}
+            <div className="dd-target dd-target--fiber">
+              <p>Fibre</p>
+              <p className="dd-target-value">
+                {n0(targets.fiber_g)}
+                {isNum(targets.fiber_g) && <span>g</span>}
+              </p>
             </div>
           </div>
-
-          <div className="dd-meals">
-            {d.meals.map(({ meal, totals, structure }) => {
-              const tone = SLOT_TONE[meal.slot] ?? "slate"
-              const variants = Array.isArray(meal.alternatives) ? (meal.alternatives as unknown as MealAlternative[]) : []
-              return (
-                <div key={meal.id} className={`dd-meal dd-tone--${tone}`}>
-                  <div className="dd-meal-head">
-                    <div className="dd-meal-name">
-                      {meal.time_hint && <span className="dd-time">{meal.time_hint.slice(0, 5)}</span>}
-                      <h3>{meal.label ?? MEAL_SLOT_LABELS[meal.slot]}</h3>
-                      {meal.label && meal.label !== MEAL_SLOT_LABELS[meal.slot] && <span className="dd-slot">{MEAL_SLOT_LABELS[meal.slot]}</span>}
-                    </div>
-                    <MacroLine m={totals} />
-                  </div>
-
-                  <table className="dd-items">
-                    <thead>
-                      <tr>
-                        <th>Alimento</th>
-                        <th className="dd-num">Quantità</th>
-                        <th className="dd-num">kcal</th>
-                        <th className="dd-num">P</th>
-                        <th className="dd-num">C</th>
-                        <th className="dd-num">G</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {structure.fixed.map((it) => (
-                        <ItemRow key={it.id} it={it} />
-                      ))}
-                    </tbody>
-                    {structure.groups.map((g) => (
-                      <tbody key={g.group} className="dd-group">
-                        <tr className="dd-group-label">
-                          <td colSpan={6}>Scegli una opzione</td>
-                        </tr>
-                        {g.options.map((it, i) => (
-                          <ItemRow key={it.id} it={it} prefix={i > 0 ? "oppure" : undefined} />
-                        ))}
-                      </tbody>
-                    ))}
-                  </table>
-
-                  {meal.notes && (
-                    <p className="dd-meal-note">
-                      <b>Nota</b> {meal.notes}
-                    </p>
-                  )}
-
-                  {options.variants && variants.length > 0 && (
-                    <div className="dd-variants">
-                      <p className="dd-variants-title">Pasti alternativi equivalenti ({variants.length})</p>
-                      <div className="dd-variants-grid">
-                        {variants.map((alt, idx) => {
-                          const sum = alt.items?.reduce(
-                            (a, x) => ({
-                              kcal: a.kcal + (x.kcal ?? 0),
-                              protein_g: a.protein_g + (x.protein_g ?? 0),
-                              carbs_g: a.carbs_g + (x.carbs_g ?? 0),
-                              fat_g: a.fat_g + (x.fat_g ?? 0),
-                            }),
-                            { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
-                          )
-                          const hasMacros = sum && (sum.protein_g > 0 || sum.carbs_g > 0 || sum.fat_g > 0)
-                          return (
-                            <div key={idx} className="dd-variant">
-                              <div className="dd-variant-head">
-                                <p>
-                                  <span className="dd-variant-n">{String.fromCharCode(65 + idx)}</span>
-                                  {alt.title}
-                                </p>
-                                {hasMacros && sum ? (
-                                  <MacroLine compact m={{ ...sum, kcal: isNum(alt.kcal) ? alt.kcal : sum.kcal }} />
-                                ) : (
-                                  isNum(alt.kcal) && <b className="dd-variant-kcal">{n0(alt.kcal)} kcal</b>
-                                )}
-                              </div>
-                              {alt.items?.length > 0 && (
-                                <ul>
-                                  {alt.items.map((x, j) => (
-                                    <li key={j}>
-                                      <span>{x.food}</span>
-                                      <span className="dd-variant-qty">
-                                        {qty(x)}
-                                        {isNum(x.kcal) ? ` · ${n0(x.kcal)} kcal` : ""}
-                                      </span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                              {alt.notes && <p className="dd-variant-note">{alt.notes}</p>}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          {d.totals.missing > 0 && (
-            <p className="dd-footnote">
-              {d.totals.missing} {d.totals.missing === 1 ? "alimento è" : "alimenti sono"} senza valori nutrizionali: i totali del giorno sono sottostimati.
-            </p>
+          {data.split.protein + data.split.carbs + data.split.fat > 0 && (
+            <div className="dd-split" aria-label="Ripartizione delle calorie">
+              <span className="dd-split-p" style={{ width: `${data.split.protein}%` }} />
+              <span className="dd-split-c" style={{ width: `${data.split.carbs}%` }} />
+              <span className="dd-split-f" style={{ width: `${data.split.fat}%` }} />
+            </div>
           )}
-          {structureHasGroups(d) && (
-            <p className="dd-footnote">Nei gruppi &ldquo;oppure&rdquo; i totali considerano la prima opzione: le alternative sono equivalenti.</p>
+          {(data.balance.status !== "unknown" || isNum(data.body?.energy.bmr) || isNum(data.proteinPerKg)) && (
+            <div className="dd-energy-strip">
+              {data.balance.status !== "unknown" && (
+                <span>
+                  Bilancio: <b>{formatSigned(data.balance.delta, 0)} kcal/gg</b>{" "}
+                  <em className={`dd-ebadge dd-ebadge--${data.balance.status}`}>{BALANCE_LABELS[data.balance.status]}</em>{" "}
+                  <small className="dd-muted">(TDEE {n0(data.balance.tdee)} kcal, {formatSigned(data.balance.pct, 0)}%)</small>
+                </span>
+              )}
+              {isNum(data.body?.energy.bmr) && (
+                <span>
+                  BMR BIA: <b>{n0(data.body?.energy.bmr)} kcal</b>
+                </span>
+              )}
+              {isNum(data.proteinPerKg) && (
+                <span>
+                  Proteine: <b>{formatNumber(data.proteinPerKg, 1)} g/kg</b>
+                  {isNum(data.proteinPerFfm) ? ` (${formatNumber(data.proteinPerFfm, 1)} g/kg FFM)` : ""}
+                </span>
+              )}
+            </div>
           )}
         </section>
-      ))}
+
+        {options.body && body && (
+          <section className="dd-section">
+            <SectionTitle
+              eyebrow="Bioimpedenza e antropometria"
+              title="Composizione corporea"
+              aside={
+                <span className="dd-chip">
+                  {body.biaDate ? `BIA ${formatDate(body.biaDate, "medium")}` : `Visita ${formatDate(body.date, "medium")}`}
+                  {body.instrument ? ` · ${body.instrument}` : ""}
+                </span>
+              }
+            />
+            <div className="dd-metrics">
+              {body.primary.map((m) => (
+                <MetricTile key={m.key} m={m} />
+              ))}
+            </div>
+
+            {body.composition && (
+              <div className="dd-compo">
+                <div className="dd-compo-bar">
+                  <span className="dd-compo-fat" style={{ width: `${body.composition.fatPct}%` }}>
+                    {body.composition.fatPct >= 12 && `Grasso ${formatNumber(body.composition.fatKg, 1)} kg`}
+                  </span>
+                  <span className="dd-compo-ffm">Massa magra {formatNumber(body.composition.ffmKg, 1)} kg</span>
+                </div>
+              </div>
+            )}
+
+            {body.measures.length > 0 && (
+              <div className="dd-measures">
+                <div className="dd-measures-grid">
+                  {body.measures.map((m) => {
+                    const tone = deltaTone(m)
+                    return (
+                      <div key={m.key} className="dd-measure">
+                        <span className="dd-measure-label">{m.label}</span>
+                        <span className="dd-measure-right">
+                          <b>
+                            {formatNumber(m.value, m.digits)}
+                            {m.unit && <small> {m.unit}</small>}
+                          </b>
+                          {m.delta !== null && <span className={`dd-delta dd-delta--${tone}`}>{formatSigned(m.delta, m.digits)}</span>}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {(body.recomp.length > 0 || body.goals.length > 0) && (
+              <div className="dd-two">
+                {body.recomp.length > 0 && (
+                  <div>
+                    <p className="dd-sub-title">Ricomposizione</p>
+                    <ul className="dd-recomp">
+                      {body.recomp.map(({ label, r }) => (
+                        <li key={label} className={`dd-recomp--${r.tone}`}>
+                          <span>
+                            <b>{label}</b>: {r.title.toLowerCase()}
+                          </span>
+                          <span className="dd-muted">
+                            Grasso {formatSigned(r.dFatKg, 1)} kg · Magra {formatSigned(r.dFfmKg, 1)} kg
+                            {r.dWaist !== null ? ` · Vita ${formatSigned(r.dWaist, 1)} cm` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {body.goals.length > 0 && (
+                  <div>
+                    <p className="dd-sub-title">Obiettivi</p>
+                    <ul className="dd-goals">
+                      {body.goals.map((g) => (
+                        <li key={g.key}>
+                          <div className="dd-goal-head">
+                            <span>{g.label}</span>
+                            <span>
+                              {formatNumber(g.current, g.digits)} → <b>{formatNumber(g.target, g.digits)}</b> {g.unit}{" "}
+                              <small className="dd-muted">
+                                ({g.achieved ? "OK" : `${formatNumber((g.progress ?? 0) * 100, 0)}%`})
+                              </small>
+                            </span>
+                          </div>
+                          <div className="dd-goal-bar">
+                            <span style={{ width: `${Math.max(3, Math.min(100, (g.achieved ? 1 : (g.progress ?? 0)) * 100))}%` }} />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {plan.notes && (
+          <section className="dd-section">
+            <SectionTitle eyebrow="Dal professionista" title="Indicazioni generali" />
+            <div className="dd-notes">{plan.notes}</div>
+          </section>
+        )}
+
+        {options.insights && insights.length > 0 && (
+          <section className="dd-section">
+            <SectionTitle eyebrow="Analisi Vitruvian" title="Osservazioni e consigli" />
+            <ul className="dd-insights">
+              {insights.map((i) => (
+                <li key={i.id} className={`dd-insight dd-insight--${i.kind}`}>
+                  <span className="dd-insight-icon">
+                    <KindIcon kind={i.kind} />
+                  </span>
+                  <div>
+                    <p className="dd-insight-title">{i.title}</p>
+                    {i.detail && <p className="dd-insight-detail">{i.detail}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <footer className="dd-overview-foot">
+          Valori indicativi elaborati da Vitruvian{body?.previousDate ? ` · delta BIA vs ${formatDate(body.previousDate, "short")} (n.c. = strumento diverso)` : ""}.
+        </footer>
+      </div>
+
+      {/* =========================== 1 PAGINA PER GIORNO =========================== */}
+      {data.days.map((d, di) => {
+        const [leftMeals, rightMeals] = splitMeals(d.meals, options.variants)
+        const hasGroups = structureHasGroups(d)
+        return (
+          <section key={d.day.id} className="dd-day dd-break">
+            <div className="dd-day-head">
+              <div>
+                <p className="dd-eyebrow">
+                  {multiDay ? `Giorno ${di + 1} di ${data.days.length}` : "Schema alimentare"}
+                  {d.day.day_of_week ? ` · ${dayShortLabel(d.day)}` : ""}
+                </p>
+                <h2>{dayTitle(d.day)}</h2>
+              </div>
+              <div className="dd-day-totals">
+                <span className="dd-day-kcal">
+                  {n0(d.totals.kcal)}
+                  <small>kcal</small>
+                </span>
+                <span className="dd-pill dd-pill--p">P {n0(d.totals.protein_g)} g</span>
+                <span className="dd-pill dd-pill--c">C {n0(d.totals.carbs_g)} g</span>
+                <span className="dd-pill dd-pill--f">G {n0(d.totals.fat_g)} g</span>
+                {d.totals.fiber_g > 0 && <span className="dd-pill">Fibre {n0(d.totals.fiber_g)} g</span>}
+              </div>
+            </div>
+
+            <div className={rightMeals.length > 0 ? "dd-meals-cols" : "dd-meals-single"}>
+              <div className="dd-meals-col">
+                {leftMeals.map((entry) => (
+                  <MealCard key={entry.meal.id} entry={entry} includeVariants={options.variants} />
+                ))}
+              </div>
+              {rightMeals.length > 0 && (
+                <div className="dd-meals-col">
+                  {rightMeals.map((entry) => (
+                    <MealCard key={entry.meal.id} entry={entry} includeVariants={options.variants} />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {(hasGroups || d.totals.missing > 0) && (
+              <p className="dd-footnote">
+                {hasGroups && "Nei gruppi «oppure» i totali contano la prima opzione (alternative equivalenti)."}
+                {hasGroups && d.totals.missing > 0 && " · "}
+                {d.totals.missing > 0 && `${d.totals.missing} alimenti senza valori nutrizionali.`}
+              </p>
+            )}
+          </section>
+        )
+      })}
 
       {/* =============================== RICETTARIO =============================== */}
       {options.recipes && data.recipes.length > 0 && (
@@ -598,15 +655,16 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
                     <div>
                       <h3>{r.title}</h3>
                       <p className="dd-recipe-meta">
-                        <span className={`dd-band dd-band--${r.difficulty === "quick" ? "optimal" : "info"}`}>{r.difficulty === "quick" ? "Veloce" : "Elaborata"}</span>
-                        {isNum(r.prep_minutes) && <span>{r.prep_minutes} min</span>}
+                        <span className={`dd-band dd-band--${r.difficulty === "quick" ? "optimal" : "info"}`}>
+                          {r.difficulty === "quick" ? "Veloce" : "Elaborata"}
+                        </span>
+                        {isNum(r.prep_minutes) && <span>{r.prep_minutes}′</span>}
                         {slot && <span>{slot}</span>}
                       </p>
                     </div>
                     {isNum(r.kcal) && (
                       <span className="dd-recipe-kcal">
-                        {n0(r.kcal)}
-                        <small>kcal</small>
+                        {n0(r.kcal)} <small>kcal</small>
                       </span>
                     )}
                   </div>
@@ -617,57 +675,30 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
                       <span className="dd-m dd-m--f">G {n0(r.fat_g)} g</span>
                     </p>
                   )}
-                  <div className="dd-recipe-body">
-                    {r.ingredients.length > 0 && (
-                      <div>
-                        <p className="dd-recipe-label">Ingredienti</p>
-                        <ul className="dd-ingredients">
-                          {r.ingredients.map((it, idx) => (
-                            <li key={idx}>
-                              <span>{it.food}</span>
-                              <span>{isNum(it.quantity) ? qty(it) : ""}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {r.steps.length > 0 && (
-                      <div>
-                        <p className="dd-recipe-label">Preparazione</p>
-                        <ol className="dd-steps">
-                          {r.steps.map((s, idx) => (
-                            <li key={idx}>{s}</li>
-                          ))}
-                        </ol>
-                      </div>
-                    )}
-                  </div>
-                  {r.notes && <p className="dd-variant-note">{r.notes}</p>}
-                  {r.tags.length > 0 && (
-                    <p className="dd-tags">
-                      {r.tags.map((t) => (
-                        <span key={t}>#{t}</span>
-                      ))}
+                  {r.ingredients.length > 0 && (
+                    <p className="dd-recipe-inline">
+                      <b>Ingredienti:</b>{" "}
+                      {r.ingredients.map((it, idx) => `${idx > 0 ? " · " : ""}${it.food}${isNum(it.quantity) ? ` ${qty(it)}` : ""}`)}
                     </p>
                   )}
+                  {r.steps.length > 0 && (
+                    <ol className="dd-steps">
+                      {r.steps.map((s, idx) => (
+                        <li key={idx}>{s}</li>
+                      ))}
+                    </ol>
+                  )}
+                  {r.notes && <p className="dd-variant-note">{r.notes}</p>}
                 </div>
               )
             })}
           </div>
         </section>
       )}
-
-      <footer className="dd-footer">
-        <Mark size={18} />
-        <p>
-          Documento generato da Vitruvian il {formatDate(data.generatedAt, "long")} sui dati inseriti. Valori nutrizionali e stime energetiche sono indicativi
-          e non sostituiscono le indicazioni del professionista né costituiscono diagnosi medica.
-        </p>
-      </footer>
     </article>
   )
 }
 
-function structureHasGroups(d: DietDocumentData["days"][number]) {
+function structureHasGroups(d: DocDay) {
   return d.meals.some((m) => m.structure.groups.length > 0)
 }
