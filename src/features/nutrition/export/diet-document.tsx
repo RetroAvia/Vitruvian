@@ -640,54 +640,56 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
             </div>
 
             <div className="dd-day-bottom">
-              {dayKcal > 0 && d.meals.length > 1 && (
-                <div className="dd-day-dist">
-                  <div className="dd-day-dist-head">
-                    <span className="dd-sub-title">Distribuzione energia nei pasti</span>
-                    <span className="dd-day-dist-legend">
+              <div className="dd-day-summary-card">
+                {dayKcal > 0 && d.meals.length > 1 && (
+                  <div className="dd-day-dist">
+                    <div className="dd-day-dist-head">
+                      <span className="dd-sub-title">Energia per pasto</span>
+                      <span className="dd-day-dist-legend">
+                        {d.meals.map((entry) => {
+                          const pct = Math.round((entry.totals.kcal / dayKcal) * 100)
+                          const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
+                          return (
+                            <span key={entry.meal.id} className={`dd-dist-item dd-tone--${tone}`}>
+                              <i />
+                              {entry.meal.label ?? MEAL_SLOT_LABELS[entry.meal.slot]} <b>{pct}%</b>
+                            </span>
+                          )
+                        })}
+                      </span>
+                    </div>
+                    <div className="dd-day-dist-bar">
                       {d.meals.map((entry) => {
-                        const pct = Math.round((entry.totals.kcal / dayKcal) * 100)
+                        const w = (entry.totals.kcal / dayKcal) * 100
                         const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
-                        return (
-                          <span key={entry.meal.id} className={`dd-dist-item dd-tone--${tone}`}>
-                            <i />
-                            {entry.meal.label ?? MEAL_SLOT_LABELS[entry.meal.slot]} <b>{pct}%</b>
-                          </span>
-                        )
+                        return <span key={entry.meal.id} className={`dd-tone--${tone}`} style={{ width: `${w}%` }} />
                       })}
-                    </span>
+                    </div>
                   </div>
-                  <div className="dd-day-dist-bar">
-                    {d.meals.map((entry) => {
-                      const w = (entry.totals.kcal / dayKcal) * 100
-                      const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
-                      return <span key={entry.meal.id} className={`dd-tone--${tone}`} style={{ width: `${w}%` }} />
-                    })}
-                  </div>
-                </div>
-              )}
+                )}
 
-              <div className="dd-day-tracker">
-                <div className="dd-tracker-group">
-                  <span className="dd-tracker-label">Pasti</span>
-                  <div className="dd-checks">
-                    {d.meals.map((entry) => (
-                      <span key={entry.meal.id} className="dd-check">
-                        <i />
-                        {entry.meal.label ?? MEAL_SLOT_LABELS[entry.meal.slot]}
-                      </span>
-                    ))}
+                <div className="dd-day-tracker">
+                  <div className="dd-tracker-group">
+                    <span className="dd-tracker-label">Pasti</span>
+                    <div className="dd-checks">
+                      {d.meals.map((entry) => (
+                        <span key={entry.meal.id} className="dd-check">
+                          <i />
+                          {entry.meal.label ?? MEAL_SLOT_LABELS[entry.meal.slot]}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className="dd-tracker-group">
-                  <span className="dd-tracker-label">Acqua</span>
-                  <div className="dd-checks">
-                    {["0,5L", "1,0L", "1,5L", "2,0L", "2,5L"].map((l) => (
-                      <span key={l} className="dd-check">
-                        <i />
-                        {l}
-                      </span>
-                    ))}
+                  <div className="dd-tracker-group">
+                    <span className="dd-tracker-label">Acqua</span>
+                    <div className="dd-checks">
+                      {["0,5L", "1,0L", "1,5L", "2,0L", "2,5L"].map((l) => (
+                        <span key={l} className="dd-check">
+                          <i />
+                          {l}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
