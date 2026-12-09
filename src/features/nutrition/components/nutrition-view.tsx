@@ -1,6 +1,6 @@
 "use client"
 
-import { Bot, LoaderCircle, Salad, Sparkles, Star, Trash2, TriangleAlert } from "lucide-react"
+import { Bot, FileText, LoaderCircle, Salad, Sparkles, Star, Trash2, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -106,6 +106,13 @@ export function NutritionView() {
       description="Il piano del nutrizionista, la checklist dei pasti e il confronto con il tuo fabbisogno."
       actions={
         <>
+          {planId && (
+            <Button asChild variant="outline" className="rounded-xl">
+              <Link href={`/nutrition/pdf?plan=${planId}`}>
+                <FileText className="size-4" /> Esporta PDF
+              </Link>
+            </Button>
+          )}
           <Button asChild variant="outline" className="rounded-xl">
             <Link href="/coach">
               <Bot className="size-4" /> Crea con Coach AI
@@ -209,7 +216,12 @@ export function NutritionView() {
               {plan.valid_from ? `dal ${formatDate(plan.valid_from, "medium")}` : `importato il ${formatDate(plan.created_at.slice(0, 10), "medium")}`}
             </span>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm" className="rounded-lg">
+              <Link href={`/nutrition/pdf?plan=${plan.id}`}>
+                <FileText className="size-3.5" /> Esporta PDF
+              </Link>
+            </Button>
             {!plan.is_active && (
               <Button
                 variant="outline"

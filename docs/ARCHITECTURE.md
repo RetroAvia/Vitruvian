@@ -40,6 +40,7 @@ vitruvian/
 │  │  │  ├─ trends/page.tsx       # analisi approfondita circonferenze/BIA
 │  │  │  ├─ bridge/page.tsx       # AI Bridge (prompt + incolla JSON)
 │  │  │  ├─ nutrition/page.tsx    # piano alimentare + checklist
+│  │  │  ├─ nutrition/pdf/page.tsx # scheda stampabile A4 / PDF (dieta + BIA)
 │  │  │  └─ settings/page.tsx     # profilo, protocolli BIA, siti di misura
 │  │  ├─ auth/callback/route.ts
 │  │  ├─ layout.tsx · globals.css

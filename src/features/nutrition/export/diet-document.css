@@ -1,0 +1,1189 @@
+/* =============================================================================
+   VITRUVIAN · Documento PDF del piano alimentare
+   Foglio A4 a tema chiaro fisso (identico in tema scuro e in stampa), con
+   colori preservati in stampa, interruzioni di pagina curate e piè di pagina.
+   Tutte le classi hanno prefisso dd- per non toccare il resto dell'app.
+   ============================================================================= */
+
+.dd-root {
+  --dd-ink: #0f172a;
+  --dd-text: #1e293b;
+  --dd-muted: #64748b;
+  --dd-faint: #94a3b8;
+  --dd-line: #e2e8f0;
+  --dd-soft: #f8fafc;
+  --dd-soft-2: #f1f5f9;
+  --dd-brand: #0b7fa0;
+  --dd-brand-2: #4f46e5;
+  --dd-p: #0b7fa0;
+  --dd-c: #d48f00;
+  --dd-f: #e0612e;
+  --dd-good: #059669;
+  --dd-bad: #e11d48;
+  --dd-warn: #d97706;
+
+  container-type: inline-size;
+  page: diet;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 12mm 12mm 10mm;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--dd-text);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 30px 70px -30px rgb(15 23 42 / 0.55);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.dd-root *,
+.dd-root *::before,
+.dd-root *::after {
+  box-sizing: border-box;
+}
+.dd-root h1,
+.dd-root h2,
+.dd-root h3,
+.dd-root p,
+.dd-root ul,
+.dd-root ol,
+.dd-root dl,
+.dd-root dd {
+  margin: 0;
+  padding: 0;
+}
+.dd-root ul,
+.dd-root ol {
+  list-style: none;
+}
+.dd-root b {
+  font-weight: 650;
+}
+.dd-muted {
+  color: var(--dd-muted);
+}
+
+/* ------------------------------- copertina ------------------------------- */
+.dd-cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 22px 24px 18px;
+  color: #e2e8f0;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(79 70 229 / 0.55), transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, rgb(13 148 136 / 0.45), transparent 60%),
+    linear-gradient(135deg, #0b1220 0%, #111a33 55%, #1a1446 100%);
+}
+.dd-cover::after {
+  /* griglia tecnica "vitruviana" */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(90deg, transparent, black 60%);
+  pointer-events: none;
+}
+.dd-cover > * {
+  position: relative;
+  z-index: 1;
+}
+.dd-cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dd-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dd-brand-name {
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.22em;
+  color: #fff;
+}
+.dd-brand-sub {
+  margin-top: 2px !important;
+  font-size: 8.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.dd-cover-kicker {
+  border: 1px solid rgb(94 234 212 / 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #5eead4;
+  background: rgb(94 234 212 / 0.08);
+}
+.dd-cover-title {
+  margin-top: 20px !important;
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.dd-cover-athlete {
+  margin-top: 6px !important;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+.dd-cover-athlete b {
+  color: #fff;
+}
+.dd-cover-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-top: 18px !important;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+}
+.dd-cover-meta dt {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.dd-cover-meta dd {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: #f1f5f9;
+}
+.dd-cover-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.dd-cover-stats span {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10px;
+  color: #cbd5e1;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+.dd-cover-stats b {
+  color: #fff;
+}
+
+/* -------------------------------- sezioni -------------------------------- */
+.dd-section {
+  margin-top: 22px;
+}
+.dd-section-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--dd-line);
+  break-after: avoid;
+}
+.dd-section-title h2,
+.dd-day-head h2 {
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--dd-ink);
+  letter-spacing: -0.005em;
+}
+.dd-eyebrow {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dd-brand);
+}
+.dd-chip {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 9.5px;
+  color: var(--dd-muted);
+  background: var(--dd-soft-2);
+  border: 1px solid var(--dd-line);
+  white-space: nowrap;
+}
+.dd-sub-title {
+  margin-bottom: 7px !important;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dd-muted);
+}
+.dd-footnote {
+  margin-top: 8px !important;
+  font-size: 9.5px;
+  color: var(--dd-faint);
+}
+.dd-avoid {
+  break-inside: avoid;
+}
+
+/* ------------------------------- obiettivi ------------------------------- */
+.dd-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (min-width: 560px) {
+  .dd-targets {
+    grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr));
+  }
+}
+.dd-target {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--dd-soft);
+  border: 1px solid var(--dd-line);
+}
+.dd-target::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--dd-tone, var(--dd-faint));
+}
+.dd-target > p:first-child {
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-muted);
+}
+.dd-target-value {
+  margin-top: 3px !important;
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--dd-ink);
+}
+.dd-target-value span {
+  margin-left: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dd-muted);
+}
+.dd-target-sub {
+  margin-top: 1px !important;
+  font-size: 9.5px;
+  color: var(--dd-muted);
+}
+.dd-target--kcal {
+  --dd-tone: var(--dd-brand-2);
+  background: linear-gradient(135deg, #eef2ff, #ecfeff);
+  border-color: #c7d2fe;
+}
+.dd-target--p {
+  --dd-tone: var(--dd-p);
+}
+.dd-target--c {
+  --dd-tone: var(--dd-c);
+}
+.dd-target--f {
+  --dd-tone: var(--dd-f);
+}
+.dd-target--fiber {
+  --dd-tone: var(--dd-good);
+}
+.dd-split {
+  display: flex;
+  height: 7px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dd-soft-2);
+}
+.dd-split span {
+  display: block;
+  height: 100%;
+}
+.dd-split-p {
+  background: var(--dd-p);
+}
+.dd-split-c {
+  background: var(--dd-c);
+}
+.dd-split-f {
+  background: var(--dd-f);
+}
+.dd-energy-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.dd-energy {
+  border-radius: 11px;
+  padding: 9px 12px;
+  border: 1px dashed #cbd5e1;
+}
+.dd-energy-label {
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-muted);
+}
+.dd-energy-value {
+  margin-top: 2px !important;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-energy-value span {
+  margin-left: 6px;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 9px;
+  font-weight: 600;
+  vertical-align: 2px;
+  color: var(--dd-brand);
+  background: #e0f2fe;
+}
+.dd-energy-sub {
+  font-size: 9.5px;
+  color: var(--dd-muted);
+}
+.dd-energy--deficit_aggressive .dd-energy-value span,
+.dd-energy--surplus_high .dd-energy-value span {
+  color: #b45309;
+  background: #fef3c7;
+}
+.dd-energy--maintenance .dd-energy-value span {
+  color: var(--dd-good);
+  background: #d1fae5;
+}
+
+/* --------------------------------- BIA --------------------------------- */
+.dd-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (min-width: 480px) {
+  .dd-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 640px) {
+  .dd-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.dd-metric {
+  border-radius: 11px;
+  padding: 9px 11px;
+  background: var(--dd-soft);
+  border: 1px solid var(--dd-line);
+  break-inside: avoid;
+}
+.dd-metric-label {
+  font-size: 9.5px;
+  font-weight: 550;
+  color: var(--dd-muted);
+}
+.dd-metric-value {
+  margin-top: 1px !important;
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-metric-value span {
+  margin-left: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--dd-muted);
+}
+.dd-metric-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 15px;
+  margin-top: 3px;
+}
+.dd-delta {
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.dd-delta--good {
+  color: var(--dd-good);
+  background: #d1fae5;
+}
+.dd-delta--bad {
+  color: var(--dd-bad);
+  background: #ffe4e6;
+}
+.dd-delta--neutral {
+  color: #475569;
+  background: #e2e8f0;
+}
+.dd-delta--muted {
+  color: var(--dd-faint);
+  background: var(--dd-soft-2);
+}
+.dd-band {
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dd-band--optimal {
+  color: #047857;
+  background: #ecfdf5;
+  box-shadow: inset 0 0 0 1px #a7f3d0;
+}
+.dd-band--low,
+.dd-band--info {
+  color: #4338ca;
+  background: #eef2ff;
+  box-shadow: inset 0 0 0 1px #c7d2fe;
+}
+.dd-band--elevated {
+  color: #b45309;
+  background: #fffbeb;
+  box-shadow: inset 0 0 0 1px #fde68a;
+}
+.dd-band--high {
+  color: #be123c;
+  background: #fff1f2;
+  box-shadow: inset 0 0 0 1px #fecdd3;
+}
+.dd-compo {
+  margin-top: 10px;
+}
+.dd-compo-bar {
+  display: flex;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 8px;
+  font-size: 9.5px;
+  font-weight: 650;
+  color: #fff;
+}
+.dd-compo-bar span {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.dd-compo-fat {
+  background: linear-gradient(90deg, #f59e0b, #e0612e);
+}
+.dd-compo-ffm {
+  flex: 1;
+  justify-content: flex-end;
+  background: linear-gradient(90deg, #0e7490, #4f46e5);
+}
+.dd-measures {
+  margin-top: 14px;
+}
+.dd-measures-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+@container (min-width: 560px) {
+  .dd-measures-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.dd-measure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--dd-line);
+}
+.dd-measure-label {
+  flex-basis: 100%;
+  font-size: 9.5px;
+  color: var(--dd-muted);
+}
+.dd-measure-value {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-measure-value small {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--dd-muted);
+}
+.dd-two {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+@container (min-width: 560px) {
+  .dd-two {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dd-recomp li {
+  margin-bottom: 6px;
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 10.5px;
+  background: var(--dd-soft);
+  border-left: 3px solid var(--dd-faint);
+}
+.dd-recomp--good {
+  border-left-color: var(--dd-good) !important;
+}
+.dd-recomp--warn {
+  border-left-color: var(--dd-warn) !important;
+}
+.dd-recomp--bad {
+  border-left-color: var(--dd-bad) !important;
+}
+.dd-recomp-title {
+  margin: 1px 0 !important;
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-goals li {
+  margin-bottom: 8px;
+  font-size: 10.5px;
+}
+.dd-goal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dd-goal-bar {
+  height: 6px;
+  margin: 4px 0 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dd-soft-2);
+}
+.dd-goal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #14b8a6, #4f46e5);
+}
+
+/* -------------------------- indicazioni / consigli -------------------------- */
+.dd-notes {
+  border-radius: 12px;
+  padding: 12px 14px;
+  white-space: pre-line;
+  font-size: 11.5px;
+  color: var(--dd-text);
+  background: linear-gradient(135deg, #f0fdfa, #eef2ff);
+  border: 1px solid #ccfbf1;
+}
+.dd-insights {
+  display: grid;
+  gap: 7px;
+}
+@container (min-width: 560px) {
+  .dd-insights {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dd-insight {
+  display: flex;
+  gap: 9px;
+  border-radius: 11px;
+  padding: 9px 11px;
+  background: var(--dd-soft);
+  border: 1px solid var(--dd-line);
+  break-inside: avoid;
+}
+.dd-insight-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 7px;
+}
+.dd-insight--strength .dd-insight-icon {
+  color: var(--dd-good);
+  background: #d1fae5;
+}
+.dd-insight--watch .dd-insight-icon {
+  color: var(--dd-warn);
+  background: #fef3c7;
+}
+.dd-insight--alert .dd-insight-icon {
+  color: var(--dd-bad);
+  background: #ffe4e6;
+}
+.dd-insight--info .dd-insight-icon {
+  color: var(--dd-brand);
+  background: #e0f2fe;
+}
+.dd-insight-title {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-insight-detail {
+  margin-top: 1px !important;
+  font-size: 10px;
+  color: var(--dd-muted);
+}
+
+/* --------------------------------- giorni --------------------------------- */
+.dd-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 9px;
+  border-bottom: 2px solid var(--dd-ink);
+  break-after: avoid;
+}
+.dd-day-head h2 {
+  font-size: 21px;
+}
+.dd-day-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.dd-day-kcal {
+  margin-right: 4px;
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-day-kcal small {
+  margin-left: 3px;
+  font-size: 10px;
+  color: var(--dd-muted);
+}
+.dd-pill {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+  background: var(--dd-soft-2);
+}
+.dd-pill--p {
+  color: var(--dd-p);
+  background: #e0f2fe;
+}
+.dd-pill--c {
+  color: #a16207;
+  background: #fef9c3;
+}
+.dd-pill--f {
+  color: #c2410c;
+  background: #ffedd5;
+}
+.dd-meals {
+  display: grid;
+  gap: 10px;
+}
+.dd-meal {
+  --dd-tone: #64748b;
+  --dd-tone-soft: #f1f5f9;
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  padding: 11px 13px 11px 16px;
+  border: 1px solid var(--dd-line);
+  background: #fff;
+  break-inside: avoid;
+}
+.dd-meal::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--dd-tone);
+}
+.dd-tone--amber {
+  --dd-tone: #f59e0b;
+  --dd-tone-soft: #fffbeb;
+}
+.dd-tone--teal {
+  --dd-tone: #14b8a6;
+  --dd-tone-soft: #f0fdfa;
+}
+.dd-tone--cyan {
+  --dd-tone: #0891b2;
+  --dd-tone-soft: #ecfeff;
+}
+.dd-tone--indigo {
+  --dd-tone: #4f46e5;
+  --dd-tone-soft: #eef2ff;
+}
+.dd-tone--violet {
+  --dd-tone: #8b5cf6;
+  --dd-tone-soft: #f5f3ff;
+}
+.dd-tone--emerald {
+  --dd-tone: #059669;
+  --dd-tone-soft: #ecfdf5;
+}
+.dd-meal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+.dd-meal-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.dd-meal-name h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--dd-ink);
+}
+.dd-time {
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--dd-tone);
+  background: var(--dd-tone-soft);
+}
+.dd-slot {
+  font-size: 9.5px;
+  color: var(--dd-faint);
+}
+.dd-macroline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--dd-ink);
+}
+.dd-macroline--compact {
+  gap: 5px;
+  font-size: 9.5px;
+}
+.dd-m {
+  font-weight: 600;
+}
+.dd-m--p,
+.dd-p {
+  color: var(--dd-p);
+}
+.dd-m--c,
+.dd-c {
+  color: var(--dd-c);
+}
+.dd-m--f,
+.dd-f {
+  color: var(--dd-f);
+}
+.dd-items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.dd-items th {
+  padding: 3px 4px;
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--dd-faint);
+  border-bottom: 1px solid var(--dd-line);
+}
+.dd-items td {
+  padding: 4px;
+  vertical-align: top;
+  border-bottom: 1px solid #f1f5f9;
+}
+.dd-items tr {
+  break-inside: avoid;
+}
+.dd-items .dd-num {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+.dd-items td.dd-qty {
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-food {
+  color: var(--dd-text);
+}
+.dd-item-note {
+  display: block;
+  font-size: 9.5px;
+  font-style: italic;
+  color: var(--dd-muted);
+}
+.dd-group td {
+  background: var(--dd-tone-soft);
+}
+.dd-group tr:last-child td {
+  border-bottom: 2px solid #fff;
+}
+.dd-group-label td {
+  padding-top: 5px;
+  padding-bottom: 1px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-tone);
+  border-bottom: 0;
+}
+.dd-or {
+  display: inline-block;
+  margin-right: 6px;
+  border-radius: 5px;
+  padding: 0 5px;
+  font-size: 8.5px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--dd-tone);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--dd-tone);
+}
+.dd-meal-note {
+  margin-top: 7px !important;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 10.5px;
+  color: var(--dd-text);
+  background: var(--dd-soft);
+}
+.dd-meal-note b {
+  margin-right: 4px;
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-tone);
+}
+.dd-variants {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+.dd-variants-title {
+  margin-bottom: 6px !important;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-tone);
+}
+.dd-variants-grid {
+  display: grid;
+  gap: 7px;
+}
+@container (min-width: 560px) {
+  .dd-variants-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dd-variant {
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  background: var(--dd-tone-soft);
+  break-inside: avoid;
+}
+.dd-variant-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 8px;
+  margin-bottom: 4px;
+}
+.dd-variant-head > p {
+  font-weight: 650;
+  color: var(--dd-ink);
+}
+.dd-variant-n {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  place-items: center;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dd-tone);
+  vertical-align: 1px;
+}
+.dd-variant-kcal {
+  font-size: 10px;
+}
+.dd-variant ul li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1.5px 0;
+  border-bottom: 1px dotted rgb(100 116 139 / 0.25);
+}
+.dd-variant ul li:last-child {
+  border-bottom: 0;
+}
+.dd-variant-qty {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--dd-muted);
+}
+.dd-variant-note {
+  margin-top: 4px !important;
+  font-size: 9.5px;
+  font-style: italic;
+  color: var(--dd-muted);
+}
+
+/* ------------------------------- ricettario ------------------------------- */
+.dd-recipes {
+  display: grid;
+  gap: 10px;
+}
+@container (min-width: 560px) {
+  .dd-recipes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dd-recipe {
+  border-radius: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--dd-line);
+  background: linear-gradient(180deg, var(--dd-soft), #fff 70px);
+  break-inside: avoid;
+}
+.dd-recipe-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dd-recipe-head h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dd-ink);
+}
+.dd-recipe-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px !important;
+  font-size: 9.5px;
+  color: var(--dd-muted);
+}
+.dd-recipe-kcal {
+  flex-shrink: 0;
+  border-radius: 9px;
+  padding: 3px 8px;
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
+  line-height: 1.1;
+  color: var(--dd-ink);
+  background: #fff;
+  border: 1px solid var(--dd-line);
+}
+.dd-recipe-kcal small {
+  display: block;
+  font-family: var(--font-inter), sans-serif;
+  font-size: 8.5px;
+  font-weight: 500;
+  color: var(--dd-muted);
+}
+.dd-recipe-macros {
+  display: flex;
+  gap: 8px;
+  margin-top: 5px !important;
+  font-size: 10px;
+}
+.dd-recipe-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.dd-recipe-label {
+  margin-bottom: 3px !important;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-brand);
+}
+.dd-ingredients li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1.5px 0;
+  font-size: 10.5px;
+  border-bottom: 1px dotted var(--dd-line);
+}
+.dd-ingredients li span:last-child {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--dd-muted);
+}
+.dd-steps {
+  counter-reset: dd-step;
+}
+.dd-steps li {
+  position: relative;
+  padding: 1.5px 0 1.5px 20px;
+  font-size: 10.5px;
+  counter-increment: dd-step;
+}
+.dd-steps li::before {
+  content: counter(dd-step);
+  position: absolute;
+  top: 2.5px;
+  left: 0;
+  display: grid;
+  width: 14px;
+  height: 14px;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dd-brand);
+}
+.dd-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px !important;
+}
+.dd-tags span {
+  font-size: 9px;
+  color: var(--dd-brand);
+}
+
+/* --------------------------------- footer --------------------------------- */
+.dd-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dd-line);
+  font-size: 9px;
+  color: var(--dd-faint);
+  break-inside: avoid;
+}
+.dd-footer svg rect:first-of-type {
+  fill: #0f172a;
+}
+
+/* ---------------------- schermo: separatori di pagina ---------------------- */
+@media screen {
+  .dd-break {
+    margin-top: 30px;
+    padding-top: 24px;
+    border-top: 1px dashed #cbd5e1;
+  }
+  @media (max-width: 640px) {
+    .dd-root {
+      padding: 14px;
+      border-radius: 12px;
+    }
+    .dd-cover {
+      padding: 18px;
+    }
+    .dd-cover-title {
+      font-size: 23px;
+    }
+  }
+}
+
+/* --------------------------------- stampa --------------------------------- */
+@page diet {
+  size: A4;
+  margin: 11mm 11mm 13mm;
+
+  @bottom-left {
+    content: "Vitruvian · Piano alimentare";
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 7.5pt;
+    color: #94a3b8;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 7.5pt;
+    color: #94a3b8;
+  }
+}
+
+@media print {
+  /* Solo il documento: nasconde tutto ciò che sta fuori (nav, toast, overlay) */
+  body:has(.dd-root) > *:not(:has(.dd-root)) {
+    display: none !important;
+  }
+  body:has(.dd-root) main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body:has(.dd-root) .animate-page-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .dd-root {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 9.6pt;
+  }
+  .dd-break {
+    break-before: page;
+  }
+}

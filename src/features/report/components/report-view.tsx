@@ -1,6 +1,7 @@
 "use client"
 
-import { ClipboardCopy, FileText, Printer, TriangleAlert } from "lucide-react"
+import { ClipboardCopy, FileDown, FileText, Printer, TriangleAlert } from "lucide-react"
+import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
@@ -231,6 +232,13 @@ export function ReportView() {
           >
             <ClipboardCopy className="size-4" /> Copia testo
           </Button>
+          {nutrition && (
+            <Button asChild variant="outline" className="rounded-xl">
+              <Link href={`/nutrition/pdf?plan=${nutrition.plan.id}`}>
+                <FileDown className="size-4" /> Dieta in PDF
+              </Link>
+            </Button>
+          )}
           <Button className="rounded-xl" onClick={() => window.print()}>
             <Printer className="size-4" /> Stampa / PDF
           </Button>
@@ -408,6 +416,11 @@ export function ReportView() {
                 </li>
               )}
             </ul>
+            <p className="no-print mt-2">
+              <Link href={`/nutrition/pdf?plan=${nutrition.plan.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-neon hover:underline">
+                <FileDown className="size-3.5" /> Apri scheda completa della dieta in PDF →
+              </Link>
+            </p>
           </Section>
         )}
 
