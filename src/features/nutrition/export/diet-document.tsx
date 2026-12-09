@@ -276,15 +276,17 @@ function MealCard({ entry, includeVariants }: { entry: DocDay["meals"][number]; 
               return (
                 <div key={idx} className="dd-variant">
                   <div className="dd-variant-head">
-                    <p>
+                    <p className="dd-variant-title">
                       <span className="dd-variant-n">{String.fromCharCode(65 + idx)}</span>
-                      {alt.title}
+                      <span>{alt.title}</span>
                     </p>
-                    {hasMacros && sum ? (
-                      <MacroLine m={{ ...sum, kcal: isNum(alt.kcal) ? alt.kcal : sum.kcal }} />
-                    ) : (
-                      isNum(alt.kcal) && <b className="dd-variant-kcal">{n0(alt.kcal)} kcal</b>
-                    )}
+                    <span className="dd-variant-macros">
+                      {hasMacros && sum ? (
+                        <MacroLine m={{ ...sum, kcal: isNum(alt.kcal) ? alt.kcal : sum.kcal }} />
+                      ) : (
+                        isNum(alt.kcal) && <b className="dd-variant-kcal">{n0(alt.kcal)} kcal</b>
+                      )}
+                    </span>
                   </div>
                   {alt.items?.length > 0 && (
                     <p className="dd-variant-items">
@@ -586,26 +588,40 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
       {data.days.map((d, di) => {
         const [leftMeals, rightMeals] = splitMeals(d.meals, options.variants)
         const hasGroups = structureHasGroups(d)
+        const dayKcal = d.totals.kcal
+        const dayMacroKcal = d.totals.protein_g * 4 + d.totals.carbs_g * 4 + d.totals.fat_g * 9
+        const pPct = dayMacroKcal > 0 ? ((d.totals.protein_g * 4) / dayMacroKcal) * 100 : 0
+        const cPct = dayMacroKcal > 0 ? ((d.totals.carbs_g * 4) / dayMacroKcal) * 100 : 0
+        const fPct = dayMacroKcal > 0 ? ((d.totals.fat_g * 9) / dayMacroKcal) * 100 : 0
         return (
           <section key={d.day.id} className="dd-day dd-break">
             <div className="dd-day-head">
-              <div>
-                <p className="dd-eyebrow">
-                  {multiDay ? `Giorno ${di + 1} di ${data.days.length}` : "Schema alimentare"}
-                  {d.day.day_of_week ? ` · ${dayShortLabel(d.day)}` : ""}
-                </p>
-                <h2>{dayTitle(d.day)}</h2>
+              <div className="dd-day-head-top">
+                <div>
+                  <p className="dd-eyebrow">
+                    {multiDay ? `Giorno ${di + 1} di ${data.days.length}` : "Schema alimentare"}
+                    {d.day.day_of_week ? ` · ${dayShortLabel(d.day)}` : ""}
+                  </p>
+                  <h2>{dayTitle(d.day)}</h2>
+                </div>
+                <div className="dd-day-totals">
+                  <span className="dd-day-kcal">
+                    {n0(d.totals.kcal)}
+                    <small>kcal</small>
+                  </span>
+                  <span className="dd-pill dd-pill--p">P {n0(d.totals.protein_g)} g{pPct > 0 ? ` (${formatNumber(pPct, 0)}%)` : ""}</span>
+                  <span className="dd-pill dd-pill--c">C {n0(d.totals.carbs_g)} g{cPct > 0 ? ` (${formatNumber(cPct, 0)}%)` : ""}</span>
+                  <span className="dd-pill dd-pill--f">G {n0(d.totals.fat_g)} g{fPct > 0 ? ` (${formatNumber(fPct, 0)}%)` : ""}</span>
+                  {d.totals.fiber_g > 0 && <span className="dd-pill">Fibre {n0(d.totals.fiber_g)} g</span>}
+                </div>
               </div>
-              <div className="dd-day-totals">
-                <span className="dd-day-kcal">
-                  {n0(d.totals.kcal)}
-                  <small>kcal</small>
-                </span>
-                <span className="dd-pill dd-pill--p">P {n0(d.totals.protein_g)} g</span>
-                <span className="dd-pill dd-pill--c">C {n0(d.totals.carbs_g)} g</span>
-                <span className="dd-pill dd-pill--f">G {n0(d.totals.fat_g)} g</span>
-                {d.totals.fiber_g > 0 && <span className="dd-pill">Fibre {n0(d.totals.fiber_g)} g</span>}
-              </div>
+              {dayMacroKcal > 0 && (
+                <div className="dd-day-split" aria-hidden>
+                  <span className="dd-split-p" style={{ width: `${pPct}%` }} />
+                  <span className="dd-split-c" style={{ width: `${cPct}%` }} />
+                  <span className="dd-split-f" style={{ width: `${fPct}%` }} />
+                </div>
+              )}
             </div>
 
             <div className={rightMeals.length > 0 ? "dd-meals-cols" : "dd-meals-single"}>
@@ -623,13 +639,67 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
               )}
             </div>
 
-            {(hasGroups || d.totals.missing > 0) && (
-              <p className="dd-footnote">
-                {hasGroups && "Nei gruppi «oppure» i totali contano la prima opzione (alternative equivalenti)."}
-                {hasGroups && d.totals.missing > 0 && " · "}
-                {d.totals.missing > 0 && `${d.totals.missing} alimenti senza valori nutrizionali.`}
-              </p>
-            )}
+            <div className="dd-day-bottom">
+              {dayKcal > 0 && d.meals.length > 1 && (
+                <div className="dd-day-dist">
+                  <div className="dd-day-dist-head">
+                    <span className="dd-sub-title">Distribuzione energia nei pasti</span>
+                    <span className="dd-day-dist-legend">
+                      {d.meals.map((entry) => {
+                        const pct = Math.round((entry.totals.kcal / dayKcal) * 100)
+                        const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
+                        return (
+                          <span key={entry.meal.id} className={`dd-dist-item dd-tone--${tone}`}>
+                            <i />
+                            {entry.meal.label ?? MEAL_SLOT_LABELS[entry.meal.slot]} <b>{pct}%</b>
+                          </span>
+                        )
+                      })}
+                    </span>
+                  </div>
+                  <div className="dd-day-dist-bar">
+                    {d.meals.map((entry) => {
+                      const w = (entry.totals.kcal / dayKcal) * 100
+                      const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
+                      return <span key={entry.meal.id} className={`dd-tone--${tone}`} style={{ width: `${w}%` }} />
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="dd-day-tracker">
+                <div className="dd-tracker-group">
+                  <span className="dd-tracker-label">Pasti</span>
+                  <div className="dd-checks">
+                    {d.meals.map((entry) => (
+                      <span key={entry.meal.id} className="dd-check">
+                        <i />
+                        {entry.meal.label ?? MEAL_SLOT_LABELS[entry.meal.slot]}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="dd-tracker-group">
+                  <span className="dd-tracker-label">Acqua</span>
+                  <div className="dd-checks">
+                    {["0,5L", "1,0L", "1,5L", "2,0L", "2,5L"].map((l) => (
+                      <span key={l} className="dd-check">
+                        <i />
+                        {l}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {(hasGroups || d.totals.missing > 0) && (
+                <p className="dd-footnote">
+                  {hasGroups && "Nei gruppi «oppure» i totali contano la prima opzione (alternative equivalenti)."}
+                  {hasGroups && d.totals.missing > 0 && " · "}
+                  {d.totals.missing > 0 && `${d.totals.missing} alimenti senza valori nutrizionali.`}
+                </p>
+              )}
+            </div>
           </section>
         )
       })}

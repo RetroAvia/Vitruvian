@@ -647,61 +647,83 @@
 
 /* --------------------------------- giorni --------------------------------- */
 .dd-day-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding-bottom: 5px;
-  border-bottom: 2px solid var(--dd-ink);
+  margin-bottom: 11px;
+  padding: 9px 13px 8px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--dd-ink);
   break-after: avoid;
 }
+.dd-day-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .dd-day-head h2 {
-  font-size: 16.5px;
+  font-size: 18.5px;
+  line-height: 1.15;
 }
 .dd-day-totals {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 .dd-day-kcal {
-  margin-right: 3px;
+  margin-right: 4px;
   font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 650;
   color: var(--dd-ink);
 }
 .dd-day-kcal small {
   margin-left: 2px;
-  font-size: 9px;
+  font-size: 9.5px;
   color: var(--dd-muted);
+}
+.dd-day-split {
+  display: flex;
+  height: 4.5px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+.dd-day-split span {
+  display: block;
+  height: 100%;
 }
 .dd-pill {
   border-radius: 999px;
-  padding: 1.5px 7px;
-  font-size: 8.5px;
+  padding: 2px 8px;
+  font-size: 9px;
   font-weight: 650;
   color: #475569;
-  background: var(--dd-soft-2);
+  background: #fff;
+  border: 1px solid var(--dd-line);
 }
 .dd-pill--p {
   color: var(--dd-p);
   background: #e0f2fe;
+  border-color: #bae6fd;
 }
 .dd-pill--c {
   color: #a16207;
   background: #fef9c3;
+  border-color: #fde047;
 }
 .dd-pill--f {
   color: #c2410c;
   background: #ffedd5;
+  border-color: #fdba74;
 }
 
 .dd-meals-cols {
   display: grid;
-  gap: 8px;
+  gap: 11px;
   align-items: start;
 }
 @container (min-width: 560px) {
@@ -712,7 +734,7 @@
 .dd-meals-single,
 .dd-meals-col {
   display: grid;
-  gap: 7px;
+  gap: 10px;
 }
 
 .dd-meal {
@@ -720,8 +742,8 @@
   --dd-tone-soft: #f1f5f9;
   position: relative;
   overflow: hidden;
-  border-radius: 9px;
-  padding: 6.5px 8px 6.5px 11px;
+  border-radius: 10px;
+  padding: 9px 11px 9px 14px;
   border: 1px solid var(--dd-line);
   background: #fff;
   break-inside: avoid;
@@ -730,7 +752,7 @@
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 3.5px;
+  width: 4px;
   background: var(--dd-tone);
 }
 .dd-tone--amber {
@@ -762,41 +784,52 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 3px 8px;
-  margin-bottom: 4px;
+  gap: 4px 8px;
+  margin: -9px -11px 7px -14px;
+  padding: 7px 11px 6px 14px;
+  background: var(--dd-tone-soft);
+  border-bottom: 1px solid var(--dd-line);
 }
 .dd-meal-name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .dd-meal-name h3 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--dd-ink);
 }
 .dd-time {
-  border-radius: 4px;
-  padding: 0.5px 4.5px;
-  font-size: 8.5px;
+  border-radius: 5px;
+  padding: 1px 5.5px;
+  font-size: 9px;
   font-weight: 700;
   color: var(--dd-tone);
-  background: var(--dd-tone-soft);
+  background: #fff;
+  border: 1px solid var(--dd-line);
 }
 .dd-slot {
-  font-size: 8px;
-  color: var(--dd-faint);
+  font-size: 8.5px;
+  color: var(--dd-muted);
+}
+.dd-meal-head .dd-macroline {
+  border-radius: 999px;
+  padding: 1.5px 7px;
+  background: #fff;
+  border: 1px solid var(--dd-line);
+  font-size: 9.5px;
 }
 .dd-macroline {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
-  font-size: 9px;
+  font-size: 9.5px;
   color: var(--dd-ink);
 }
 .dd-m {
-  font-weight: 600;
+  font-weight: 650;
 }
 .dd-m--p,
 .dd-p {
@@ -813,21 +846,21 @@
 .dd-items {
   width: 100%;
   border-collapse: collapse;
-  font-size: 9px;
-  line-height: 1.25;
+  font-size: 9.8px;
+  line-height: 1.32;
 }
 .dd-items th {
-  padding: 1.5px 2.5px;
-  font-size: 7px;
-  font-weight: 650;
+  padding: 2px 3.5px 3px;
+  font-size: 7.5px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-align: left;
   text-transform: uppercase;
-  color: var(--dd-faint);
+  color: var(--dd-muted);
   border-bottom: 1px solid var(--dd-line);
 }
 .dd-items td {
-  padding: 2px 2.5px;
+  padding: 3.2px 3.5px;
   vertical-align: top;
   border-bottom: 1px solid #f1f5f9;
 }
@@ -841,18 +874,19 @@
   color: var(--dd-ink);
 }
 .dd-pcg {
-  font-size: 8px;
+  font-size: 8.8px;
 }
 .dd-sep {
   margin: 0 1px;
   color: var(--dd-faint);
 }
 .dd-food {
-  color: var(--dd-text);
+  color: var(--dd-ink);
 }
 .dd-item-note {
   display: block;
-  font-size: 8px;
+  margin-top: 0.5px;
+  font-size: 8.5px;
   font-style: italic;
   color: var(--dd-muted);
 }
@@ -860,12 +894,12 @@
   background: var(--dd-tone-soft);
 }
 .dd-group tr:last-child td {
-  border-bottom: 1.5px solid #fff;
+  border-bottom: 2px solid #fff;
 }
 .dd-group-label td {
-  padding-top: 2.5px;
-  padding-bottom: 0.5px;
-  font-size: 7px;
+  padding-top: 3.5px;
+  padding-bottom: 1px;
+  font-size: 7.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -876,7 +910,7 @@
   display: inline-block;
   margin-right: 4px;
   border-radius: 4px;
-  padding: 0 3.5px;
+  padding: 0 4px;
   font-size: 7.5px;
   font-weight: 700;
   font-style: italic;
@@ -885,27 +919,29 @@
   box-shadow: inset 0 0 0 1px var(--dd-tone);
 }
 .dd-meal-note {
-  margin-top: 4px !important;
-  border-radius: 5px;
-  padding: 3px 6px;
-  font-size: 8.5px;
+  margin-top: 6px !important;
+  border-radius: 6px;
+  padding: 4.5px 8px;
+  font-size: 9px;
+  line-height: 1.32;
   color: var(--dd-text);
   background: var(--dd-soft);
+  border-left: 2.5px solid var(--dd-tone);
 }
 .dd-meal-note b {
-  margin-right: 3px;
+  margin-right: 4px;
   font-size: 7.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--dd-tone);
 }
 .dd-variants {
-  margin-top: 5px;
-  padding-top: 4px;
+  margin-top: 7px;
+  padding-top: 6px;
   border-top: 1px dashed #cbd5e1;
 }
 .dd-variants-title {
-  margin-bottom: 3px !important;
+  margin-bottom: 4px !important;
   font-size: 7.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -914,34 +950,44 @@
 }
 .dd-variants-list {
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 .dd-variant {
-  border-radius: 6px;
-  padding: 4px 6px;
-  font-size: 8.5px;
-  line-height: 1.28;
+  border-radius: 7px;
+  padding: 5.5px 8px;
+  font-size: 9.2px;
+  line-height: 1.32;
   background: var(--dd-tone-soft);
+  border: 1px solid rgb(148 163 184 / 0.25);
 }
 .dd-variant-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 2px 6px;
+  gap: 8px;
 }
-.dd-variant-head > p {
+.dd-variant-title {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
   font-weight: 650;
   color: var(--dd-ink);
 }
+.dd-variant-macros {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 0.5px 6px;
+  background: #fff;
+  border: 1px solid var(--dd-line);
+}
 .dd-variant-n {
   display: inline-grid;
-  width: 13px;
-  height: 13px;
-  margin-right: 4px;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
   place-items: center;
   border-radius: 4px;
-  font-size: 7.5px;
+  font-size: 8px;
   font-weight: 700;
   color: #fff;
   background: var(--dd-tone);
@@ -950,7 +996,7 @@
   font-size: 8.5px;
 }
 .dd-variant-items {
-  margin-top: 1.5px !important;
+  margin-top: 2.5px !important;
   color: var(--dd-text);
 }
 .dd-variant-items b {
@@ -958,9 +1004,113 @@
 }
 .dd-variant-note {
   margin-top: 2px !important;
-  font-size: 8px;
+  font-size: 8.3px;
   font-style: italic;
   color: var(--dd-muted);
+}
+
+/* --------------------- fascia inferiore giorno (riepilogo + checklist) --------------------- */
+.dd-day-bottom {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dd-line);
+  break-inside: avoid;
+}
+.dd-day-dist {
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--dd-soft);
+  border: 1px solid var(--dd-line);
+}
+.dd-day-dist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 4px;
+}
+.dd-day-dist-head .dd-sub-title {
+  margin-bottom: 0 !important;
+}
+.dd-day-dist-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 8.5px;
+  color: var(--dd-text);
+}
+.dd-dist-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dd-dist-item i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--dd-tone);
+}
+.dd-day-dist-bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dd-soft-2);
+}
+.dd-day-dist-bar span {
+  display: block;
+  height: 100%;
+  background: var(--dd-tone);
+}
+.dd-day-dist-bar span + span {
+  border-left: 1.5px solid #fff;
+}
+.dd-day-tracker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+  font-size: 8.8px;
+  color: var(--dd-text);
+}
+.dd-tracker-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.dd-tracker-label {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dd-brand);
+}
+.dd-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.dd-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 550;
+}
+.dd-check i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  border: 1.25px solid #94a3b8;
+  background: #fff;
 }
 
 /* ------------------------------- ricettario ------------------------------- */
@@ -1131,6 +1281,23 @@
   .dd-meals-cols,
   .dd-recipes {
     grid-template-columns: 1fr 1fr;
+  }
+  .dd-day {
+    display: flex;
+    flex-direction: column;
+    min-height: 264mm;
+  }
+  .dd-day .dd-items {
+    font-size: 8.8pt;
+    line-height: 1.3;
+  }
+  .dd-day .dd-variant {
+    font-size: 8.2pt;
+    line-height: 1.3;
+  }
+  .dd-day-bottom {
+    margin-top: auto;
+    padding-top: 9px;
   }
   .dd-break {
     break-before: page;
