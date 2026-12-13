@@ -25,7 +25,7 @@ export function EnergyBalanceCard({ balance, source }: { balance: EnergyBalance;
   const good = balance.status === "maintenance" || balance.status === "deficit" || balance.status === "surplus"
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="grid size-9 place-items-center rounded-xl bg-warn/10 text-warn ring-1 ring-inset ring-warn/25">
           <Flame className="size-4" />
@@ -35,7 +35,7 @@ export function EnergyBalanceCard({ balance, source }: { balance: EnergyBalance;
           <p className="text-xs text-muted-foreground">Piano rispetto al fabbisogno stimato</p>
         </div>
       </div>
-      <div className="mt-5 flex items-end justify-between gap-3">
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-2">
         <p className="font-display text-3xl font-semibold tabular">
           {isNum(balance.delta) ? formatSigned(balance.delta, 0) : "—"}
           <span className="ml-1 text-sm font-medium text-muted-foreground">kcal/giorno</span>
@@ -94,7 +94,7 @@ export function MacroCard({
     { key: "fat", label: "Grassi", g: day.fat_g, t: targets.fat_g, pct: split.fat, color: F },
   ]
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="grid size-9 place-items-center rounded-xl bg-neon/10 text-neon ring-1 ring-inset ring-neon/25">
           <PieChart className="size-4" />

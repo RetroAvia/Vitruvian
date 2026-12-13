@@ -52,7 +52,7 @@ export function Topbar() {
             size="sm"
             onClick={openCommandPalette}
             aria-label="Cerca nell'app (Ctrl+K)"
-            className="text-muted-foreground"
+            className="size-9 rounded-xl px-0 text-muted-foreground sm:h-8 sm:w-auto sm:rounded-md sm:px-2.5"
           >
             <Search className="size-4" />
             <span className="hidden md:inline">Cerca…</span>
@@ -61,13 +61,14 @@ export function Topbar() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" aria-label="Azioni rapide">
+              <Button size="sm" aria-label="Azioni rapide" className="size-9 rounded-xl px-0 sm:h-8 sm:w-auto sm:rounded-md sm:px-3">
                 <Plus className="size-4" />
                 <span className="hidden sm:inline">Azioni rapide</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem
+                className="py-2.5 sm:py-1.5"
                 onSelect={() => {
                   useWorkoutSession.getState().start({ kind: "today" })
                 }}
@@ -75,26 +76,28 @@ export function Topbar() {
                 <Dumbbell className="size-4 text-neon" />
                 Avvia allenamento di oggi
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push("/checkin")}>
+              <DropdownMenuItem className="py-2.5 sm:py-1.5" onSelect={() => router.push("/checkin")}>
                 <CalendarHeart className="size-4 text-primary" />
                 Nuovo check-in
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push("/photos")}>
+              <DropdownMenuItem className="py-2.5 sm:py-1.5" onSelect={() => router.push("/photos")}>
                 <Camera className="size-4 text-primary" />
                 Aggiungi foto progressi
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push("/checkups?new=1")}>
+              <DropdownMenuItem className="py-2.5 sm:py-1.5" onSelect={() => router.push("/checkups?new=1")}>
                 <Plus className="size-4 text-primary" />
                 Nuova visita / misure
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push("/bridge")}>
+              <DropdownMenuItem className="py-2.5 sm:py-1.5" onSelect={() => router.push("/bridge")}>
                 <Sparkles className="size-4 text-neon" />
                 Importa con AI
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <ThemeToggle />
+          <span className="hidden sm:inline-flex">
+            <ThemeToggle />
+          </span>
           <UserMenu />
         </div>
       </div>

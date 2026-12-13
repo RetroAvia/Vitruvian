@@ -22,10 +22,13 @@ export function NetworkStatus() {
       void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()))
       return
     }
+    let regRef: ServiceWorkerRegistration | null = null
     const register = () => {
       navigator.serviceWorker
         .register("/sw.js", { scope: "/" })
         .then((reg) => {
+          regRef = reg
+          reg.update().catch(() => {})
           // prepara in cache le pagine principali, così l'app si apre anche senza rete
           // al massimo una volta ogni 12 ore (dati e batteria)
           const warm = () => {
@@ -36,7 +39,7 @@ export function NetworkStatus() {
             } catch {
               /* ignore */
             }
-            reg.active?.postMessage({ type: "warm", urls: ["/dashboard", "/training", "/body"] })
+            reg.active?.postMessage({ type: "warm", urls: ["/dashboard", "/training", "/nutrition", "/checkin", "/body"] })
           }
           if (reg.active) warm()
           else navigator.serviceWorker.ready.then(warm).catch(() => {})
@@ -45,10 +48,18 @@ export function NetworkStatus() {
           /* browser senza supporto o modalità privata: l'app funziona comunque online */
         })
     }
-    if (document.readyState === "complete") register()
-    else {
-      window.addEventListener("load", register, { once: true })
-      return () => window.removeEventListener("load", register)
+    const onVisible = () => {
+      if (document.visibilityState === "visible") regRef?.update().catch(() => {})
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    if (document.readyState === "complete") {
+      register()
+      return () => document.removeEventListener("visibilitychange", onVisible)
+    }
+    window.addEventListener("load", register, { once: true })
+    return () => {
+      window.removeEventListener("load", register)
+      document.removeEventListener("visibilitychange", onVisible)
     }
   }, [])
 

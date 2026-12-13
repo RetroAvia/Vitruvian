@@ -77,8 +77,98 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
   const ariaSort = (id: string) => (activeSortId === id ? (sort.dir === "asc" ? "ascending" : "descending") : "none")
 
   let prevBiaRow: Checkup | undefined
+  let prevBiaMobile: Checkup | undefined
   return (
-    <div className="overflow-x-auto">
+    <>
+      {/* Vista smartphone: card compatte e leggibili */}
+      <div className="space-y-2.5 p-3 md:hidden">
+        {sorted.map((row) => {
+          const protocolChanged = byDate && Boolean(row.protocol_id) && prevBiaMobile !== undefined && prevBiaMobile.protocol_id !== row.protocol_id
+          const newer = sort.dir === "desc" ? prevBiaMobile : row
+          if (row.protocol_id) prevBiaMobile = row
+
+          return (
+            <Fragment key={row.id}>
+              {protocolChanged && (
+                <div className="flex items-center gap-1.5 rounded-xl border border-bia/25 bg-bia/[0.06] px-3 py-1.5 text-[11px] font-medium text-bia">
+                  <Repeat className="size-3 shrink-0" />
+                  <span>Cambio strumento BIA ({newer?.protocol_name ?? "non specificato"})</span>
+                </div>
+              )}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onEdit(row)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault()
+                    onEdit(row)
+                  }
+                }}
+                className="surface-inset rounded-xl p-3.5 outline-none transition-colors active:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-semibold tabular">{formatDate(row.checkup_date, "medium")}</span>
+                    {row.protocol_name && (
+                      <span className="truncate rounded-full bg-bia/10 px-2 py-0.5 text-[10px] font-medium text-bia ring-1 ring-inset ring-bia/25">
+                        {row.protocol_name}
+                      </span>
+                    )}
+                  </div>
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="size-9 rounded-lg" aria-label="Azioni visita">
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem className="py-2.5" onSelect={() => onEdit(row)}>
+                          <Pencil /> Modifica
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="py-2.5" variant="destructive" onSelect={() => onDelete(row)}>
+                          <Trash2 /> Elimina
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-2">
+                  {columns.map((col) => {
+                    const v = col.get(row)
+                    const p = isNum(v) ? prevValue(row, col) : null
+                    const d = isNum(v) && isNum(p) ? v - p : null
+                    return (
+                      <div key={col.id} className="min-w-0 rounded-lg bg-background/40 px-2 py-1.5">
+                        <p className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">
+                          {col.label}
+                          {col.unit ? ` (${col.unit})` : ""}
+                        </p>
+                        <p className={cn("mt-0.5 font-display text-sm font-semibold tabular", v === null && "text-muted-foreground/50")}>
+                          {formatNumber(v, col.digits)}
+                        </p>
+                        {showDeltas && d !== null && (
+                          <DeltaPill
+                            value={d}
+                            digits={col.digits}
+                            polarity={col.polarity}
+                            className="mt-0.5 px-1.5 py-0 text-[10px] [&_svg]:size-3"
+                          />
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </Fragment>
+          )
+        })}
+      </div>
+
+      {/* Vista desktop / tablet: tabella completa */}
+      <div className="hidden overflow-x-auto md:block">
       <table className="w-full border-separate border-spacing-0 text-sm tabular">
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -188,6 +278,7 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   )
 }

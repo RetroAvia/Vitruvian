@@ -59,7 +59,7 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
   }
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="mb-4 flex items-center gap-2.5">
         <span className="grid size-9 place-items-center rounded-xl bg-neon/10 text-neon ring-1 ring-inset ring-neon/25">
           <Sparkles className="size-4" />
@@ -71,14 +71,14 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
       </div>
 
       <form onSubmit={submit} className="space-y-5">
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {DIMENSIONS.map((d) => (
             <div key={d.key} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-semibold">{d.label}</p>
                 <p className="text-[11px] text-muted-foreground">{d.hint}</p>
               </div>
-              <div className="flex gap-1.5" role="group" aria-label={d.label}>
+              <div className="grid grid-cols-5 gap-2 sm:flex sm:gap-1.5" role="group" aria-label={d.label}>
                 {[1, 2, 3, 4, 5].map((n) => {
                   const active = scores[d.key] === n
                   return (
@@ -88,7 +88,7 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
                       aria-pressed={active}
                       onClick={() => setScores((s) => ({ ...s, [d.key]: n }))}
                       className={cn(
-                        "grid size-9 place-items-center rounded-xl text-xs font-semibold ring-1 ring-inset transition-colors",
+                        "grid h-10 w-full place-items-center rounded-xl text-xs font-semibold ring-1 ring-inset transition-all active:scale-95 sm:size-9",
                         active ? "bg-neon text-background ring-neon" : "text-muted-foreground ring-border hover:bg-accent/50",
                       )}
                     >
@@ -103,7 +103,7 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
 
         <div className="space-y-2">
           <p className="text-xs font-semibold">Come descriveresti questo momento?</p>
-          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-3">
             {(Object.keys(MOOD_TREND_LABELS) as Array<WellbeingCheckin["mood_trend"]>).map((k) => (
               <button
                 key={k}
@@ -111,7 +111,7 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
                 aria-pressed={mood === k}
                 onClick={() => setMood(k)}
                 className={cn(
-                  "rounded-xl px-3 py-2 text-left text-xs font-medium ring-1 ring-inset transition-colors",
+                  "min-h-10 rounded-xl px-3 py-2 text-left text-xs font-medium ring-1 ring-inset transition-all active:scale-[0.98]",
                   mood === k ? "bg-neon/10 text-neon ring-neon/50" : "text-muted-foreground ring-border hover:text-foreground",
                 )}
               >
@@ -133,7 +133,7 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
                   aria-pressed={on}
                   onClick={() => setTags(on ? tags.filter((x) => x !== t) : [...tags, t])}
                   className={cn(
-                    "rounded-full px-3 py-1 text-xs ring-1 ring-inset transition-colors",
+                    "h-8 rounded-full px-3 text-xs ring-1 ring-inset transition-all active:scale-95",
                     on ? "bg-bia/15 text-bia ring-bia/40" : "text-muted-foreground ring-border hover:text-foreground",
                   )}
                 >
@@ -154,12 +154,12 @@ export function CheckinWizard({ onSaved }: { onSaved?: () => void }) {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Es. settimana di esami, poca fame a colazione, spalla un po' stanca..."
-            className="rounded-xl text-sm"
+            className="rounded-xl text-base sm:text-sm"
           />
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" className="rounded-xl" disabled={add.isPending}>
+          <Button type="submit" className="h-11 w-full rounded-xl sm:h-9 sm:w-auto" disabled={add.isPending}>
             {add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}
             Salva check-in
           </Button>

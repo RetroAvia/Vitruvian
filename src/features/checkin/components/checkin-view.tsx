@@ -126,12 +126,12 @@ export function CheckinView() {
         </div>
 
         {checkins.length > 0 && (
-          <GlassCard className="p-5">
+          <GlassCard className="p-4 sm:p-5">
             <h2 className="mb-3 text-sm font-semibold">Storico check-in</h2>
             <ul className="space-y-2">
               {checkins.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl surface-inset px-3.5 py-2.5 text-xs">
-                  <div className="min-w-0 space-y-0.5">
+                <li key={c.id} className="flex items-start justify-between gap-3 rounded-xl surface-inset px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="font-semibold">
                       {formatDate(c.checkin_date, "long")} · <span className="text-neon">{MOOD_TREND_LABELS[c.mood_trend]}</span>
                     </p>

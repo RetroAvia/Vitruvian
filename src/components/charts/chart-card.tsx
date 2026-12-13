@@ -19,7 +19,7 @@ interface ChartCardProps {
 
 export function ChartCard({ title, description, actions, legend, footer, className, info, id, children }: ChartCardProps) {
   return (
-    <GlassCard id={id} className={cn("flex flex-col scroll-mt-24 p-5 sm:p-6", className)}>
+    <GlassCard id={id} className={cn("flex flex-col scroll-mt-24 p-4 sm:p-6", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -64,7 +64,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border bg-background/40 p-0.5">
+    <div role="radiogroup" aria-label={label} className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-lg border bg-background/40 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -73,7 +73,7 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-8 shrink-0 rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7",
             value === o.value ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >

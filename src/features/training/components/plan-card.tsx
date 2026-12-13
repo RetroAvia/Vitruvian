@@ -56,16 +56,18 @@ export function PlanCard({
             {[GOAL_LABELS[p.goal] ?? p.goal, p.split, `${p.days_per_week ?? tree.days.length} giorni/settimana`, p.coach, p.valid_from ? `dal ${formatDate(p.valid_from, "medium")}` : null].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {plans.length > 1 && (
-            <NativeSelect aria-label="Scheda" value={selectedId} onChange={(e) => onSelect(e.target.value)} className="w-48">
-              {plans.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                  {x.is_active ? " (attiva)" : ""}
-                </option>
-              ))}
-            </NativeSelect>
+            <div className="w-full sm:w-52">
+              <NativeSelect aria-label="Scheda" value={selectedId} onChange={(e) => onSelect(e.target.value)} className="w-full">
+                {plans.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                    {x.is_active ? " (attiva)" : ""}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
           )}
           {!p.is_active && (
             <Button

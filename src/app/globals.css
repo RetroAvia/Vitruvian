@@ -238,12 +238,21 @@
   font-feature-settings: "tnum" 1, "zero" 1;
 }
 
+/* Barra di scorrimento orizzontale nascosta (strip di chip su mobile) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     color-scheme: dark;
+    overflow-x: clip;
     scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
   }
@@ -252,6 +261,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    overflow-x: clip;
   }
   h1, h2, h3 {
     @apply font-display tracking-tight;
@@ -423,11 +433,18 @@
    costerebbe GPU a ogni scroll). Dentro @layer utilities così le utility di override restano prioritarie. */
 @layer utilities {
   @media (max-width: 1023px), (hover: none) {
-    .glass, .glass-raised {
+    .glass {
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
-      background-color: color-mix(in oklab, var(--card) 96%, transparent);
-      box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
+      background-color: color-mix(in oklab, var(--card) 94%, transparent);
+      box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.045), 0 2px 10px -4px rgb(0 0 0 / 0.35);
+    }
+    .glass-raised {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: color-mix(in oklab, var(--card) 97%, transparent);
+      border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+      box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.07), 0 6px 20px -8px rgb(0 0 0 / 0.48);
     }
     .glass-strong {
       -webkit-backdrop-filter: blur(12px);
@@ -463,6 +480,6 @@
 /* Pillola "allenamento in corso": più spazio in fondo alle pagine su telefono */
 @media (max-width: 1023px) {
   html[data-workout-pill] #main {
-    padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
   }
 }

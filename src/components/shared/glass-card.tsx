@@ -8,7 +8,7 @@ export function GlassCard({ className, raised, ...props }: ComponentProps<"div">
 }
 
 export function GlassCardHeader({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("flex items-start justify-between gap-4 p-5 pb-0", className)} {...props} />
+  return <div className={cn("flex items-start justify-between gap-4 p-4 pb-0 sm:p-5 sm:pb-0", className)} {...props} />
 }
 
 export function GlassCardTitle({ className, ...props }: ComponentProps<"h3">) {
@@ -16,5 +16,5 @@ export function GlassCardTitle({ className, ...props }: ComponentProps<"h3">) {
 }
 
 export function GlassCardContent({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("p-5", className)} {...props} />
+  return <div className={cn("p-4 sm:p-5", className)} {...props} />
 }

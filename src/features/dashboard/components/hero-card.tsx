@@ -28,6 +28,7 @@ function firstName(user: SessionUser) {
 
 function Stat({
   label,
+  shortLabel,
   value,
   unit,
   digits,
@@ -36,6 +37,7 @@ function Stat({
   info,
 }: {
   label: string
+  shortLabel?: string
   value: number | null
   unit: string
   digits: number
@@ -48,8 +50,16 @@ function Stat({
   const Icon = flat ? Minus : (delta as number) > 0 ? ArrowUpRight : ArrowDownRight
   return (
     <div className="surface-inset rounded-xl p-2.5 sm:p-4">
-      <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground sm:gap-1.5 sm:text-[11px] sm:tracking-[0.12em]">
-        <span className="truncate">{label}</span> <InfoTip term={info} />
+      <p className="flex items-center gap-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground sm:gap-1.5 sm:text-[11px] sm:tracking-[0.12em]">
+        {shortLabel ? (
+          <>
+            <span className="truncate sm:hidden">{shortLabel}</span>
+            <span className="hidden truncate sm:inline">{label}</span>
+          </>
+        ) : (
+          <span className="truncate">{label}</span>
+        )}
+        <InfoTip term={info} />
       </p>
       <p className="mt-1.5 font-display text-lg font-semibold tabular sm:mt-2 sm:text-3xl">
         {formatNumber(value, digits)}
@@ -138,6 +148,7 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
             />
             <Stat
               label="Massa grassa"
+              shortLabel="Grasso"
               value={bia?.fat_mass_pct ?? null}
               unit="%"
               digits={1}
@@ -147,6 +158,7 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
             />
             <Stat
               label="Massa magra"
+              shortLabel="Magra"
               value={bia?.ffm_kg ?? null}
               unit="kg"
               digits={1}

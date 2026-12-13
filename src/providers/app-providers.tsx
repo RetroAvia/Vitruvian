@@ -37,7 +37,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={150}>
           {children}
-          <Toaster position="top-center" richColors closeButton />
+          <Toaster
+            position="top-center"
+            richColors
+            closeButton
+            offset={{ top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
+            mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)", left: "12px", right: "12px" }}
+          />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

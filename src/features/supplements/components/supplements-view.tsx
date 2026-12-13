@@ -167,7 +167,7 @@ export function SupplementsView() {
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         {/* Checklist di oggi */}
-        <GlassCard raised className="p-5">
+        <GlassCard raised className="p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold">Oggi</h2>
@@ -194,7 +194,7 @@ export function SupplementsView() {
                             onClick={() => onToggle(s)}
                             aria-pressed={done}
                             className={cn(
-                              "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex min-h-[56px] w-full items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.99] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               done ? "border-gain/30 bg-gain/[0.07]" : "surface-inset hover:border-neon/30",
                             )}
                           >

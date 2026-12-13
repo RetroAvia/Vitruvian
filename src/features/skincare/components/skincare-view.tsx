@@ -250,16 +250,17 @@ export function SkincareView() {
     <>
       {header}
       <div className="space-y-6">
-        <GlassCard className="p-5">
+        <GlassCard className="p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-semibold">Check di oggi</h2>
               <p className="text-xs text-muted-foreground">Segna aderenza mattina/sera e risposta della pelle.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 size="sm"
+                className="h-10 rounded-xl sm:h-8 sm:rounded-md"
                 variant={amDone ? "default" : "outline"}
                 onClick={() => {
                   const next = !amDone
@@ -268,11 +269,12 @@ export function SkincareView() {
                 }}
               >
                 <Sun className="size-4" />
-                {amDone ? "Mattina completata" : "Segna Mattina"}
+                {amDone ? "Mattina OK" : "Mattina"}
               </Button>
               <Button
                 type="button"
                 size="sm"
+                className="h-10 rounded-xl sm:h-8 sm:rounded-md"
                 variant={pmDone ? "default" : "outline"}
                 onClick={() => {
                   const next = !pmDone
@@ -281,7 +283,7 @@ export function SkincareView() {
                 }}
               >
                 <Moon className="size-4" />
-                {pmDone ? "Sera completata" : "Segna Sera"}
+                {pmDone ? "Sera OK" : "Sera"}
               </Button>
             </div>
           </div>
@@ -344,7 +346,7 @@ export function SkincareView() {
           </div>
         </GlassCard>
 
-        <GlassCard className="p-5">
+        <GlassCard className="p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-4 text-primary" />
             <h2 className="font-display text-lg font-semibold">Analisi Attivi, SPF & Scadenze PAO</h2>

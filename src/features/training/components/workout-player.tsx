@@ -704,10 +704,19 @@ export function WorkoutPlayer({
   // il risultato di un salvataggio concluso a registro chiuso non deve ricomparire
   const openRef = useRef(open)
   openRef.current = open
+  const pillsRef = useRef<HTMLDivElement | null>(null)
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => {
     if (advanceTimer.current) clearTimeout(advanceTimer.current)
   }, [])
+
+  // centra automaticamente la pillola dell'esercizio attivo nello scroll orizzontale su telefono
+  const currentExIdx = draft?.current ?? -1
+  useEffect(() => {
+    if (currentExIdx < 0 || !pillsRef.current) return
+    const el = pillsRef.current.querySelector<HTMLElement>(`[data-ex-pill="${currentExIdx}"]`)
+    el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
+  }, [currentExIdx])
 
   const update = (fn: (d: Draft) => Draft) => setDraft((d) => (d ? fn(d) : d))
   const updateEx = (key: string, fn: (e: PExercise) => PExercise) => update((d) => ({ ...d, exercises: d.exercises.map((e) => (e.key === key ? fn(e) : e)) }))
@@ -996,8 +1005,8 @@ export function WorkoutPlayer({
 
   const showRpe = Boolean(draft?.showRpe)
   const gridCols = showRpe
-    ? "grid-cols-[22px_minmax(52px,1fr)_56px_48px_42px_42px]"
-    : "grid-cols-[24px_minmax(0,1fr)_68px_58px_44px]"
+    ? "grid-cols-[20px_minmax(0,1fr)_56px_48px_42px_42px] sm:grid-cols-[26px_minmax(0,1fr)_76px_64px_56px_48px]"
+    : "grid-cols-[24px_minmax(0,1fr)_66px_58px_44px] sm:grid-cols-[28px_minmax(0,1fr)_84px_72px_48px]"
   const types = ex?.sets.map((s) => s.type) ?? []
   const activeSet = ex?.sets.findIndex((s) => !s.done) ?? -1
 
@@ -1142,8 +1151,8 @@ export function WorkoutPlayer({
           ) : (
             <>
               {/* Barra superiore */}
-              <header className="border-b px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pt-4">
-                <div className="flex items-center gap-3">
+              <header className="border-b px-3 pb-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:px-4 sm:pb-3 sm:pt-4">
+                <div className="flex items-center gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => (saving ? undefined : draft.id ? onOpenChange(false) : setAsk("close"))}
@@ -1182,35 +1191,36 @@ export function WorkoutPlayer({
                     }}
                     title="Segna questa sessione come scarico (non abbassa progressi, 1RM o streak)"
                     className={cn(
-                      "inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium transition-colors",
+                      "inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border px-2 text-[11px] font-medium transition-colors sm:px-2.5 sm:text-xs",
                       draft.isDeload
                         ? "border-bia/50 bg-bia/15 text-bia"
                         : "border-border text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <BatteryCharging className="size-3.5" />
-                    <span className="hidden sm:inline">Scarico</span>
+                    <span>Scarico</span>
                   </button>
-                  <Button className="rounded-xl" onClick={requestFinish} disabled={saving}>
+                  <Button className="h-9 rounded-xl px-3 sm:px-4" onClick={requestFinish} disabled={saving}>
                     {saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}
                     {draft.id ? "Salva" : "Fine"}
                   </Button>
                 </div>
-                <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
+                <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-muted sm:mt-3">
                   <div className="h-full rounded-full bg-neon transition-[width] duration-500" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
                 </div>
                 {/* Esercizi */}
-                <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+                <div ref={pillsRef} className="no-scrollbar -mx-3 mt-2.5 flex gap-1.5 overflow-x-auto px-3 sm:-mx-4 sm:mt-3 sm:px-4">
                   {draft.exercises.map((e, i) => {
                     const d = e.sets.filter((s) => s.done).length
                     const complete = e.cardio ? Boolean(e.minutes) : d === e.sets.length && d > 0
                     return (
                       <button
                         key={e.key}
+                        data-ex-pill={i}
                         type="button"
                         onClick={() => go(i)}
                         className={cn(
-                          "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+                          "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors active:scale-95",
                           i === draft.current ? "border-neon/50 bg-neon/10 text-neon" : complete ? "border-gain/30 text-gain" : "text-muted-foreground",
                         )}
                       >
@@ -1229,7 +1239,7 @@ export function WorkoutPlayer({
               </header>
 
               {/* Esercizio corrente */}
-              <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+              <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4">
                 {!ex ? (
                   <div className="grid h-full place-items-center text-center">
                     <div>
@@ -1240,18 +1250,18 @@ export function WorkoutPlayer({
                     </div>
                   </div>
                 ) : (
-                  <div key={ex.key} className="animate-page-in space-y-3 sm:space-y-4">
-                    <div className="flex gap-4">
-                      <div className="h-28 w-14 shrink-0 rounded-2xl bg-accent/30 p-1.5">
+                  <div key={ex.key} className="animate-page-in space-y-2.5 sm:space-y-4">
+                    <div className="flex gap-3 sm:gap-4">
+                      <div className="h-20 w-11 shrink-0 rounded-xl bg-accent/30 p-1 sm:h-28 sm:w-14 sm:rounded-2xl sm:p-1.5">
                         <MuscleFigure primary={ex.primary} secondary={ex.secondary} figure={figure} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h2 className="text-lg font-semibold leading-tight"><Emoji e={exerciseEmoji(ex.code, ex.name, { muscle_primary: ex.primary, pattern: ex.cardio ? "cardio" : undefined })} className="mr-1" />{ex.name}</h2>
+                        <h2 className="text-base font-semibold leading-tight sm:text-lg"><Emoji e={exerciseEmoji(ex.code, ex.name, { muscle_primary: ex.primary, pattern: ex.cardio ? "cardio" : undefined })} className="mr-1" />{ex.name}</h2>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {ex.primary ? MUSCLES[ex.primary] : ex.cardio ? "Cardio" : "Esercizio personale"}
                           {ex.secondary.length > 0 && ` · ${ex.secondary.map((m) => MUSCLES[m].toLowerCase()).join(", ")}`}
                         </p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-2">
                           {ex.technique !== "straight" && (
                             <span className="rounded-full bg-bia/15 px-2 py-0.5 text-[11px] font-medium text-bia" title={TECHNIQUES[ex.technique].description}>
                               {TECHNIQUES[ex.technique].label}
@@ -1383,7 +1393,7 @@ export function WorkoutPlayer({
                       <div>
                         <div className={cn("grid items-center gap-1.5 px-1 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground", gridCols)}>
                           <span className="text-center">#</span>
-                          <span>Precedente</span>
+                          <span className="truncate">{showRpe ? "Prec." : "Precedente"}</span>
                           <span className="text-center">kg</span>
                           <span className="text-center">rip.</span>
                           {showRpe && <span className="text-center">RPE</span>}
@@ -1442,6 +1452,7 @@ export function WorkoutPlayer({
                                   inputMode="decimal"
                                   placeholder={prev?.[1] ? num(prev[1]) : "0"}
                                   value={s.weight}
+                                  onFocus={(e) => e.currentTarget.select()}
                                   onChange={(e) => updateSet(ex.key, i, { weight: e.target.value })}
                                   className="h-11 rounded-xl px-1 text-center text-base font-medium tabular"
                                 />
@@ -1450,16 +1461,17 @@ export function WorkoutPlayer({
                                   inputMode="numeric"
                                   placeholder={repsPh}
                                   value={s.reps}
+                                  onFocus={(e) => e.currentTarget.select()}
                                   onChange={(e) => updateSet(ex.key, i, { reps: e.target.value.replace(/[^\d]/g, "") })}
                                   className={cn("h-11 rounded-xl px-1 text-center text-base font-medium tabular", repsPh.length >= 4 && "placeholder:text-xs")}
                                 />
-                                {showRpe && <Input aria-label={`${s.label}: RPE`} inputMode="decimal" placeholder="–" value={s.rpe} onChange={(e) => updateSet(ex.key, i, { rpe: e.target.value })} className="h-11 rounded-xl px-1 text-center tabular" />}
+                                {showRpe && <Input aria-label={`${s.label}: RPE`} inputMode="decimal" placeholder="–" value={s.rpe} onFocus={(e) => e.currentTarget.select()} onChange={(e) => updateSet(ex.key, i, { rpe: e.target.value })} className="h-11 rounded-xl px-1 text-center tabular" />}
                                 <button
                                   type="button"
                                   aria-pressed={s.done}
                                   aria-label={`${s.label} completata`}
                                   onClick={() => toggleSet(ex, i)}
-                                  className={cn("grid h-11 place-items-center rounded-xl ring-1 ring-inset transition-colors", s.done ? "bg-gain text-background ring-gain" : active ? "ring-neon/50 text-neon" : "ring-border hover:ring-neon/40")}
+                                  className={cn("grid h-11 place-items-center rounded-xl ring-1 ring-inset transition-all active:scale-95", s.done ? "bg-gain text-background ring-gain" : active ? "ring-neon/50 text-neon" : "ring-border hover:ring-neon/40")}
                                 >
                                   {s.done ? <Check className="animate-pop size-5" strokeWidth={3} /> : <Check className="size-4 opacity-30" />}
                                 </button>
@@ -1696,7 +1708,8 @@ function ResultScreen({
   const manualText = `${result.activityLabel} · Inizio ${result.startedAtLabel} · Durata ${result.durationMin} min · ~${result.kcal ?? 0} kcal`
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center sm:gap-5 sm:p-6">
+    <div className="flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:p-6">
+      <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-4 text-center sm:gap-5">
       <div className={cn("relative grid size-20 place-items-center rounded-full ring-1 sm:size-24", result.isDeload ? "bg-bia/10 ring-bia/30" : "bg-gain/10 ring-gain/30")}>
         <span className={cn("animate-ring-burst absolute inset-0 rounded-full ring-2", result.isDeload ? "ring-bia" : "ring-gain")} aria-hidden />
         {result.isDeload ? <BatteryCharging className="size-9 text-bia sm:size-10" /> : result.prs.length ? <Trophy className="size-9 text-warn sm:size-10" /> : <Check className="size-9 text-gain sm:size-10" />}
@@ -1858,6 +1871,7 @@ function ResultScreen({
           </Button>
         )}
       </div>
+      </div>
     </div>
   )
 }
@@ -1939,23 +1953,23 @@ function ConfirmSheet({
 function LastTime({ last, onCopy }: { last: LastPerformance; onCopy: () => void }) {
   const all = [...(last.warmups ?? []), ...last.sets]
   return (
-    <div className="surface-inset rounded-xl p-3">
+    <div className="surface-inset rounded-xl p-2.5 sm:p-3">
       <div className="flex items-center gap-2">
         <History className="size-4 shrink-0 text-neon" />
         <p className="min-w-0 flex-1 text-xs">
           <span className="font-semibold">Ultima volta{last.fromSamePlan ? " (questa scheda)" : ""}</span>
           <span className="text-muted-foreground"> · {relativeDay(last.date)}</span>
         </p>
-        <button type="button" onClick={onCopy} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-neon hover:bg-neon/10">
+        <button type="button" onClick={onCopy} className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-neon/10 px-2.5 text-[11px] font-medium text-neon transition-transform hover:bg-neon/15 active:scale-95">
           <Copy className="size-3.5" /> Usa questi
         </button>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
         {all.map((s, i) => (
           <span
             key={i}
             className={cn(
-              "rounded-lg px-2 py-1 text-sm font-medium tabular ring-1 ring-inset",
+              "shrink-0 rounded-lg px-2 py-1 text-xs font-medium tabular ring-1 ring-inset sm:text-sm",
               s[3] === 1 ? "text-warn/90 ring-warn/25" : s[3] === 2 || s[3] === 3 ? "text-bia ring-bia/25" : "bg-background/40 ring-border",
             )}
           >
@@ -1991,7 +2005,7 @@ function BestInPlanCard({
   if (!headline) return null
   const sessionSets = best.sessionSets ?? []
   return (
-    <div className="rounded-xl border border-warn/25 bg-warn/[0.06] p-3 text-xs">
+    <div className="rounded-xl border border-warn/25 bg-warn/[0.06] p-2.5 text-xs sm:p-3">
       <div className="flex items-center gap-2">
         <Trophy className="size-4 shrink-0 text-warn" />
         <p className="min-w-0 flex-1">
@@ -2002,7 +2016,7 @@ function BestInPlanCard({
           <button
             type="button"
             onClick={onCopyBestSession}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-warn hover:bg-warn/15"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-warn/15 px-2.5 text-[11px] font-medium text-warn transition-transform hover:bg-warn/25 active:scale-95"
             title={sessionSets.length > 1 ? "Replica tutte le serie della sessione migliore" : "Copia peso e ripetizioni nella serie attiva"}
           >
             <Copy className="size-3.5" /> Replica
@@ -2024,7 +2038,7 @@ function BestInPlanCard({
         )}
       </div>
       {sessionSets.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
           {sessionSets.map((s, idx) => {
             const isWin = best.setNumber === idx + 1
             return (
@@ -2034,7 +2048,7 @@ function BestInPlanCard({
                 onClick={() => onCopyBestSet(s[1], s[0])}
                 title="Tocca per copiare questa serie nella serie attiva"
                 className={cn(
-                  "rounded-lg px-2 py-1 text-xs font-medium tabular ring-1 ring-inset transition-colors",
+                  "shrink-0 rounded-lg px-2 py-1 text-xs font-medium tabular ring-1 ring-inset transition-all active:scale-95",
                   isWin
                     ? "bg-warn/15 text-foreground ring-warn/50 hover:bg-warn/25"
                     : "bg-background/40 text-muted-foreground ring-border hover:text-foreground hover:ring-warn/40",
@@ -2084,7 +2098,7 @@ function CoachProgressionCard({
           : "text-neon"
 
   return (
-    <div className={cn("space-y-2 rounded-xl p-3 text-xs ring-1 ring-inset", tone)}>
+    <div className={cn("space-y-1.5 rounded-xl p-2.5 text-xs ring-1 ring-inset sm:space-y-2 sm:p-3", tone)}>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5">
           <Icon className={cn("size-3.5 shrink-0", iconCls)} />
@@ -2100,7 +2114,7 @@ function CoachProgressionCard({
           <button
             type="button"
             onClick={onApply}
-            className="inline-flex items-center gap-1 rounded-lg bg-background/70 px-2.5 py-1 text-[11px] font-medium text-neon ring-1 ring-inset ring-neon/30 hover:bg-neon/10"
+            className="inline-flex h-7 items-center gap-1 rounded-lg bg-background/70 px-2.5 text-[11px] font-medium text-neon ring-1 ring-inset ring-neon/30 transition-transform hover:bg-neon/10 active:scale-95"
           >
             {progression.actionLabel}
           </button>

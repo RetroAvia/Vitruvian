@@ -187,22 +187,24 @@ export function NutritionView() {
         <GlassCard className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             {plans.length > 1 ? (
-              <NativeSelect
-                aria-label="Piano"
-                value={plan.id}
-                onChange={(e) => {
-                  setSelectedPlan(e.target.value)
-                  setDayChoice(null)
-                }}
-                className="h-9 w-64 rounded-lg"
-              >
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.is_active ? " (attivo)" : ""}
-                  </option>
-                ))}
-              </NativeSelect>
+              <div className="w-full sm:w-64">
+                <NativeSelect
+                  aria-label="Piano"
+                  value={plan.id}
+                  onChange={(e) => {
+                    setSelectedPlan(e.target.value)
+                    setDayChoice(null)
+                  }}
+                  className="h-9 w-full rounded-lg"
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.is_active ? " (attivo)" : ""}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
             ) : (
               <p className="text-sm font-semibold">{plan.name}</p>
             )}
@@ -217,11 +219,6 @@ export function NutritionView() {
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm" className="rounded-lg">
-              <Link href={`/nutrition/pdf?plan=${plan.id}`}>
-                <FileText className="size-3.5" /> Esporta PDF
-              </Link>
-            </Button>
             {!plan.is_active && (
               <Button
                 variant="outline"
@@ -248,7 +245,7 @@ export function NutritionView() {
 
         {/* Giorni del piano */}
         {tree.days.length > 1 && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Giorno del piano">
+          <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0" role="group" aria-label="Giorno del piano">
             {tree.days.map((d) => (
               <button
                 key={d.id}
@@ -256,7 +253,7 @@ export function NutritionView() {
                 aria-pressed={day.id === d.id}
                 onClick={() => setDayChoice(d.id)}
                 className={cn(
-                  "h-8 rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-9 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors outline-none active:scale-95 focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
                   day.id === d.id ? "border-neon/40 bg-neon/10 text-neon" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -300,7 +297,7 @@ export function NutritionView() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          <GlassCard className="p-5">
+          <GlassCard className="p-4 sm:p-5">
             <h2 className="text-sm font-semibold">Osservazioni sul piano</h2>
             <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Incrocio tra dieta, fabbisogno e andamento della composizione</p>
             <InsightList insights={analysis.insights} />

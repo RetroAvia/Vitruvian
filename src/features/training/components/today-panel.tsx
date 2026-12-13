@@ -116,7 +116,7 @@ export function TodayPanel({
                         })
                   const top = last?.sets[0]
                   return (
-                    <li key={e.id} className="flex items-center gap-2.5 px-2.5 py-2">
+                    <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5">
                       <span className="w-4 shrink-0 text-center text-[11px] text-muted-foreground tabular">{i + 1}</span>
                       <span className="h-8 w-4 shrink-0">
                         <MuscleFigure primary={r.primary} secondary={r.secondary} figure={figure} />
@@ -161,9 +161,16 @@ export function TodayPanel({
           ) : (
             <ul className="space-y-1.5">
               {workouts.slice(0, 4).map((w) => (
-                <li key={w.id} className="flex items-center gap-3 rounded-xl surface-inset px-3 py-2">
+                <li key={w.id} className="flex items-center gap-2.5 rounded-xl surface-inset px-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{w.title}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-medium">{w.title}</p>
+                      {w.is_deload && (
+                        <span className="shrink-0 rounded-full bg-bia/15 px-1.5 py-0.5 text-[10px] font-medium text-bia">
+                          Scarico
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-muted-foreground tabular">
                       {relativeDay(w.workout_date)} · {w.total_sets} serie
                       {w.total_volume ? ` · ${formatNumber(Number(w.total_volume) / 1000, 1)} t` : ""}

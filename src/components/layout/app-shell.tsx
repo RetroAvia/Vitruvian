@@ -50,7 +50,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         <Topbar />
         <main
           id="main"
-          className="mx-auto w-full max-w-[1400px] flex-1 px-3.5 pb-[calc(6.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-10 lg:pb-14 lg:pt-8"
+          className="mx-auto w-full max-w-[1400px] flex-1 px-3 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-3.5 sm:px-6 sm:pt-6 lg:px-10 lg:pb-14 lg:pt-8"
         >
           {ready ? children : <PageFallback />}
         </main>

@@ -80,8 +80,8 @@ export const RestTimer = memo(function RestTimer({ rest, onChange, onDone }: { r
   const pct = rest.total > 0 ? left / rest.total : 0
 
   return (
-    <div className="animate-sheet-up flex items-center gap-4 rounded-2xl border border-neon/30 bg-popover/95 p-3 shadow-[var(--shadow-raised)] backdrop-blur" role="timer" aria-live="polite">
-      <div className="relative grid size-16 shrink-0 place-items-center">
+    <div className="animate-sheet-up flex items-center gap-3 rounded-2xl border border-neon/30 bg-popover/95 p-2.5 shadow-[var(--shadow-raised)] backdrop-blur sm:gap-4 sm:p-3" role="timer" aria-live="polite">
+      <div className="relative grid size-14 shrink-0 place-items-center sm:size-16">
         <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden>
           <circle cx="32" cy="32" r={r} fill="none" stroke="var(--muted)" strokeWidth="5" />
           <circle
@@ -97,20 +97,35 @@ export const RestTimer = memo(function RestTimer({ rest, onChange, onDone }: { r
             style={{ transition: "stroke-dashoffset 0.5s linear" }}
           />
         </svg>
-        <span className="relative font-display text-base font-semibold tabular">{fmt(left)}</span>
+        <span className="relative font-display text-sm font-semibold tabular sm:text-base">{fmt(left)}</span>
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{left === 0 ? "Si riparte!" : "Recupero"}</p>
         <p className="truncate text-xs text-muted-foreground">{rest.label}</p>
       </div>
       <div className="flex shrink-0 gap-1">
-        <button type="button" aria-label="Togli 15 secondi" onClick={() => onChange({ ...rest, until: Math.max(Date.now(), rest.until - 15_000) })} className="grid size-10 place-items-center rounded-xl border text-muted-foreground hover:text-foreground">
-          <Minus className="size-4" />
+        <button
+          type="button"
+          aria-label="Togli 15 secondi"
+          onClick={() => onChange({ ...rest, until: Math.max(Date.now(), rest.until - 15_000) })}
+          className="grid h-10 min-w-11 place-items-center rounded-xl border px-2 text-xs font-semibold tabular text-muted-foreground transition-transform hover:text-foreground active:scale-95"
+        >
+          −15
         </button>
-        <button type="button" aria-label="Aggiungi 15 secondi" onClick={() => onChange({ ...rest, until: rest.until + 15_000, total: rest.total + 15 })} className="grid size-10 place-items-center rounded-xl border text-muted-foreground hover:text-foreground">
-          <Plus className="size-4" />
+        <button
+          type="button"
+          aria-label="Aggiungi 15 secondi"
+          onClick={() => onChange({ ...rest, until: rest.until + 15_000, total: rest.total + 15 })}
+          className="grid h-10 min-w-11 place-items-center rounded-xl border px-2 text-xs font-semibold tabular text-muted-foreground transition-transform hover:text-foreground active:scale-95"
+        >
+          +15
         </button>
-        <button type="button" aria-label="Salta il recupero" onClick={() => onChange(null)} className="grid size-10 place-items-center rounded-xl bg-neon/15 text-neon">
+        <button
+          type="button"
+          aria-label="Salta il recupero"
+          onClick={() => onChange(null)}
+          className="grid size-10 place-items-center rounded-xl bg-neon/15 text-neon transition-transform active:scale-95"
+        >
           <SkipForward className="size-4" />
         </button>
       </div>

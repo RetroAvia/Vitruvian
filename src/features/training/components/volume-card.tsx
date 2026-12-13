@@ -25,7 +25,7 @@ export function VolumeCard({ plan, logged }: { plan: PlanVolume | null; logged: 
   )
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">Volume settimanale per muscolo</h3>
@@ -66,7 +66,7 @@ function Bar({ muscle, value, other, otherLabel }: { muscle: Muscle; value: numb
   const pct = (x: number) => `${Math.min(x / MAX, 1) * 100}%`
   const tone = value < VOLUME_ZONES.low ? "bg-warn" : value > VOLUME_ZONES.high ? "bg-danger" : value >= VOLUME_ZONES.optimalMin ? "bg-gain" : "bg-neon"
   return (
-    <div className="grid grid-cols-[120px_1fr_44px] items-center gap-3 text-xs sm:grid-cols-[150px_1fr_48px]">
+    <div className="grid grid-cols-[100px_1fr_36px] items-center gap-2 text-xs sm:grid-cols-[150px_1fr_48px] sm:gap-3">
       <span className="truncate text-muted-foreground">{MUSCLES[muscle]}</span>
       <div className="relative h-3 rounded-full bg-muted/60" title={other !== null ? `${formatNumber(other, 1)} ${otherLabel}` : undefined}>
         <div className="absolute inset-y-0 rounded-full bg-gain/15 ring-1 ring-inset ring-gain/25" style={{ left: pct(VOLUME_ZONES.optimalMin), width: `calc(${pct(VOLUME_ZONES.optimalMax)} - ${pct(VOLUME_ZONES.optimalMin)})` }} />

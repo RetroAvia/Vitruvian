@@ -32,7 +32,7 @@ export function ActivityHeatmap({ workouts }: { workouts: WorkoutSummary[] }) {
   const total = [...cal.values()].length
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold">Ultimi 6 mesi</h3>
         <span className="text-xs text-muted-foreground">{total} giorni di allenamento</span>
@@ -99,7 +99,7 @@ export function HistoryCard({
   }
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">Storico sessioni</h3>
@@ -120,12 +120,11 @@ export function HistoryCard({
             return (
               <li key={w.id} className="surface-inset overflow-hidden rounded-xl">
                 <div className="flex items-center gap-1 pr-2">
-                  <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : w.id)} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                  <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : w.id)} className="flex min-w-0 flex-1 items-center gap-2.5 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3">
                     <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300", isOpen && "rotate-180")} />
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1.5 truncate text-sm font-medium">
-                        <span className="truncate">{w.title}</span>
-                        <span className="shrink-0 font-normal text-muted-foreground">· {formatDate(w.workout_date, "medium")}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-medium">{w.title}</span>
                         {isDeloadWorkout(w, periods) && (
                           <span className="inline-flex shrink-0 items-center rounded-full bg-bia/15 px-1.5 py-0.5 text-[10px] font-medium text-bia">
                             Scarico
@@ -137,18 +136,18 @@ export function HistoryCard({
                           </span>
                         )}
                       </span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
-                        {[`${w.summary.length} esercizi`, `${w.total_sets} serie`, Number(w.total_volume) > 0 ? `${formatNumber(Number(w.total_volume) / 1000, 1)} t` : null, w.duration_min ? `${w.duration_min} min` : null, w.session_rpe ? `RPE ${formatNumber(w.session_rpe, 1)}` : null]
+                      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground tabular">
+                        {[formatDate(w.workout_date, "medium"), `${w.summary.length} es.`, `${w.total_sets} serie`, Number(w.total_volume) > 0 ? `${formatNumber(Number(w.total_volume) / 1000, 1)} t` : null, w.duration_min ? `${w.duration_min} min` : null, w.session_rpe ? `RPE ${formatNumber(w.session_rpe, 1)}` : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
                     </span>
                   </button>
-                  <Button variant="ghost" size="icon" className="size-8 rounded-lg" aria-label="Modifica sessione" onClick={() => onEdit(w)}>
-                    <Pencil className="size-3.5" />
+                  <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-lg" aria-label="Modifica sessione" onClick={() => onEdit(w)}>
+                    <Pencil className="size-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="size-8 rounded-lg text-danger hover:text-danger" aria-label="Elimina sessione" onClick={() => setToDelete(w)}>
-                    <Trash2 className="size-3.5" />
+                  <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-lg text-danger hover:text-danger" aria-label="Elimina sessione" onClick={() => setToDelete(w)}>
+                    <Trash2 className="size-4" />
                   </Button>
                 </div>
                 {isOpen && <WorkoutDetail workout={w} />}
@@ -202,15 +201,15 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
 
   return (
     <div className="animate-page-in border-t px-3 py-2 text-xs">
-      <ul className="space-y-1.5">
+      <ul className="space-y-2">
         {ex.map((e, i) => (
-          <li key={`${e.c}-${i}`} className="flex justify-between gap-3">
-            <span className="truncate"><Emoji e={exerciseEmoji(e.c, e.n)} className="mr-1" />{e.n}</span>
-            <span className="text-right tabular text-muted-foreground">
+          <li key={`${e.c}-${i}`} className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+            <span className="truncate font-medium"><Emoji e={exerciseEmoji(e.c, e.n)} className="mr-1" />{e.n}</span>
+            <span className="tabular text-muted-foreground sm:text-right">
               {e.m
                 ? `${formatNumber(e.m, 0)} min`
                 : (e.s ?? []).map((s, j) => (
-                    <span key={j} className={cn("ml-1.5 inline-block", s[3] === 1 && "text-warn/80", s[3] >= 2 && "text-bia")} title={SET_TYPE_LABELS[s[3]]}>
+                    <span key={j} className={cn("mr-1.5 inline-block sm:ml-1.5 sm:mr-0", s[3] === 1 && "text-warn/80", s[3] >= 2 && "text-bia")} title={SET_TYPE_LABELS[s[3]]}>
                       {s[1] ? `${formatNumber(s[1], 1)}×` : ""}
                       {s[0]}
                     </span>

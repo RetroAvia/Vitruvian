@@ -145,10 +145,10 @@ export function BodyView() {
         </GlassCard>
 
         {/* Centro: corpo */}
-        <GlassCard raised className="order-1 flex flex-col p-3 sm:p-4 lg:order-2">
+        <GlassCard raised className="order-1 flex flex-col p-3.5 sm:p-4 lg:order-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented<BodyMapMode> label="Cosa mostrare" value={mode} onChange={(m) => { setMode(m); setSelected(null) }} options={MODES} />
-            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setView((v) => (v === "front" ? "back" : "front"))}>
+            <Button variant="outline" size="sm" className="h-8 rounded-lg" onClick={() => setView((v) => (v === "front" ? "back" : "front"))}>
               <RotateCw className="size-3.5" /> {view === "front" ? "Retro" : "Fronte"}
             </Button>
           </div>

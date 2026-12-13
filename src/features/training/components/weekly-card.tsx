@@ -97,11 +97,11 @@ export function WeeklySummaryCard({ className }: { className?: string }) {
         })}
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className="surface-inset rounded-xl px-2 py-2 text-center">
-            <p className="font-display text-base font-semibold tabular">{t.value}</p>
-            <p className="text-[10px] text-muted-foreground">{t.label}</p>
+          <div key={t.label} className="surface-inset rounded-xl px-3 py-2.5 text-center sm:px-2 sm:py-2">
+            <p className="font-display text-lg font-semibold tabular sm:text-base">{t.value}</p>
+            <p className="text-[10.5px] text-muted-foreground sm:text-[10px]">{t.label}</p>
             <div className="h-3.5">{t.delta}</div>
           </div>
         ))}

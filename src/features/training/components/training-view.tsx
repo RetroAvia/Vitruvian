@@ -101,7 +101,7 @@ export function TrainingView() {
   )
 
   const tabs = (
-    <div role="tablist" aria-label="Sezioni allenamento" className="mb-6 grid grid-cols-5 gap-1 rounded-2xl border bg-card/40 p-1 sm:inline-grid sm:w-auto sm:grid-flow-col sm:auto-cols-max">
+    <div role="tablist" aria-label="Sezioni allenamento" className="no-scrollbar mb-4 grid grid-cols-5 gap-1 rounded-2xl border bg-card/40 p-1 sm:mb-6 sm:inline-grid sm:w-auto sm:grid-flow-col sm:auto-cols-max">
       {TABS.map((t) => {
         const Icon = t.icon
         const active = tab === t.id
@@ -113,12 +113,12 @@ export function TrainingView() {
             aria-selected={active}
             onClick={() => selectTab(t.id)}
             className={cn(
-              "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-[11px] font-medium transition-colors sm:flex-row sm:gap-2 sm:px-4 sm:text-sm",
+              "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2.5 text-[10.5px] font-medium transition-all active:scale-95 sm:flex-row sm:gap-2 sm:px-4 sm:py-2 sm:text-sm",
               active ? "bg-neon/12 text-neon ring-1 ring-inset ring-neon/30" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
             )}
           >
             <Icon className="size-4 shrink-0" />
-            <span className="truncate">{t.label}</span>
+            <span className="max-w-full truncate">{t.label}</span>
           </button>
         )
       })}

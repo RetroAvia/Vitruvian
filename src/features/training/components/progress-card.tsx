@@ -111,7 +111,7 @@ export function ProgressCard({
   }
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">Progressione & Obiettivi 1RM</h3>
@@ -119,7 +119,7 @@ export function ProgressCard({
             Massimale stimato (Epley) · tocca un esercizio per aprire il grafico storico
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           {planId && workouts && (
             <div className="flex rounded-xl border p-0.5 text-xs">
               <button

@@ -63,7 +63,7 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
   const done = day.meals.filter((m) => dayLogs.get(m.id) === "done").length
 
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Checklist pasti</h2>
@@ -71,17 +71,17 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
             {done}/{day.meals.length} pasti completati · {day.label}
           </p>
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="size-8 rounded-lg" aria-label="Giorno precedente" disabled={Boolean(minDate && date <= minDate)} onClick={() => onDateChange(shiftISO(date, -1))}>
+        <div className="surface-inset flex w-full items-center justify-between gap-1 rounded-xl p-1 sm:w-auto">
+          <Button variant="ghost" size="icon" className="size-9 rounded-lg sm:size-8" aria-label="Giorno precedente" disabled={Boolean(minDate && date <= minDate)} onClick={() => onDateChange(shiftISO(date, -1))}>
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-36 text-center text-sm font-medium">
+          <span className="min-w-32 text-center text-sm font-medium sm:min-w-36">
             {date === today ? "Oggi" : formatDate(date, "medium")}
           </span>
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 rounded-lg"
+            className="size-9 rounded-lg sm:size-8"
             aria-label="Giorno successivo"
             disabled={date >= today}
             onClick={() => onDateChange(shiftISO(date, 1))}
@@ -104,7 +104,7 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
             <li
               key={m.id}
               className={cn(
-                "rounded-xl surface-inset p-4 transition-colors",
+                "rounded-xl surface-inset p-3.5 transition-colors sm:p-4",
                 status === "done" && "border-gain/30 bg-gain/[0.04]",
                 status === "skipped" && "opacity-70",
               )}
@@ -121,7 +121,7 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
                     {formatNumber(t.fat_g, 0)} g
                   </p>
                 </div>
-                <div className="flex gap-1.5" role="group" aria-label={`Stato ${m.label ?? MEAL_SLOT_LABELS[m.slot]}`}>
+                <div className="grid grid-cols-3 gap-1.5 sm:flex" role="group" aria-label={`Stato ${m.label ?? MEAL_SLOT_LABELS[m.slot]}`}>
                   {STATUS.map(({ s: st, label, icon: Icon, className }) => {
                     const active = status === st
                     return (
@@ -131,7 +131,7 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
                         aria-pressed={active}
                         onClick={() => onSet(m.id, active ? null : st)}
                         className={cn(
-                          "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium ring-1 ring-inset transition-all active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-2.5",
                           active ? className : "text-muted-foreground ring-border hover:text-foreground",
                         )}
                       >
@@ -243,6 +243,7 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
               value={extraLabel}
               onChange={(e) => setExtraLabel(e.target.value)}
               placeholder="Es. Pizza con amici, gelato, cena fuori..."
+              className="h-10 rounded-xl"
               required
             />
             <Input
@@ -252,8 +253,9 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
               value={extraKcal}
               onChange={(e) => setExtraKcal(e.target.value)}
               placeholder="kcal (opz.)"
+              className="h-10 rounded-xl"
             />
-            <Button type="submit" size="sm" disabled={addExtra.isPending}>
+            <Button type="submit" size="sm" className="h-10 w-full rounded-xl sm:w-auto" disabled={addExtra.isPending}>
               Salva
             </Button>
             <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-3">

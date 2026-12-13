@@ -53,20 +53,20 @@ export function QuickWorkoutCard({ className }: { className?: string }) {
   const Icon = draft ? Dumbbell : t?.doneToday ? CheckCircle2 : t?.rest ? BedDouble : Dumbbell
 
   return (
-    <div className={cn("glass-raised relative flex items-center gap-3 overflow-hidden rounded-2xl border p-3 sm:p-4", className)}>
+    <div className={cn("glass-raised relative flex items-center gap-3 overflow-hidden rounded-2xl border p-3.5 sm:p-4", className)}>
       <div aria-hidden className="absolute -left-10 -top-12 size-36 rounded-full bg-neon/10 blur-2xl" />
       <span className={cn("relative grid size-11 shrink-0 place-items-center rounded-xl", t?.doneToday && !draft ? "bg-gain/15 text-gain" : "bg-neon/15 text-neon")}>
         <Icon className="size-5" />
       </span>
       <div className="relative min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neon/90">Allenamento rapido</p>
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-neon/90 sm:text-[11px]">Allenamento rapido</p>
         <p className="truncate text-sm font-semibold sm:text-base">{title}</p>
         <p className="truncate text-xs text-muted-foreground">{detail}</p>
       </div>
       <div className="relative flex shrink-0 items-center">
-        <Button className="h-11 rounded-xl rounded-r-none px-4 shadow-[0_6px_20px_-8px_var(--neon)]" onClick={() => go(draft ? { kind: "today" } : target ? { kind: "day", day: target } : { kind: "day", day: null })}>
+        <Button className="h-11 rounded-xl rounded-r-none px-3 text-xs shadow-[0_6px_20px_-8px_var(--neon)] sm:px-4 sm:text-sm" onClick={() => go(draft ? { kind: "today" } : target ? { kind: "day", day: target } : { kind: "day", day: null })}>
           <Play className="size-4" />
-          <span className="hidden sm:inline">{draft ? "Riprendi" : "Inizia"}</span>
+          <span>{draft ? "Riprendi" : "Inizia"}</span>
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

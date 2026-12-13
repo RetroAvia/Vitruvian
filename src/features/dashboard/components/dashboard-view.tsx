@@ -82,7 +82,7 @@ export function DashboardView() {
   return (
     <>
       {header}
-      <div className="space-y-6 sm:space-y-10">
+      <div className="space-y-5 sm:space-y-10">
         <div className="space-y-3 sm:space-y-4">
           <CheckinBanner />
           {stale && report && (

@@ -15,6 +15,12 @@ export const metadata: Metadata = {
   title: { default: `${APP_NAME} · ${APP_TAGLINE}`, template: `%s · ${APP_NAME}` },
   description: "Monitoraggio di composizione corporea, circonferenze e nutrizione.",
   robots: { index: false, follow: false }, // app privata
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: APP_NAME,
+  },
+  formatDetection: { telephone: false },
 }
 
 export const viewport: Viewport = {

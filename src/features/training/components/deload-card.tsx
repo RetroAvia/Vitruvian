@@ -167,12 +167,12 @@ export function DeloadCard({
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-auto">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-9 rounded-xl text-xs"
+                className="h-9 w-full rounded-xl text-xs sm:w-auto"
                 disabled={busy}
                 onClick={() => void endDeloadEarly(active)}
               >
@@ -249,11 +249,11 @@ export function DeloadCard({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-3 sm:flex sm:flex-wrap sm:items-center">
             <Button
               type="button"
               size="sm"
-              className="h-9 rounded-xl text-xs"
+              className="col-span-2 h-10 rounded-xl text-xs sm:col-span-1 sm:h-9"
               disabled={busy}
               onClick={() => void activateRange(today, shiftISO(today, 6), assessment.recommendedPreset)}
             >
@@ -277,7 +277,7 @@ export function DeloadCard({
               type="button"
               size="sm"
               variant="ghost"
-              className="ml-auto h-9 rounded-xl text-xs text-muted-foreground"
+              className="col-span-2 h-9 rounded-xl text-xs text-muted-foreground sm:col-span-1 sm:ml-auto"
               onClick={() => {
                 const until = shiftISO(today, 7)
                 writeSnooze(until)
@@ -332,28 +332,28 @@ export function DeloadCard({
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-muted sm:w-40">
+              <div className="mt-2 space-y-1.5 sm:flex sm:items-center sm:gap-2.5 sm:space-y-0">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted sm:w-40 sm:shrink-0">
                   <div className={cn("h-full rounded-full transition-all", barCls)} style={{ width: `${Math.max(4, assessment.score)}%` }} />
                 </div>
-                <p className="truncate text-[11px] text-muted-foreground">{assessment.summary}</p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground sm:truncate">{assessment.summary}</p>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
             {assessment.factors.length > 0 && (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 rounded-lg px-2 text-xs text-muted-foreground"
+                className="h-9 rounded-lg px-2.5 text-xs text-muted-foreground"
                 onClick={() => setShowFactors((v) => !v)}
               >
                 Dettagli <ChevronDown className={cn("size-3.5 transition-transform", showFactors && "rotate-180")} />
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" className="h-8 rounded-xl text-xs" onClick={() => openManualDialog()}>
+            <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl text-xs" onClick={() => openManualDialog()}>
               <SlidersHorizontal className="size-3.5" /> Programma scarico
             </Button>
           </div>

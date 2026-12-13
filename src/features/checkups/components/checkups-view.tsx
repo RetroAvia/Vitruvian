@@ -99,18 +99,18 @@ export function CheckupsView() {
       description="Ogni controllo dal nutrizionista: peso, BIA e circonferenze. Clicca una riga per modificarla, usa ⋯ per eliminarla."
       actions={
         <>
-          <Button variant="outline" className="rounded-xl" onClick={() => setComparing(true)} disabled={checkups.length < 2}>
-            <ArrowLeftRight className="size-4" /> Confronta 2 visite
+          <Button variant="outline" size="sm" className="h-9 rounded-xl sm:h-10" onClick={() => setComparing(true)} disabled={checkups.length < 2}>
+            <ArrowLeftRight className="size-4" /> Confronta
           </Button>
-          <Button variant="outline" className="rounded-xl" onClick={exportCsv} disabled={filtered.length === 0}>
-            <Download className="size-4" /> Esporta CSV
+          <Button variant="outline" size="sm" className="h-9 rounded-xl sm:h-10" onClick={exportCsv} disabled={filtered.length === 0}>
+            <Download className="size-4" /> CSV
           </Button>
-          <Button asChild variant="outline" className="rounded-xl">
+          <Button asChild variant="outline" size="sm" className="h-9 rounded-xl sm:h-10">
             <Link href="/bridge?tab=checkups">
-              <Sparkles className="size-4" /> Importa con AI
+              <Sparkles className="size-4" /> Importa AI
             </Link>
           </Button>
-          <Button className="rounded-xl" onClick={() => setEditing({ mode: "new" })}>
+          <Button size="sm" className="h-9 rounded-xl sm:h-10" onClick={() => setEditing({ mode: "new" })}>
             <Plus className="size-4" /> Nuova visita
           </Button>
         </>

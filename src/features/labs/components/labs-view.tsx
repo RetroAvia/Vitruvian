@@ -129,21 +129,21 @@ export function LabsView() {
             { l: "Esami monitorati", v: String(summary.series.length) },
             { l: "Fuori range (ultimo)", v: String(summary.outOfRange) },
           ].map((t) => (
-            <GlassCard key={t.l} className="p-3 sm:p-4">
-              <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground sm:text-xs">{t.l}</p>
-              <p className="mt-1.5 font-display text-base font-semibold sm:text-2xl">{t.v}</p>
+            <GlassCard key={t.l} className="p-2.5 sm:p-4">
+              <p className="truncate text-[10px] uppercase tracking-[0.1em] text-muted-foreground sm:text-xs sm:tracking-[0.12em]">{t.l}</p>
+              <p className="mt-1 truncate font-display text-sm font-semibold tabular sm:mt-1.5 sm:text-2xl">{t.v}</p>
             </GlassCard>
           ))}
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-          <GlassCard className="p-5">
+          <GlassCard className="p-4 sm:p-5">
             <h2 className="text-sm font-semibold">Osservazioni</h2>
             <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Sull&apos;ultimo referto, con confronto ai precedenti</p>
             <InsightList insights={summary.insights} />
           </GlassCard>
 
-          <GlassCard className="p-5">
+          <GlassCard className="p-4 sm:p-5">
             <h2 className="text-sm font-semibold">Indici calcolati</h2>
             <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Ricavati combinando più esami dello stesso prelievo</p>
             {summary.derived.length === 0 ? (
