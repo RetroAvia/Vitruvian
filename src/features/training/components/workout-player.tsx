@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import {
   ArrowDown,
   ArrowUp,
+  BatteryCharging,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -23,6 +24,7 @@ import {
   Plus,
   Repeat2,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Trophy,
   X,
@@ -42,7 +44,7 @@ import { formatNumber, formatSigned, isNum, relativeDay, todayISO } from "@/lib/
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
-import type { ExerciseAlternative } from "@/types/domain"
+import type { CalendarPeriod, ExerciseAlternative } from "@/types/domain"
 
 import { useMarkWorkoutAppleSynced, useSaveWorkout, useWorkoutDetail } from "../api/training"
 import {
@@ -65,16 +67,35 @@ import {
 import { MUSCLES, type Muscle } from "../engine/catalog"
 import { exerciseCues } from "../engine/exercise-info"
 import {
+  activeDeloadPeriod,
+  DELOAD_NOTE_TAG,
+  DELOAD_PRESETS,
+  deloadWeight,
+  extractDeloadPreset,
+  isDeloadWorkout,
+  stripDeloadTag,
+  type DeloadPreset,
+} from "../engine/deload"
+import {
   evaluateExerciseProgression,
   exerciseHistoryInPlan,
   type ExerciseProgressionAdvice,
   type TrainingPhaseInfo,
 } from "../engine/phase"
-import { BARBELL_EXERCISES, formatSetScheme, planSets, platesPerSide, TECHNIQUES, warmupSets } from "../engine/techniques"
+import {
+  BARBELL_EXERCISES,
+  formatSetScheme,
+  planSets,
+  platesPerSide,
+  resolveRepsOnCheck,
+  suggestedRepsPlaceholder,
+  TECHNIQUES,
+  warmupSets,
+} from "../engine/techniques"
 import { isNetworkError, newId, queueWorkout, readDraftRaw, writeDraftRaw } from "../session/storage"
 import { useRestNotifications } from "../session/rest-push"
 import { useWorkoutSession } from "../session/workout-session"
-import type { CompactSet, SetType, Technique, TrainingDay, TrainingExercise, Workout, WorkoutPayload, WorkoutSummary } from "../types"
+import type { CompactSet, SetType, Technique, TrainingDay, TrainingExercise, TrainingTree, Workout, WorkoutPayload, WorkoutSummary } from "../types"
 import { ExercisePicker, type PickedExercise } from "./exercise-picker"
 import { Elapsed, RestTimer, useWakeLock, type RestState } from "./player-timers"
 
@@ -83,6 +104,8 @@ import { Elapsed, RestTimer, useWakeLock, type RestState } from "./player-timers
 interface PSet {
   label: string
   target: string
+  /** ripetizioni suggerite direttamente dalla scheda (es. 10 per "8–10" o step di schema) */
+  plannedReps?: number | null
   reps: string
   weight: string
   rpe: string
@@ -126,6 +149,9 @@ interface Draft {
   planId: string | null
   planDayId: string | null
   startedAt: number
+  /** timestamp originali preservati quando si modifica una sessione salvata */
+  originalStartedAt?: string | null
+  originalEndedAt?: string | null
   notes: string
   sessionRpe: string
   duration: string
@@ -133,6 +159,9 @@ interface Draft {
   exercises: PExercise[]
   /** colonna RPE visibile (facoltativa per lasciare spazio a "Precedente") */
   showRpe?: boolean
+  /** sessione svolta in settimana/modalità di scarico */
+  isDeload?: boolean
+  deloadPreset?: DeloadPreset
 }
 
 const SET_BADGE: Partial<Record<number, string>> = { 1: "R", 2: "D", 3: "RP", 4: "F" }
@@ -156,21 +185,53 @@ interface Ctx {
   recent: Workout[]
   summaries: WorkoutSummary[]
   date: string
+  tree: TrainingTree | null
   planId: string | null
   planDayId: string | null
   planDayIds?: Set<string>
+  deloadPeriods: CalendarPeriod[]
+  isDeload: boolean
+  deloadPreset: DeloadPreset
   phaseInfo: TrainingPhaseInfo
 }
 
-function prefillFromLast(last: LastPerformance | null, types: SetType[], idx: number, fallback: number | null): string {
+function prefillFromLast(
+  last: LastPerformance | null,
+  types: SetType[],
+  idx: number,
+  fallback: number | null,
+  deloadOpts?: { preset: DeloadPreset; name: string; pattern: string } | null,
+): string {
   const prev = previousSet(last, types, idx)
-  if (prev && isNum(prev[1]) && prev[1] > 0) return num(prev[1])
-  return num(fallback)
+  const rawKg = prev && isNum(prev[1]) && prev[1] > 0 ? prev[1] : fallback
+  if (!isNum(rawKg) || rawKg <= 0) return ""
+  if (deloadOpts && types[idx] !== 1) {
+    return num(deloadWeight(rawKg, deloadOpts.preset, deloadOpts.name, deloadOpts.pattern))
+  }
+  return num(rawKg)
+}
+
+function findPlanExercise(tree: TrainingTree | null, planDayId: string | null, code: string): TrainingExercise | null {
+  if (!tree) return null
+  const orderedDays = planDayId
+    ? [...tree.days.filter((d) => d.id === planDayId), ...tree.days.filter((d) => d.id !== planDayId)]
+    : tree.days
+  for (const d of orderedDays) {
+    const found = d.exercises.find((ex) => resolveExercise(ex.exercise_code, ex.name, ex).code === code)
+    if (found) return found
+  }
+  return null
 }
 
 function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
   const r = resolveExercise(e.exercise_code, e.name, e)
-  const scope = { planId: ctx.planId, planDayId: ctx.planDayId, planDayIds: ctx.planDayIds, beforeDate: ctx.date }
+  const scope = {
+    planId: ctx.planId,
+    planDayId: ctx.planDayId,
+    planDayIds: ctx.planDayIds,
+    beforeDate: ctx.date,
+    deloadPeriods: ctx.deloadPeriods,
+  }
   const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
   const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
   const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
@@ -186,12 +247,14 @@ function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
           loadKg: e.load_kg,
           historyInPlan,
           phaseInfo: ctx.phaseInfo,
+          deloadPreset: ctx.deloadPreset,
         })
   // Costruisce la struttura della scheda usando il carico base o l'ultima seduta:
-  // ogni serie viene poi precompilata ESATTAMENTE con il carico effettivo della settimana scorsa (mai con il massimo/suggerito).
+  // ogni serie viene poi precompilata ESATTAMENTE con il carico effettivo della settimana scorsa (scalato se scarico attivo).
   const baseLoad = e.load_kg ?? last?.sets[0]?.[1] ?? null
-  const planned = r.pattern === "cardio" ? [] : planSets(e, baseLoad, r.strength)
+  const planned = r.pattern === "cardio" ? [] : planSets({ ...e, name: e.name, pattern: r.pattern }, baseLoad, r.strength)
   const types = planned.map((p) => p.type)
+  const deloadOpts = ctx.isDeload ? { preset: ctx.deloadPreset, name: e.name, pattern: r.pattern } : null
   return {
     key: newKey(),
     code: r.code,
@@ -210,8 +273,9 @@ function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
     sets: planned.map((p, i) => ({
       label: p.label,
       target: p.target,
+      plannedReps: p.reps,
       reps: "",
-      weight: prefillFromLast(last, types, i, p.weight),
+      weight: prefillFromLast(last, types, i, p.weight, deloadOpts),
       rpe: "",
       done: false,
       type: p.type,
@@ -227,7 +291,13 @@ function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
 
 function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
   const r = resolveExercise(p.code, p.name, { muscle_primary: p.primary, muscles_secondary: p.secondary, pattern: p.pattern })
-  const scope = { planId: ctx.planId, planDayId: ctx.planDayId, planDayIds: ctx.planDayIds, beforeDate: ctx.date }
+  const scope = {
+    planId: ctx.planId,
+    planDayId: ctx.planDayId,
+    planDayIds: ctx.planDayIds,
+    beforeDate: ctx.date,
+    deloadPeriods: ctx.deloadPeriods,
+  }
   const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
   const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
   const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
@@ -237,11 +307,12 @@ function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
       : evaluateExerciseProgression({
           name: p.name,
           strength: r.strength,
-          pattern: r.pattern,
+          pattern: p.pattern,
           repsMin: null,
           repsMax: null,
           historyInPlan,
           phaseInfo: ctx.phaseInfo,
+          deloadPreset: ctx.deloadPreset,
         })
   const count = Math.max(last?.sets.length ?? 3, 1)
   return {
@@ -261,16 +332,21 @@ function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
     sets:
       p.pattern === "cardio"
         ? []
-        : Array.from({ length: count }, (_, i) => ({
-            label: `Serie ${i + 1}`,
-            target: last?.sets[i]?.[0] ? String(last.sets[i]?.[0]) : "",
-            reps: "",
-            weight: num(last?.sets[i]?.[1] ?? null),
-            rpe: "",
-            done: false,
-            type: 0 as SetType,
-            rest: r.strength ? 150 : 90,
-          })),
+        : Array.from({ length: count }, (_, i) => {
+            const rawKg = last?.sets[i]?.[1] ?? null
+            const weightKg = ctx.isDeload && isNum(rawKg) && rawKg > 0 ? deloadWeight(rawKg, ctx.deloadPreset, p.name, r.pattern) : rawKg
+            return {
+              label: `Serie ${i + 1}`,
+              target: "",
+              plannedReps: null,
+              reps: "",
+              weight: num(weightKg),
+              rpe: "",
+              done: false,
+              type: 0 as SetType,
+              rest: r.strength ? 150 : 90,
+            }
+          }),
     minutes: "",
     progression,
     last,
@@ -279,9 +355,18 @@ function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
 }
 
 function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
-  const scope = { planId: w.plan_id ?? ctx.planId, planDayId: w.plan_day_id, planDayIds: ctx.planDayIds, beforeDate: w.workout_date, excludeWorkoutId: w.id }
+  const scope = {
+    planId: w.plan_id ?? ctx.planId,
+    planDayId: w.plan_day_id,
+    planDayIds: ctx.planDayIds,
+    beforeDate: w.workout_date,
+    excludeWorkoutId: w.id,
+    deloadPeriods: ctx.deloadPeriods,
+  }
   return w.exercises.map((e) => {
     const r = resolveExercise(e.c, e.n)
+    const planEx = findPlanExercise(ctx.tree, w.plan_day_id, r.code)
+    const planned = planEx && r.pattern !== "cardio" ? planSets({ ...planEx, name: planEx.name, pattern: r.pattern }, planEx.load_kg, r.strength) : []
     return {
       key: newKey(),
       code: e.c,
@@ -290,13 +375,27 @@ function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
       secondary: r.secondary,
       cardio: r.pattern === "cardio",
       strength: r.strength,
-      technique: "straight" as Technique,
-      notes: null,
-      superset: null,
-      rest: r.strength ? 150 : 90,
-      repsMin: null,
-      repsMax: null,
-      sets: (e.s ?? []).map((s, i) => ({ label: s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${i + 1}`, target: "", reps: num(s[0]), weight: num(s[1]), rpe: num(s[2]), done: true, type: s[3], rest: 90 })),
+      technique: planEx?.technique ?? ("straight" as Technique),
+      notes: planEx?.notes ?? null,
+      superset: planEx?.superset_group ?? null,
+      rest: planEx?.rest_seconds ?? (r.strength ? 150 : 90),
+      repsMin: planEx?.reps_min ?? null,
+      repsMax: planEx?.reps_max ?? null,
+      setSchemeLabel: formatSetScheme(planEx?.set_scheme),
+      sets: (e.s ?? []).map((s, i) => {
+        const ps = planned[i]
+        return {
+          label: ps?.label ?? (s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${i + 1}`),
+          target: ps?.target ?? "",
+          plannedReps: ps?.reps ?? null,
+          reps: num(s[0]),
+          weight: num(s[1]),
+          rpe: num(s[2]),
+          done: true,
+          type: s[3],
+          rest: ps?.rest ?? 90,
+        }
+      }),
       minutes: num(e.m ?? null),
       progression: null,
       last: lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope),
@@ -305,11 +404,19 @@ function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
   })
 }
 
-/** "Ripeti sessione": stessi esercizi e serie, carichi di partenza = quelli dell'ultima volta. */
+/** "Ripeti sessione": stessi esercizi e serie, obiettivi presi dalla scheda se presente, carichi = ultima volta. */
 function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
-  const scope = { planId: w.plan_id ?? ctx.planId, planDayId: w.plan_day_id, planDayIds: ctx.planDayIds, beforeDate: ctx.date }
+  const scope = {
+    planId: w.plan_id ?? ctx.planId,
+    planDayId: w.plan_day_id,
+    planDayIds: ctx.planDayIds,
+    beforeDate: ctx.date,
+    deloadPeriods: ctx.deloadPeriods,
+  }
   return w.exercises.map((e) => {
     const r = resolveExercise(e.c, e.n)
+    const planEx = findPlanExercise(ctx.tree, w.plan_day_id, r.code)
+    const planned = planEx && r.pattern !== "cardio" ? planSets({ ...planEx, name: planEx.name, pattern: r.pattern }, planEx.load_kg, r.strength) : []
     const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
     const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
     const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
@@ -320,12 +427,14 @@ function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
             name: e.n,
             strength: r.strength,
             pattern: r.pattern,
-            repsMin: null,
-            repsMax: null,
+            repsMin: planEx?.reps_min ?? null,
+            repsMax: planEx?.reps_max ?? null,
+            loadKg: planEx?.load_kg ?? null,
             historyInPlan,
             phaseInfo: ctx.phaseInfo,
+            deloadPreset: ctx.deloadPreset,
           })
-    const rest = r.strength ? 150 : 90
+    const rest = planEx?.rest_seconds ?? (r.strength ? 150 : 90)
     let n = 0
     return {
       key: newKey(),
@@ -335,22 +444,30 @@ function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
       secondary: r.secondary,
       cardio: r.pattern === "cardio",
       strength: r.strength,
-      technique: "straight" as Technique,
-      notes: null,
-      superset: null,
+      technique: planEx?.technique ?? ("straight" as Technique),
+      notes: planEx?.notes ?? null,
+      superset: planEx?.superset_group ?? null,
       rest,
-      repsMin: null,
-      repsMax: null,
-      sets: (e.s ?? []).map((s) => ({
-        label: s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${++n}`,
-        target: String(s[0]),
-        reps: "",
-        weight: num(s[1]),
-        rpe: "",
-        done: false,
-        type: s[3],
-        rest: s[3] === 2 || s[3] === 3 ? 15 : s[3] === 1 ? 60 : rest,
-      })),
+      repsMin: planEx?.reps_min ?? null,
+      repsMax: planEx?.reps_max ?? null,
+      setSchemeLabel: formatSetScheme(planEx?.set_scheme),
+      sets: (e.s ?? []).map((s, idx) => {
+        const ps = planned[idx]
+        const rawKg = s[1]
+        const weightKg =
+          ctx.isDeload && s[3] !== 1 && isNum(rawKg) && rawKg > 0 ? deloadWeight(rawKg, ctx.deloadPreset, e.n, r.pattern) : rawKg
+        return {
+          label: ps?.label ?? (s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${++n}`),
+          target: ps?.target ?? "",
+          plannedReps: ps?.reps ?? null,
+          reps: "",
+          weight: num(weightKg),
+          rpe: "",
+          done: false,
+          type: s[3],
+          rest: ps?.rest ?? (s[3] === 2 || s[3] === 3 ? 15 : s[3] === 1 ? 60 : rest),
+        }
+      }),
       minutes: num(e.m ?? null),
       progression,
       last,
@@ -381,6 +498,7 @@ interface Result {
   /** URL Comandi Rapidi iOS "Vitruvian Fitness" */
   shortcutUrl: string
   appleStatus: "idle" | "launched" | "synced"
+  isDeload: boolean
 }
 
 export function WorkoutPlayer({
@@ -389,8 +507,10 @@ export function WorkoutPlayer({
   onOpenChange,
   ready = true,
   day,
+  tree = null,
   planId = null,
   planDayIds,
+  deloadPeriods = [],
   phaseInfo,
   weightKg = null,
   editId,
@@ -404,8 +524,10 @@ export function WorkoutPlayer({
   /** false finché i dati per costruire la sessione (es. scheda di oggi) non sono pronti */
   ready?: boolean
   day: TrainingDay | null
+  tree?: TrainingTree | null
   planId?: string | null
   planDayIds?: Set<string>
+  deloadPeriods?: CalendarPeriod[]
   phaseInfo: TrainingPhaseInfo
   weightKg?: number | null
   editId: string | null
@@ -455,10 +577,27 @@ export function WorkoutPlayer({
 
   const build = useCallback((): Draft | null => {
     const date = todayISO()
-    const baseCtx: Ctx = { recent, summaries, date, planId, planDayId: day?.id ?? null, planDayIds, phaseInfo }
+    const activePeriod = activeDeloadPeriod(date, deloadPeriods)
+    const defaultDeload = Boolean(activePeriod) || phaseInfo.phase === "deload"
+    const defaultPreset = extractDeloadPreset(activePeriod)
+    const baseCtx: Ctx = {
+      recent,
+      summaries,
+      date,
+      tree,
+      planId,
+      planDayId: day?.id ?? null,
+      planDayIds,
+      deloadPeriods,
+      isDeload: defaultDeload,
+      deloadPreset: defaultPreset,
+      phaseInfo,
+    }
     if (editId) {
       const w = detailQ.data
       if (!w) return null
+      const editPeriod = activeDeloadPeriod(w.workout_date, deloadPeriods)
+      const editIsDeload = isDeloadWorkout(w, deloadPeriods)
       return {
         version: 3,
         id: w.id,
@@ -469,11 +608,22 @@ export function WorkoutPlayer({
         planId: w.plan_id ?? planId,
         planDayId: w.plan_day_id,
         startedAt: Date.now(),
-        notes: w.notes ?? "",
+        originalStartedAt: w.started_at ?? null,
+        originalEndedAt: w.ended_at ?? null,
+        notes: stripDeloadTag(w.notes),
         sessionRpe: num(w.session_rpe),
         duration: num(w.duration_min),
         current: 0,
-        exercises: fromWorkout(w, { ...baseCtx, date: w.workout_date, planId: w.plan_id ?? planId, planDayId: w.plan_day_id }),
+        isDeload: editIsDeload,
+        deloadPreset: extractDeloadPreset(editPeriod),
+        exercises: fromWorkout(w, {
+          ...baseCtx,
+          date: w.workout_date,
+          planId: w.plan_id ?? planId,
+          planDayId: w.plan_day_id,
+          isDeload: editIsDeload,
+          deloadPreset: extractDeloadPreset(editPeriod),
+        }),
       }
     }
     if (repeatId) {
@@ -493,6 +643,8 @@ export function WorkoutPlayer({
         sessionRpe: "",
         duration: "",
         current: 0,
+        isDeload: defaultDeload,
+        deloadPreset: defaultPreset,
         exercises: repeatWorkout(w, { ...baseCtx, planId: w.plan_id ?? planId, planDayId: w.plan_day_id }),
       }
     }
@@ -510,9 +662,11 @@ export function WorkoutPlayer({
       sessionRpe: "",
       duration: "",
       current: 0,
+      isDeload: defaultDeload,
+      deloadPreset: defaultPreset,
       exercises: (day?.exercises ?? []).map((e) => fromPlan(e, baseCtx)),
     }
-  }, [editId, repeatId, detailQ.data, day, planId, planDayIds, phaseInfo, recent, summaries])
+  }, [editId, repeatId, detailQ.data, day, tree, planId, planDayIds, deloadPeriods, phaseInfo, recent, summaries])
 
   // apertura: bozza in corso (solo nuove sessioni) o costruzione dalla scheda
   useEffect(() => {
@@ -577,11 +731,10 @@ export function WorkoutPlayer({
     const s = e.sets[i]
     if (!s || !draft) return
     const done = !s.done
-    const firstTarget = s.target.match(/\d+/)?.[0] ?? ""
     const prev = previousSet(e.last, e.sets.map((x) => x.type), i)
     updateSet(e.key, i, {
       done,
-      reps: done && !s.reps ? firstTarget || (prev?.[0] ? String(prev[0]) : "") : s.reps,
+      reps: done && !s.reps ? resolveRepsOnCheck(s, prev) : s.reps,
       weight: done && !s.weight && prev?.[1] ? num(prev[1]) : s.weight,
     })
     playSound(done ? "check" : "uncheck")
@@ -612,22 +765,63 @@ export function WorkoutPlayer({
 
   /** Sostituisce un esercizio non ancora iniziato mantenendo serie, ripetizioni e recuperi della scheda. */
   function replacePicked(p: PickedExercise, key: string) {
-    const ctx: Ctx = { recent, summaries, date: draft?.date ?? todayISO(), planId: draft?.planId ?? planId, planDayId: draft?.planDayId ?? null, planDayIds, phaseInfo }
+    const ctx: Ctx = {
+      recent,
+      summaries,
+      date: draft?.date ?? todayISO(),
+      tree,
+      planId: draft?.planId ?? planId,
+      planDayId: draft?.planDayId ?? null,
+      planDayIds,
+      deloadPeriods,
+      isDeload: Boolean(draft?.isDeload),
+      deloadPreset: draft?.deloadPreset ?? "standard",
+      phaseInfo,
+    }
     update((d) => ({
       ...d,
       exercises: d.exercises.map((x) => {
         if (x.key !== key) return x
         const n = fromPicked(p, ctx)
         if (n.cardio || x.cardio) return { ...n, key: x.key }
-        const sets = x.sets.map((st, i) => ({ ...st, done: false, reps: "", rpe: "", weight: n.sets[Math.min(i, n.sets.length - 1)]?.weight ?? "" }))
-        return { ...n, key: x.key, sets, rest: x.rest, superset: x.superset, repsMin: x.repsMin, repsMax: x.repsMax, technique: x.technique, notes: x.notes }
+        const sets = x.sets.map((st, i) => ({
+          ...st,
+          done: false,
+          reps: "",
+          rpe: "",
+          weight: n.sets[Math.min(i, n.sets.length - 1)]?.weight ?? "",
+        }))
+        return {
+          ...n,
+          key: x.key,
+          sets,
+          rest: x.rest,
+          superset: x.superset,
+          repsMin: x.repsMin,
+          repsMax: x.repsMax,
+          setSchemeLabel: x.setSchemeLabel,
+          technique: x.technique,
+          notes: x.notes,
+        }
       }),
     }))
     toast.success(`Sostituito con ${p.name}`)
   }
 
   function addPicked(p: PickedExercise) {
-    const ctx: Ctx = { recent, summaries, date: draft?.date ?? todayISO(), planId: draft?.planId ?? planId, planDayId: draft?.planDayId ?? null, planDayIds, phaseInfo }
+    const ctx: Ctx = {
+      recent,
+      summaries,
+      date: draft?.date ?? todayISO(),
+      tree,
+      planId: draft?.planId ?? planId,
+      planDayId: draft?.planDayId ?? null,
+      planDayIds,
+      deloadPeriods,
+      isDeload: Boolean(draft?.isDeload),
+      deloadPreset: draft?.deloadPreset ?? "standard",
+      phaseInfo,
+    }
     update((d) => ({ ...d, exercises: [...d.exercises, fromPicked(p, ctx)], current: d.exercises.length }))
     playSound("tap")
   }
@@ -670,8 +864,10 @@ export function WorkoutPlayer({
     const effectiveMin = minutes ?? 45
     const sessionRpe = clamp(parseDecimal(draft.sessionRpe), 10)
     const endedMs = Date.now()
-    const startedAtIso = new Date(draft.startedAt || endedMs - effectiveMin * 60_000).toISOString()
-    const endedAtIso = new Date(endedMs).toISOString()
+    const startedAtIso = draft.id
+      ? (draft.originalStartedAt ?? new Date(draft.startedAt || endedMs - effectiveMin * 60_000).toISOString())
+      : new Date(draft.startedAt || endedMs - effectiveMin * 60_000).toISOString()
+    const endedAtIso = draft.id ? (draft.originalEndedAt ?? new Date(endedMs).toISOString()) : new Date(endedMs).toISOString()
     const activityType = inferActivityType(exercises, draft.title)
     const estActiveKcal = estimateActiveKcal({
       durationMin: effectiveMin,
@@ -679,6 +875,15 @@ export function WorkoutPlayer({
       sessionRpe,
       activityType,
     })
+    const isDeload = Boolean(draft.isDeload)
+    const cleanNotes = stripDeloadTag(draft.notes)
+    const hasDeloadPeriod = Boolean(activeDeloadPeriod(draft.date, deloadPeriods))
+    const finalNotes =
+      isDeload && !hasDeloadPeriod
+        ? cleanNotes
+          ? `${DELOAD_NOTE_TAG} ${cleanNotes}`
+          : DELOAD_NOTE_TAG
+        : cleanNotes || null
     const payload: WorkoutPayload & { id: string } = {
       id: draft.id ?? draft.clientId,
       is_new: !draft.id,
@@ -688,11 +893,12 @@ export function WorkoutPlayer({
       title: draft.title.trim() || "Allenamento",
       duration_min: minutes,
       session_rpe: sessionRpe,
-      notes: draft.notes.trim() || null,
-      started_at: startedAtIso,
-      ended_at: endedAtIso,
+      notes: finalNotes,
+      started_at: draft.id ? (draft.originalStartedAt ?? null) : startedAtIso,
+      ended_at: draft.id ? (draft.originalEndedAt ?? null) : endedAtIso,
       activity_type: activityType,
       est_active_kcal: estActiveKcal,
+      is_deload: isDeload,
       exercises,
     }
     setSaving(true)
@@ -706,7 +912,7 @@ export function WorkoutPlayer({
         if (!(isNetworkError(err) || (err instanceof Error && err.message === "offline")) || !queueWorkout(userId, payload)) throw err
         queued = true
       }
-      // riepilogo: record nella scheda attuale e confronto con l'ultima volta
+      // riepilogo: record nella scheda attuale e confronto con l'ultima volta (in scarico niente false regressioni/record)
       const prs: string[] = []
       const changes: Result["changes"] = []
       let sets = 0
@@ -715,15 +921,22 @@ export function WorkoutPlayer({
         const working = e.sets.filter((s) => s.type !== "warmup")
         sets += working.length
         volume += working.reduce((a, s) => a + (s.weight_kg ?? 0) * (s.reps ?? 0), 0)
-        const code = resolveExercise(e.code, e.name).code
-        const best = Math.max(0, ...working.map((s) => e1rm(s.weight_kg, s.reps) ?? 0))
-        const bestReps = Math.max(0, ...working.map((s) => s.reps ?? 0))
-        const prevBest = bestSetInPlan(code, recent, summaries, { planId: draft.planId ?? null, planDayIds, excludeWorkoutId: draft.id ?? payload.id })
-        if (prevBest?.kind === "load" && isNum(prevBest.e1rm) && best > prevBest.e1rm + 0.01) prs.push(e.name)
-        else if (prevBest?.kind === "reps" && isNum(prevBest.reps) && bestReps > prevBest.reps) prs.push(e.name)
-        const p = draft.exercises.find((x) => x.code === e.code)?.last
-        const lastBest = p ? Math.max(0, ...p.sets.map((s) => e1rm(s[1], s[0]) ?? 0)) : 0
-        if (best > 0 && lastBest > 0) changes.push({ name: e.name, pct: ((best - lastBest) / lastBest) * 100 })
+        if (!isDeload) {
+          const code = resolveExercise(e.code, e.name).code
+          const best = Math.max(0, ...working.map((s) => e1rm(s.weight_kg, s.reps) ?? 0))
+          const bestReps = Math.max(0, ...working.map((s) => s.reps ?? 0))
+          const prevBest = bestSetInPlan(code, recent, summaries, {
+            planId: draft.planId ?? null,
+            planDayIds,
+            excludeWorkoutId: draft.id ?? payload.id,
+            deloadPeriods,
+          })
+          if (prevBest?.kind === "load" && isNum(prevBest.e1rm) && best > prevBest.e1rm + 0.01) prs.push(e.name)
+          else if (prevBest?.kind === "reps" && isNum(prevBest.reps) && bestReps > prevBest.reps) prs.push(e.name)
+          const p = draft.exercises.find((x) => x.code === e.code)?.last
+          const lastBest = p ? Math.max(0, ...p.sets.map((s) => e1rm(s[1], s[0]) ?? 0)) : 0
+          if (best > 0 && lastBest > 0) changes.push({ name: e.name, pct: ((best - lastBest) / lastBest) * 100 })
+        }
       }
       writeDraftRaw(userId, null, Boolean(draft.id))
       const startedAtLabel = formatLocalShortcutDate(startedAtIso)
@@ -761,6 +974,7 @@ export function WorkoutPlayer({
           activityLabel,
           shortcutUrl,
           appleStatus,
+          isDeload,
         })
       } else {
         toast.success("Allenamento salvato")
@@ -808,6 +1022,69 @@ export function WorkoutPlayer({
     }))
     playSound("tap")
     toast.success(`Applicato ${fmtKg(weight)} kg alle serie rimanenti`)
+  }
+
+  /** Copia una singola serie migliore (kg × rip.) nella serie attiva corrente. */
+  function copyBestSet(e: PExercise, weight: number | null, reps: number | null) {
+    const targetIdx = e.sets.findIndex((s) => !s.done && s.type !== 1)
+    if (targetIdx < 0) {
+      toast.info("Tutte le serie di questo esercizio sono già completate")
+      return
+    }
+    updateSet(e.key, targetIdx, {
+      ...(isNum(weight) && weight > 0 ? { weight: num(weight) } : {}),
+      ...(isNum(reps) && reps > 0 ? { reps: String(reps) } : {}),
+    })
+    playSound("tap")
+    toast.success(`Copiata nella ${e.sets[targetIdx]?.label ?? "serie attiva"}`)
+  }
+
+  /** Replica tutte le serie della sessione migliore (o la serie record se le altre non sono presenti). */
+  function copyBestSession(e: PExercise) {
+    const best = e.bestInPlan
+    if (!best) return
+    const sessionSets = best.sessionSets
+    if (sessionSets && sessionSets.length > 0) {
+      updateEx(e.key, (x) => {
+        let wIdx = 0
+        return {
+          ...x,
+          sets: x.sets.map((s) => {
+            if (s.type === 1) return s
+            const src = sessionSets[Math.min(wIdx, sessionSets.length - 1)]
+            wIdx++
+            if (s.done || !src) return s
+            return {
+              ...s,
+              weight: isNum(src[1]) && src[1] > 0 ? num(src[1]) : s.weight,
+              reps: src[0] > 0 ? String(src[0]) : s.reps,
+            }
+          }),
+        }
+      })
+      playSound("tap")
+      toast.success("Serie della sessione migliore replicate")
+      return
+    }
+    copyBestSet(e, best.weight, best.reps)
+  }
+
+  /** Scala le serie allenanti non ancora completate per lo scarico (−15% default). */
+  function scaleUndoneForDeload(preset: DeloadPreset = draft?.deloadPreset ?? "standard") {
+    update((d) => ({
+      ...d,
+      exercises: d.exercises.map((e) => ({
+        ...e,
+        sets: e.sets.map((s) => {
+          if (s.done || s.type === 1) return s
+          const w = parseDecimal(s.weight)
+          if (!isNum(w) || w <= 0) return s
+          return { ...s, weight: num(deloadWeight(w, preset, e.name, e.cardio ? "cardio" : "")) }
+        }),
+      })),
+    }))
+    playSound("tap")
+    toast.success(`Carichi scalati (${DELOAD_PRESETS[preset].description})`)
   }
 
   const nextWeight = ex?.sets.find((s) => !s.done && s.type !== 1)?.weight
@@ -892,6 +1169,28 @@ export function WorkoutPlayer({
                       )}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(draft.isDeload)}
+                    onClick={() => {
+                      const next = !draft.isDeload
+                      update((d) => ({ ...d, isDeload: next }))
+                      playSound("tap")
+                      toast.info(next ? "Modalità scarico attivata" : "Modalità scarico disattivata", {
+                        description: next ? "I pesi ridotti non influiranno su progressi o record." : undefined,
+                      })
+                    }}
+                    title="Segna questa sessione come scarico (non abbassa progressi, 1RM o streak)"
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium transition-colors",
+                      draft.isDeload
+                        ? "border-bia/50 bg-bia/15 text-bia"
+                        : "border-border text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <BatteryCharging className="size-3.5" />
+                    <span className="hidden sm:inline">Scarico</span>
+                  </button>
                   <Button className="rounded-xl" onClick={requestFinish} disabled={saving}>
                     {saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}
                     {draft.id ? "Salva" : "Fine"}
@@ -1028,11 +1327,38 @@ export function WorkoutPlayer({
                       </div>
                     )}
 
+                    {draft.isDeload && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bia/35 bg-bia/[0.08] px-3 py-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <ShieldCheck className="size-4 shrink-0 text-bia" />
+                          <span className="text-foreground/90">
+                            <strong className="text-bia">Modalità Scarico attiva</strong> · I carichi ridotti non abbassano progressi, trend 1RM o record.
+                          </span>
+                        </div>
+                        {!ex.cardio && ex.sets.some((s) => !s.done && s.type !== 1 && (parseDecimal(s.weight) ?? 0) > 0) && (
+                          <button
+                            type="button"
+                            onClick={() => scaleUndoneForDeload(draft.deloadPreset ?? "standard")}
+                            className="shrink-0 rounded-lg bg-background/70 px-2 py-1 text-[11px] font-medium text-bia ring-1 ring-inset ring-bia/30 hover:bg-bia/15"
+                          >
+                            Scala −{DELOAD_PRESETS[draft.deloadPreset ?? "standard"].loadDropPct}% serie rimanenti
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* 1. Ultima volta nella scheda attuale (carichi reali serie per serie) */}
                     {ex.last && !ex.cardio && <LastTime last={ex.last} onCopy={() => copyLast(ex)} />}
 
-                    {/* 2. Migliore di sempre in questa scheda */}
-                    {ex.bestInPlan && !ex.cardio && <BestInPlanCard best={ex.bestInPlan} scoped={Boolean(draft.planId)} />}
+                    {/* 2. Migliore di sempre in questa scheda (serie esatta + replica 1-tap) */}
+                    {ex.bestInPlan && !ex.cardio && (
+                      <BestInPlanCard
+                        best={ex.bestInPlan}
+                        scoped={Boolean(draft.planId)}
+                        onCopyBestSet={(w, reps) => copyBestSet(ex, w, reps)}
+                        onCopyBestSession={() => copyBestSession(ex)}
+                      />
+                    )}
 
                     {/* 3. Consiglio Coach fase-consapevole & rilevamento stallo */}
                     {ex.progression && (
@@ -1067,6 +1393,17 @@ export function WorkoutPlayer({
                           {ex.sets.map((s, i) => {
                             const prev = previousSet(ex.last, types, i)
                             const active = i === activeSet
+                            const repsPh = suggestedRepsPlaceholder(s, prev)
+                            const parsedKg = parseDecimal(s.weight)
+                            const parsedReps = parseDecimal(s.reps)
+                            const setEst = s.done && s.type !== 1 && isNum(parsedKg) && parsedKg > 0 && isNum(parsedReps) && parsedReps > 0 ? e1rm(parsedKg, parsedReps) : null
+                            const isLivePr =
+                              !draft.isDeload &&
+                              s.done &&
+                              s.type !== 1 &&
+                              ex.bestInPlan &&
+                              ((ex.bestInPlan.kind === "load" && isNum(ex.bestInPlan.e1rm) && isNum(setEst) && setEst > ex.bestInPlan.e1rm + 0.01) ||
+                                (ex.bestInPlan.kind === "reps" && isNum(ex.bestInPlan.reps) && isNum(parsedReps) && parsedReps > ex.bestInPlan.reps))
                             return (
                               <div
                                 key={i}
@@ -1079,11 +1416,16 @@ export function WorkoutPlayer({
                                 <span
                                   title={s.label}
                                   className={cn(
-                                    "grid size-7 place-items-center justify-self-center rounded-lg text-[11px] font-semibold tabular",
+                                    "relative grid size-7 place-items-center justify-self-center rounded-lg text-[11px] font-semibold tabular",
                                     s.type === 1 ? "bg-warn/15 text-warn" : s.type >= 2 && s.type <= 3 ? "bg-bia/15 text-bia" : s.type === 4 ? "bg-danger/15 text-danger" : "bg-accent/60",
                                   )}
                                 >
                                   {SET_BADGE[s.type] ?? workingIndex(ex.sets, i)}
+                                  {isLivePr && (
+                                    <span className="absolute -right-1.5 -top-1.5 rounded bg-warn px-1 text-[8px] font-bold leading-tight text-background" title="Record personale in questa serie!">
+                                      PR
+                                    </span>
+                                  )}
                                 </span>
                                 <button
                                   type="button"
@@ -1106,10 +1448,10 @@ export function WorkoutPlayer({
                                 <Input
                                   aria-label={`${s.label}: ripetizioni`}
                                   inputMode="numeric"
-                                  placeholder={s.target.match(/\d+/)?.[0] ?? (prev?.[0] ? String(prev[0]) : "–")}
+                                  placeholder={repsPh}
                                   value={s.reps}
                                   onChange={(e) => updateSet(ex.key, i, { reps: e.target.value.replace(/[^\d]/g, "") })}
-                                  className="h-11 rounded-xl px-1 text-center text-base font-medium tabular"
+                                  className={cn("h-11 rounded-xl px-1 text-center text-base font-medium tabular", repsPh.length >= 4 && "placeholder:text-xs")}
                                 />
                                 {showRpe && <Input aria-label={`${s.label}: RPE`} inputMode="decimal" placeholder="–" value={s.rpe} onChange={(e) => updateSet(ex.key, i, { rpe: e.target.value })} className="h-11 rounded-xl px-1 text-center tabular" />}
                                 <button
@@ -1125,6 +1467,42 @@ export function WorkoutPlayer({
                             )
                           })}
                         </div>
+                        {(() => {
+                          const doneWorking = ex.sets.filter((s) => s.done && s.type !== 1)
+                          const exVol = doneWorking.reduce((acc, s) => acc + (parseDecimal(s.weight) ?? 0) * (parseDecimal(s.reps) ?? 0), 0)
+                          const firstEdited = ex.technique === "straight" ? ex.sets.find((s) => s.type === 0 && (parseDecimal(s.weight) ?? 0) > 0) : null
+                          const hasDiffRemaining =
+                            firstEdited &&
+                            ex.sets.some((s) => !s.done && s.type === 0 && s.weight !== firstEdited.weight)
+                          if (doneWorking.length === 0 && !hasDiffRemaining) return null
+                          return (
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+                              {doneWorking.length > 0 ? (
+                                <span className="tabular">
+                                  Completate {doneWorking.length}/{ex.sets.filter((s) => s.type !== 1).length}
+                                  {exVol > 0 ? ` · Volume ${formatNumber(exVol, 0)} kg` : ""}
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+                              {hasDiffRemaining && firstEdited && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateEx(ex.key, (x) => ({
+                                      ...x,
+                                      sets: x.sets.map((s) => (s.done || s.type !== 0 ? s : { ...s, weight: firstEdited.weight })),
+                                    }))
+                                    playSound("tap")
+                                  }}
+                                  className="font-medium text-neon hover:underline"
+                                >
+                                  Applica {firstEdited.weight} kg alle altre
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })()}
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           <Button
                             variant="ghost"
@@ -1133,7 +1511,23 @@ export function WorkoutPlayer({
                             onClick={() =>
                               updateEx(ex.key, (x) => {
                                 const last = x.sets[x.sets.length - 1]
-                                return { ...x, sets: [...x.sets, { label: `Serie ${x.sets.filter((y) => y.type === 0).length + 1}`, target: last?.target ?? "", reps: "", weight: last?.weight ?? "", rpe: "", done: false, type: 0, rest: x.rest }] }
+                                return {
+                                  ...x,
+                                  sets: [
+                                    ...x.sets,
+                                    {
+                                      label: `Serie ${x.sets.filter((y) => y.type === 0).length + 1}`,
+                                      target: last?.target ?? "",
+                                      plannedReps: last?.plannedReps ?? null,
+                                      reps: "",
+                                      weight: last?.weight ?? "",
+                                      rpe: "",
+                                      done: false,
+                                      type: 0,
+                                      rest: x.rest,
+                                    },
+                                  ],
+                                }
                               })
                             }
                           >
@@ -1303,11 +1697,19 @@ function ResultScreen({
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center sm:gap-5 sm:p-6">
-      <div className="relative grid size-20 place-items-center rounded-full bg-gain/10 ring-1 ring-gain/30 sm:size-24">
-        <span className="animate-ring-burst absolute inset-0 rounded-full ring-2 ring-gain" aria-hidden />
-        {result.prs.length ? <Trophy className="size-9 text-warn sm:size-10" /> : <Check className="size-9 text-gain sm:size-10" />}
+      <div className={cn("relative grid size-20 place-items-center rounded-full ring-1 sm:size-24", result.isDeload ? "bg-bia/10 ring-bia/30" : "bg-gain/10 ring-gain/30")}>
+        <span className={cn("animate-ring-burst absolute inset-0 rounded-full ring-2", result.isDeload ? "ring-bia" : "ring-gain")} aria-hidden />
+        {result.isDeload ? <BatteryCharging className="size-9 text-bia sm:size-10" /> : result.prs.length ? <Trophy className="size-9 text-warn sm:size-10" /> : <Check className="size-9 text-gain sm:size-10" />}
       </div>
-      <h2 className="text-2xl font-semibold">{result.prs.length ? "Nuovo record!" : "Allenamento salvato"}</h2>
+      <h2 className="text-2xl font-semibold">
+        {result.isDeload ? "Sessione di scarico salvata" : result.prs.length ? "Nuovo record!" : "Allenamento salvato"}
+      </h2>
+      {result.isDeload && (
+        <p className="flex max-w-sm items-center gap-2 rounded-xl bg-bia/10 px-3.5 py-2 text-xs text-bia ring-1 ring-inset ring-bia/25">
+          <ShieldCheck className="size-4 shrink-0" />
+          Progressi, carichi base e record restano protetti — nessuna penalità sui trend.
+        </p>
+      )}
       <dl className="grid w-full max-w-sm grid-cols-3 gap-2">
         {[
           { label: "serie", value: String(result.sets) },
@@ -1566,26 +1968,84 @@ function LastTime({ last, onCopy }: { last: LastPerformance; onCopy: () => void 
   )
 }
 
-/** 2. Singola serie migliore di sempre collegata ESCLUSIVAMENTE alla scheda attiva. */
-function BestInPlanCard({ best, scoped }: { best: BestSetInPlan; scoped: boolean }) {
-  const value =
+/** 2. Serie migliore esatta collegata ESCLUSIVAMENTE alla scheda attiva, con copia 1-tap e replica completa. */
+function BestInPlanCard({
+  best,
+  scoped,
+  onCopyBestSet,
+  onCopyBestSession,
+}: {
+  best: BestSetInPlan
+  scoped: boolean
+  onCopyBestSet: (weight: number | null, reps: number | null) => void
+  onCopyBestSession: () => void
+}) {
+  const headline =
     best.kind === "load" && isNum(best.weight) && isNum(best.reps)
-      ? `${fmtKg(best.weight)} kg × ${best.reps}${isNum(best.e1rm) ? ` (e1RM ${fmtKg(best.e1rm)} kg)` : ""}`
+      ? `${best.setNumber ? `Serie ${best.setNumber} · ` : ""}${fmtKg(best.weight)} kg × ${best.reps} rip.${isNum(best.rpe) ? ` @${formatNumber(best.rpe, best.rpe % 1 ? 1 : 0)}` : ""}`
       : best.kind === "reps" && isNum(best.reps)
-        ? `${best.reps} rip.`
+        ? `${best.setNumber ? `Serie ${best.setNumber} · ` : ""}${best.reps} rip.`
         : isNum(best.durationMin)
           ? `${best.durationMin} min`
           : null
-  if (!value) return null
+  if (!headline) return null
+  const sessionSets = best.sessionSets ?? []
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-warn/25 bg-warn/[0.06] px-3 py-2 text-xs">
-      <div className="flex min-w-0 items-center gap-2">
-        <Trophy className="size-3.5 shrink-0 text-warn" />
-        <span className="truncate font-medium">
-          Migliore di {scoped ? "questa scheda" : "sempre"}: <strong className="text-foreground tabular">{value}</strong>
-        </span>
+    <div className="rounded-xl border border-warn/25 bg-warn/[0.06] p-3 text-xs">
+      <div className="flex items-center gap-2">
+        <Trophy className="size-4 shrink-0 text-warn" />
+        <p className="min-w-0 flex-1">
+          <span className="font-semibold">Serie migliore{scoped ? " (questa scheda)" : ""}</span>
+          <span className="text-muted-foreground"> · {relativeDay(best.date)}</span>
+        </p>
+        {best.kind !== "duration" && (
+          <button
+            type="button"
+            onClick={onCopyBestSession}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-warn hover:bg-warn/15"
+            title={sessionSets.length > 1 ? "Replica tutte le serie della sessione migliore" : "Copia peso e ripetizioni nella serie attiva"}
+          >
+            <Copy className="size-3.5" /> Replica
+          </button>
+        )}
       </div>
-      <span className="shrink-0 text-[11px] text-muted-foreground">{relativeDay(best.date)}</span>
+      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => best.kind !== "duration" && onCopyBestSet(best.weight, best.reps)}
+          disabled={best.kind === "duration"}
+          className="text-left text-sm font-semibold text-foreground tabular hover:text-warn disabled:cursor-default disabled:hover:text-foreground"
+          title={best.kind !== "duration" ? "Tocca per copiare questa serie nella serie attiva" : undefined}
+        >
+          {headline}
+        </button>
+        {best.kind === "load" && isNum(best.e1rm) && (
+          <span className="text-[11px] text-muted-foreground tabular">1RM st. {fmtKg(best.e1rm)} kg</span>
+        )}
+      </div>
+      {sessionSets.length > 1 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {sessionSets.map((s, idx) => {
+            const isWin = best.setNumber === idx + 1
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onCopyBestSet(s[1], s[0])}
+                title="Tocca per copiare questa serie nella serie attiva"
+                className={cn(
+                  "rounded-lg px-2 py-1 text-xs font-medium tabular ring-1 ring-inset transition-colors",
+                  isWin
+                    ? "bg-warn/15 text-foreground ring-warn/50 hover:bg-warn/25"
+                    : "bg-background/40 text-muted-foreground ring-border hover:text-foreground hover:ring-warn/40",
+                )}
+              >
+                {isWin ? "★ " : ""}S{idx + 1} {fmtSet(s)}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

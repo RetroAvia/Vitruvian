@@ -1219,6 +1219,7 @@ export type Database = {
           activity_type?: string | null
           est_active_kcal?: number | null
           apple_health_synced_at?: string | null
+          is_deload?: boolean | null
           created_at: string
           updated_at: string
         }
@@ -1242,6 +1243,7 @@ export type Database = {
           activity_type?: string | null
           est_active_kcal?: number | null
           apple_health_synced_at?: string | null
+          is_deload?: boolean | null
           created_at?: string
           updated_at?: string
         }
@@ -1265,6 +1267,7 @@ export type Database = {
           activity_type?: string | null
           est_active_kcal?: number | null
           apple_health_synced_at?: string | null
+          is_deload?: boolean | null
           created_at?: string
           updated_at?: string
         }

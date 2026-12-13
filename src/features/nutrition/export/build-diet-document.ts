@@ -247,7 +247,7 @@ export function buildDietDocument({ tree, recipes, report, profile, fallbackName
   const balance = energyBalance(targets.kcal, report?.energy.tdee ?? null, report?.energy.bmr ?? null)
   const weight = report?.latest?.weight_kg ?? null
   const ffm = report?.latestBia?.ffm_kg ?? null
-  const protein = refTotals && refTotals.protein_g > 0 ? refTotals.protein_g : plan.target_protein_g
+  const protein = targets.protein_g
   const proteinPerKg = perKg(protein, weight)
   const proteinPerFfm = perKg(protein, ffm)
 

@@ -128,4 +128,49 @@ describe("piramide flessibile e schema serie personalizzato", () => {
     expect(vol.totalSets).toBe(4)
     expect(vol.perMuscle.chest).toBe(4)
   })
+
+  it("usa defaultSetScheme per piramidi senza set_scheme, rispetta finisher e arrotonda manubri", () => {
+    const pyramid = planSets(
+      { sets: 4, reps_min: 12, reps_max: null, rest_seconds: 90, technique: "pyramid", set_scheme: null, duration_min: null, name: "Panca manubri" },
+      24,
+    )
+    expect(pyramid.map((s) => s.reps)).toEqual([12, 10, 8, 6])
+    expect(pyramid.map((s) => s.weight)).toEqual([20, 20, 22, 24])
+
+    const amrapWithScheme = planSets(
+      {
+        sets: 3,
+        reps_min: 8,
+        reps_max: 10,
+        rest_seconds: 120,
+        technique: "amrap",
+        set_scheme: [
+          { reps: 10, load_pct: 90 },
+          { reps: 8, load_pct: 100 },
+          { reps: 8, load_pct: 100 },
+        ],
+        duration_min: null,
+      },
+      100,
+    )
+    expect(amrapWithScheme[2]?.type).toBe(4)
+    expect(amrapWithScheme[2]?.target).toBe("8+")
+
+    const dropWithScheme = planSets(
+      {
+        sets: 2,
+        reps_min: 10,
+        reps_max: 12,
+        rest_seconds: 90,
+        technique: "drop_set",
+        set_scheme: [
+          { reps: 12, load_pct: 100 },
+          { reps: 10, load_pct: 100 },
+        ],
+        duration_min: null,
+      },
+      50,
+    )
+    expect(dropWithScheme.map((s) => s.type)).toEqual([0, 0, 2, 2])
+  })
 })

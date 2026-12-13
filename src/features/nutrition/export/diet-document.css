@@ -1343,6 +1343,38 @@
     margin-top: 3px !important;
     font-size: 7.2pt;
   }
+  .dd-day--compact .dd-day-head {
+    margin-bottom: 5px;
+    padding: 5px 10px 4.5px;
+  }
+  .dd-day--compact .dd-meals-cols {
+    gap: 6px;
+  }
+  .dd-day--compact .dd-meals-col {
+    gap: 5px;
+  }
+  .dd-day--compact .dd-meal {
+    padding: 5.5px 8px 5.5px 10px;
+  }
+  .dd-day--compact .dd-meal-head {
+    margin: -5.5px -8px 4px -10px;
+    padding: 4px 8px 3.5px 10px;
+  }
+  .dd-day--compact .dd-items {
+    font-size: 7.7pt;
+    line-height: 1.18;
+  }
+  .dd-day--compact .dd-items td {
+    padding: 1.6px 2.5px;
+  }
+  .dd-day--compact .dd-variant {
+    padding: 3px 6px;
+    font-size: 7.4pt;
+    line-height: 1.18;
+  }
+  .dd-day--compact .dd-day-bottom {
+    padding-top: 4px;
+  }
   .dd-break {
     break-before: page;
   }

@@ -17,6 +17,7 @@ import { useProfile } from "@/features/profile/api/profile"
 import { useSkincareLogs, useSkincareProducts, useSkincareRoutines } from "@/features/skincare/api/skincare"
 import { useSupplementLogs, useSupplements } from "@/features/supplements/api/supplements"
 import { useTraining } from "@/features/training/hooks/use-training"
+import { activeDeloadPeriod } from "@/features/training/engine/deload"
 import { shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -61,12 +62,15 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
 
     const cadence = (profileQ.data as { checkin_cadence_days?: number } | null | undefined)?.checkin_cadence_days ?? 14
 
+    const isDeloadWeek = Boolean(activeDeloadPeriod(today, periodsQ.data ?? []))
+
     return computeExecutionScore({
       today,
       workouts7d,
       hasTrainingPlan,
       plannedDaysPerWeek,
       workouts14d,
+      isDeloadWeek,
       hasDietPlan: Boolean(activeDiet),
       nutritionAdherence7dPct,
       healthDays: healthQ.data ?? [],

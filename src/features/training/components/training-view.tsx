@@ -24,6 +24,7 @@ import { useLocalWorkoutState, useWorkoutSession } from "../session/workout-sess
 import type { TrainingDay, WorkoutSummary } from "../types"
 import { ExerciseLibrary } from "./exercise-library"
 import { ActivityHeatmap, HistoryCard } from "./history-card"
+import { DeloadCard } from "./deload-card"
 import { FocusCard, ProportionsCard } from "./physique-card"
 import { PlanCard } from "./plan-card"
 import { emptyPlan, fromPayload, fromTree, PlanEditor, type EPlan } from "./plan-editor"
@@ -50,8 +51,8 @@ export function TrainingView() {
   const tab: Tab = TABS.some((t) => t.id === rawTab) ? (rawTab as Tab) : "today"
   const user = useSessionUser()
 
-  const { report, plans, planId, workouts, isPending, error } = useTraining()
-  const trainingPhase = useTrainingPhase()
+  const { report, plans, planId, workouts, periods, isPending, error } = useTraining()
+  useTrainingPhase()
   const recentQ = useRecentWorkoutDetails()
   const [viewPlan, setViewPlan] = useState<string | null>(null)
   // una scheda eliminata non resta selezionata
@@ -154,25 +155,7 @@ export function TrainingView() {
 
       {tab === "today" && (
         <div className="animate-page-in space-y-6">
-          {(trainingPhase.recoveryStatus === "fatigued" || trainingPhase.phase === "deload") && (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/35 bg-warn/[0.08] px-4 py-3 text-sm shadow-[var(--shadow-card)]"
-            >
-              <div className="space-y-0.5">
-                <p className="font-semibold text-warn">Suggerimento Scarico (Deload)</p>
-                <p className="text-xs text-muted-foreground">
-                  {trainingPhase.fatigueSignals.length > 0
-                    ? `${trainingPhase.fatigueSignals.join(" · ")}. `
-                    : `${trainingPhase.summary} `}
-                  Considera una settimana con −30/40% di serie o RPE 6–7 per recuperare al meglio.
-                </p>
-              </div>
-              <Button asChild size="sm" variant="outline" className="rounded-lg">
-                <Link href="/checkin">Check-in & Periodi</Link>
-              </Button>
-            </div>
-          )}
+          <DeloadCard assessment={report.deload} periods={periods} />
           {!report.hasData ? (
             <EmptyState
               icon={Dumbbell}
@@ -266,12 +249,13 @@ export function TrainingView() {
       {tab === "history" && (
         <div className="animate-page-in space-y-6">
           <ActivityHeatmap workouts={workouts} />
-          <HistoryCard workouts={workouts} onEdit={edit} />
+          <HistoryCard workouts={workouts} deloadPeriods={periods} onEdit={edit} />
         </div>
       )}
 
       {tab === "analysis" && (
         <div className="animate-page-in space-y-8">
+          <DeloadCard assessment={report.deload} periods={periods} compact />
           <section>
             <SectionHeader title="Su cosa concentrarti" description="Incrocia circonferenze, proporzioni e volume per muscolo" />
             <FocusCard physique={report.physique} />
@@ -286,6 +270,7 @@ export function TrainingView() {
             workouts={workouts}
             planId={planId}
             planDayIds={report.tree ? new Set(report.tree.days.map((d) => d.id)) : undefined}
+            deloadPeriods={periods}
           />
           {report.insights.length > 0 && (
             <GlassCard className="p-4">

@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
+import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { useOnline } from "@/lib/use-online"
 
 import { useRecentWorkoutDetails } from "../api/training"
@@ -20,6 +21,7 @@ export function WorkoutContainer({ userId }: { userId: string }) {
   const { report: bio } = useBiometricReport()
   const { report, planId, workouts, isPending } = useTraining()
   const recentQ = useRecentWorkoutDetails()
+  const periodsQ = useCalendarPeriods()
   const phaseInfo = useTrainingPhase()
 
   // "oggi": giorno previsto; nei giorni di riposo il prossimo in programma; fatto → sessione libera
@@ -42,8 +44,10 @@ export function WorkoutContainer({ userId }: { userId: string }) {
       onOpenChange={(o) => !o && close()}
       ready={ready}
       day={day}
+      tree={report?.tree ?? null}
       planId={activePlanId}
       planDayIds={planDayIds}
+      deloadPeriods={periodsQ.data ?? []}
       phaseInfo={phaseInfo}
       weightKg={bio?.latest?.weight_kg ?? null}
       editId={request.kind === "edit" ? request.id : null}

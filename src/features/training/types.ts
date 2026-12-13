@@ -106,6 +106,7 @@ export interface WorkoutPayload {
   ended_at?: string | null
   activity_type?: string | null
   est_active_kcal?: number | null
+  is_deload?: boolean
   exercises: Array<{
     code: string
     name: string

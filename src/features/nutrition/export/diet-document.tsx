@@ -183,7 +183,12 @@ function ItemRow({ it, prefix }: { it: MealItem; prefix?: string }) {
 }
 
 function dayTitle(d: DocDay["day"]) {
-  return d.day_of_week ? (DOW_FULL[d.day_of_week - 1] ?? d.label) : d.label
+  if (!d.day_of_week) return d.label
+  const weekday = DOW_FULL[d.day_of_week - 1]
+  if (!weekday) return d.label
+  const label = d.label.trim()
+  if (label && label.toLowerCase() !== weekday.toLowerCase()) return label
+  return weekday
 }
 
 function mealWeight(m: DocDay["meals"][number], includeVariants: boolean) {
@@ -193,8 +198,15 @@ function mealWeight(m: DocDay["meals"][number], includeVariants: boolean) {
   return 2.4 + items + variants + note
 }
 
-function splitMeals(meals: DocDay["meals"], includeVariants: boolean): [DocDay["meals"], DocDay["meals"]] {
-  if (meals.length <= 1) return [meals, []]
+function columnWeight(meals: DocDay["meals"], includeVariants: boolean) {
+  return meals.reduce((sum, m) => sum + mealWeight(m, includeVariants), 0)
+}
+
+function splitMeals(meals: DocDay["meals"], includeVariants: boolean): [DocDay["meals"], DocDay["meals"], number] {
+  if (meals.length <= 1) {
+    const w = columnWeight(meals, includeVariants)
+    return [meals, [], w]
+  }
   const weights = meals.map((m) => mealWeight(m, includeVariants))
   const total = weights.reduce((a, b) => a + b, 0)
   let bestIdx = 1
@@ -208,7 +220,10 @@ function splitMeals(meals: DocDay["meals"], includeVariants: boolean): [DocDay["
       bestIdx = i
     }
   }
-  return [meals.slice(0, bestIdx), meals.slice(bestIdx)]
+  const left = meals.slice(0, bestIdx)
+  const right = meals.slice(bestIdx)
+  const maxCol = Math.max(columnWeight(left, includeVariants), columnWeight(right, includeVariants))
+  return [left, right, maxCol]
 }
 
 function MealCard({ entry, includeVariants }: { entry: DocDay["meals"][number]; includeVariants: boolean }) {
@@ -586,7 +601,8 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
 
       {/* =========================== 1 PAGINA PER GIORNO =========================== */}
       {data.days.map((d, di) => {
-        const [leftMeals, rightMeals] = splitMeals(d.meals, options.variants)
+        const [leftMeals, rightMeals, maxColWeight] = splitMeals(d.meals, options.variants)
+        const isDenseDay = maxColWeight > 28
         const hasGroups = structureHasGroups(d)
         const dayKcal = d.totals.kcal
         const dayMacroKcal = d.totals.protein_g * 4 + d.totals.carbs_g * 4 + d.totals.fat_g * 9
@@ -594,7 +610,7 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
         const cPct = dayMacroKcal > 0 ? ((d.totals.carbs_g * 4) / dayMacroKcal) * 100 : 0
         const fPct = dayMacroKcal > 0 ? ((d.totals.fat_g * 9) / dayMacroKcal) * 100 : 0
         return (
-          <section key={d.day.id} className="dd-day dd-break">
+          <section key={d.day.id} className={`dd-day dd-break${isDenseDay ? " dd-day--compact" : ""}`}>
             <div className="dd-day-head">
               <div className="dd-day-head-top">
                 <div>
@@ -659,11 +675,13 @@ export function DietDocument({ data, options }: { data: DietDocumentData; option
                       </span>
                     </div>
                     <div className="dd-day-dist-bar">
-                      {d.meals.map((entry) => {
-                        const w = (entry.totals.kcal / dayKcal) * 100
-                        const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
-                        return <span key={entry.meal.id} className={`dd-tone--${tone}`} style={{ width: `${w}%` }} />
-                      })}
+                      {d.meals
+                        .filter((entry) => entry.totals.kcal > 0)
+                        .map((entry) => {
+                          const w = (entry.totals.kcal / dayKcal) * 100
+                          const tone = SLOT_TONE[entry.meal.slot] ?? "slate"
+                          return <span key={entry.meal.id} className={`dd-tone--${tone}`} style={{ width: `${w}%` }} />
+                        })}
                     </div>
                   </div>
                 )}

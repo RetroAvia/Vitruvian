@@ -288,7 +288,7 @@ export function HealthConnectCard() {
                   </p>
                   <ol className="list-decimal space-y-1.5 pl-4">
                     <li>
-                      <V>Ottieni contenuti di URL</V> → Metodo <V>POST</V>, Corpo <V>JSON</V> con campi Testo <V>token</V> (il tuo codice personale) e <V>auto_ack</V> = <V>true</V>.
+                      <V>Ottieni contenuti di URL</V> → Metodo <V>POST</V>, Corpo <V>JSON</V> con campi Testo <V>token</V> (il tuo codice personale), <V>auto_ack</V> = <V>true</V> e <V>latest_only</V> = <V>true</V>.
                     </li>
                     <li>
                       <V>Ottieni valore dizionario</V> per chiave <V>latest</V> (l&apos;ultimo allenamento non sincronizzato, già confermato lato server).

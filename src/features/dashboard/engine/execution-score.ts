@@ -48,6 +48,7 @@ export interface ExecutionScoreInput {
   hasTrainingPlan: boolean
   plannedDaysPerWeek: number
   workouts14d: number
+  isDeloadWeek?: boolean
   /** Nutrizione */
   hasDietPlan: boolean
   nutritionAdherence7dPct: number | null // 0-100 o null se non tracciata
@@ -71,14 +72,18 @@ export function computeExecutionScore(input: ExecutionScoreInput): ExecutionScor
 
   // 1. Allenamento (attivo se scheda attiva o >=1 sessione negli ultimi 14g)
   if (input.hasTrainingPlan || input.workouts14d > 0) {
-    const target = Math.max(2, Math.min(6, input.plannedDaysPerWeek || 3))
-    const pct = clamp((input.workouts7d / target) * 100)
+    const baseTarget = Math.max(2, Math.min(6, input.plannedDaysPerWeek || 3))
+    const target = input.isDeloadWeek ? Math.max(1, Math.ceil(baseTarget * 0.5)) : baseTarget
+    const rawPct = clamp((input.workouts7d / target) * 100)
+    const pct = input.isDeloadWeek ? (input.workouts7d >= 1 ? Math.max(85, rawPct) : 85) : rawPct
     pillars.push({
       id: "training",
       label: "Allenamento",
       score: pct,
       weight: 30,
-      detail: `${input.workouts7d}/${target} sessioni questa settimana`,
+      detail: input.isDeloadWeek
+        ? `Settimana di scarico · ${input.workouts7d} sessioni (progressi protetti)`
+        : `${input.workouts7d}/${target} sessioni questa settimana`,
       href: "/training",
     })
   }

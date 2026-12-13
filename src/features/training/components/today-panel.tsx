@@ -101,7 +101,7 @@ export function TodayPanel({
               <p className="text-xl font-semibold">{target.label}</p>
               <p className="text-sm text-muted-foreground">
                 {target.focus ? `${target.focus} · ` : ""}
-                {target.exercises.length} esercizi · {target.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)} serie · circa {estimateMinutes(target)} min
+                {target.exercises.length} esercizi · {target.exercises.reduce((n, e) => n + (e.set_scheme?.length || e.sets || 0), 0)} serie · circa {estimateMinutes(target)} min
               </p>
               <ol className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border bg-background/30">
                 {target.exercises.map((e, i) => {
@@ -268,8 +268,18 @@ function WeekCard({ report, workouts }: { report: Report; workouts: WorkoutSumma
 
       <div className="mt-auto flex items-end gap-1 pt-4" aria-label="Sessioni nelle ultime 12 settimane">
         {report.logged.weekly.map((w) => (
-          <div key={w.start} className="flex h-14 flex-1 items-end overflow-hidden rounded-[4px] bg-muted/40" title={`Settimana dal ${formatDate(w.start, "medium")}: ${w.sessions} sessioni, ${w.sets} serie`}>
-            <div className={cn("w-full rounded-[4px]", plannedPerWeek && w.sessions >= plannedPerWeek ? "bg-gain" : w.sessions > 0 ? "bg-neon" : "")} style={{ height: `${(w.sessions / weekMax) * 100}%` }} />
+          <div
+            key={w.start}
+            className="flex h-14 flex-1 items-end overflow-hidden rounded-[4px] bg-muted/40"
+            title={`Settimana dal ${formatDate(w.start, "medium")}: ${w.sessions} sessioni, ${w.sets} serie${w.isDeload ? " · Settimana di scarico" : ""}`}
+          >
+            <div
+              className={cn(
+                "w-full rounded-[4px]",
+                w.isDeload ? "bg-bia/75" : plannedPerWeek && w.sessions >= plannedPerWeek ? "bg-gain" : w.sessions > 0 ? "bg-neon" : "",
+              )}
+              style={{ height: `${(w.sessions / weekMax) * 100}%` }}
+            />
           </div>
         ))}
       </div>

@@ -9,12 +9,15 @@ import { GlassCard } from "@/components/shared/glass-card"
 import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/shared/emoji"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
+import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { formatDate, formatNumber, shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { CalendarPeriod } from "@/types/domain"
 
 import { exportWorkoutsCsv, useDeleteWorkout, useMarkWorkoutAppleSynced, useWorkoutDetail } from "../api/training"
 import { activityCalendar, exerciseEmoji, isoWeekday } from "../engine/analysis"
 import { buildAppleFitnessFromSummary, buildAppleFitnessShortcutUrl } from "../engine/apple-fitness"
+import { isDeloadWorkout, stripDeloadTag } from "../engine/deload"
 import { SET_TYPE_LABELS, type WorkoutSummary } from "../types"
 
 /** Calendario a "quadretti" degli ultimi 6 mesi (stile GitHub). */
@@ -60,7 +63,17 @@ export function ActivityHeatmap({ workouts }: { workouts: WorkoutSummary[] }) {
   )
 }
 
-export function HistoryCard({ workouts, onEdit }: { workouts: WorkoutSummary[]; onEdit: (w: WorkoutSummary) => void }) {
+export function HistoryCard({
+  workouts,
+  deloadPeriods,
+  onEdit,
+}: {
+  workouts: WorkoutSummary[]
+  deloadPeriods?: CalendarPeriod[]
+  onEdit: (w: WorkoutSummary) => void
+}) {
+  const periodsQ = useCalendarPeriods()
+  const periods = deloadPeriods ?? periodsQ.data ?? []
   const [limit, setLimit] = useState(15)
   const [open, setOpen] = useState<string | null>(null)
   const [toDelete, setToDelete] = useState<WorkoutSummary | null>(null)
@@ -113,6 +126,11 @@ export function HistoryCard({ workouts, onEdit }: { workouts: WorkoutSummary[]; 
                       <span className="flex items-center gap-1.5 truncate text-sm font-medium">
                         <span className="truncate">{w.title}</span>
                         <span className="shrink-0 font-normal text-muted-foreground">· {formatDate(w.workout_date, "medium")}</span>
+                        {isDeloadWorkout(w, periods) && (
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-bia/15 px-1.5 py-0.5 text-[10px] font-medium text-bia">
+                            Scarico
+                          </span>
+                        )}
                         {w.apple_health_synced_at && (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gain/12 px-1.5 py-0.5 text-[10px] font-medium text-gain">
                             <CheckCircle2 className="size-2.5" /> Salute
@@ -170,6 +188,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
   const q = useWorkoutDetail(workout.id)
   const { report: bio } = useBiometricReport()
   const markSynced = useMarkWorkoutAppleSynced()
+  const [appleLaunched, setAppleLaunched] = useState(false)
   if (q.isPending) {
     return (
       <div className="flex justify-center border-t p-3">
@@ -178,6 +197,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
     )
   }
   const ex = q.data?.exercises ?? []
+  const cleanNotes = stripDeloadTag(workout.notes)
   const shortcutUrl = buildAppleFitnessShortcutUrl(buildAppleFitnessFromSummary(workout, bio?.latest?.weight_kg ?? null))
 
   return (
@@ -198,14 +218,34 @@ function WorkoutDetail({ workout }: { workout: WorkoutSummary }) {
             </span>
           </li>
         ))}
-        {workout.notes && <li className="pt-1 italic text-muted-foreground">{workout.notes}</li>}
+        {cleanNotes && <li className="pt-1 italic text-muted-foreground">{cleanNotes}</li>}
       </ul>
-      <div className="mt-2.5 flex items-center justify-end border-t border-border/60 pt-2">
-        <Button asChild variant="ghost" size="sm" className="h-8 rounded-lg text-[11px] text-danger hover:bg-danger/10 hover:text-danger">
-          <a href={shortcutUrl} onClick={() => markSynced.mutate(workout.id)}>
-            <HeartPulse className="size-3.5" /> {workout.apple_health_synced_at ? "Reinvia ad Apple Salute" : "Salva in Apple Salute"}
-          </a>
-        </Button>
+      <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-border/60 pt-2">
+        {appleLaunched && !workout.apple_health_synced_at ? (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 rounded-lg text-[11px]"
+              disabled={markSynced.isPending}
+              onClick={() => {
+                markSynced.mutate(workout.id)
+                setAppleLaunched(false)
+              }}
+            >
+              <CheckCircle2 className="size-3.5" /> Conferma salvato in Salute
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="h-8 rounded-lg text-[11px] text-muted-foreground">
+              <a href={shortcutUrl}>Riprova</a>
+            </Button>
+          </>
+        ) : (
+          <Button asChild variant="ghost" size="sm" className="h-8 rounded-lg text-[11px] text-danger hover:bg-danger/10 hover:text-danger">
+            <a href={shortcutUrl} onClick={() => setAppleLaunched(true)}>
+              <HeartPulse className="size-3.5" /> {workout.apple_health_synced_at ? "Reinvia ad Apple Salute" : "Salva in Apple Salute"}
+            </a>
+          </Button>
+        )}
       </div>
     </div>
   )

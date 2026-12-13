@@ -31,6 +31,8 @@ import type {
 const missingTable = (code?: string) => code === "42P01" || code === "PGRST205" || code === "42703"
 const PAGE = 1000
 const SUMMARY_COLUMNS =
+  "id,user_id,workout_date,plan_day_id,plan_id,title,duration_min,session_rpe,notes,source,total_sets,total_volume,summary,started_at,ended_at,activity_type,est_active_kcal,apple_health_synced_at,is_deload,created_at,updated_at"
+const SUMMARY_COLUMNS_NO_DELOAD =
   "id,user_id,workout_date,plan_day_id,plan_id,title,duration_min,session_rpe,notes,source,total_sets,total_volume,summary,started_at,ended_at,activity_type,est_active_kcal,apple_health_synced_at,created_at,updated_at"
 const SUMMARY_COLUMNS_LEGACY =
   "id,user_id,workout_date,plan_day_id,title,duration_min,session_rpe,notes,source,total_sets,total_volume,summary,created_at,updated_at"
@@ -98,33 +100,25 @@ export function useWorkouts() {
     queryFn: async (): Promise<WorkoutSummary[]> => {
       const client = createClient()
       const out: WorkoutSummary[] = []
-      let useLegacy = false
+      const colsList = [SUMMARY_COLUMNS, SUMMARY_COLUMNS_NO_DELOAD, SUMMARY_COLUMNS_LEGACY]
+      let colIdx = 0
       for (let from = 0; ; from += PAGE) {
-        const res = useLegacy
-          ? await client
-              .from("workouts")
-              .select(SUMMARY_COLUMNS_LEGACY)
-              .order("workout_date", { ascending: false })
-              .order("created_at", { ascending: false })
-              .range(from, from + PAGE - 1)
-          : await client
-              .from("workouts")
-              .select(SUMMARY_COLUMNS)
-              .order("workout_date", { ascending: false })
-              .order("created_at", { ascending: false })
-              .range(from, from + PAGE - 1)
-        let data = res.data as unknown as Array<Record<string, unknown>> | null
-        let error = res.error
-        if (error?.code === "42703" && !useLegacy) {
-          useLegacy = true
-          const retry = await client
+        let data: Array<Record<string, unknown>> | null = null
+        let error: { code?: string; message: string } | null = null
+        while (colIdx < colsList.length) {
+          const res = await client
             .from("workouts")
-            .select(SUMMARY_COLUMNS_LEGACY)
+            .select(colsList[colIdx]!)
             .order("workout_date", { ascending: false })
             .order("created_at", { ascending: false })
             .range(from, from + PAGE - 1)
-          data = retry.data as unknown as Array<Record<string, unknown>> | null
-          error = retry.error
+          data = res.data as unknown as Array<Record<string, unknown>> | null
+          error = res.error
+          if (error?.code === "42703" && colIdx < colsList.length - 1) {
+            colIdx++
+            continue
+          }
+          break
         }
         if (error) {
           if (missingTable(error.code)) return []

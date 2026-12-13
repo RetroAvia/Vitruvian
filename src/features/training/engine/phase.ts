@@ -14,10 +14,11 @@ import type { LabReportSummary } from "@/features/labs/engine/report"
 import type { GoalForecast } from "@/features/biometrics/engine/forecast"
 import type { RecompType } from "@/features/biometrics/engine/recomposition"
 import { formatNumber, isNum, shiftISO } from "@/lib/format"
-import type { Checkup, Profile } from "@/types/domain"
+import type { CalendarPeriod, Checkup, Profile } from "@/types/domain"
 
 import type { CompactSet, Workout, WorkoutSummary } from "../types"
 import { e1rm, resolveExercise, workoutBelongsToPlan } from "./analysis"
+import { activeDeloadPeriod, DELOAD_PRESETS, deloadWeight, extractDeloadPreset, isDeloadWorkout, type DeloadPreset } from "./deload"
 import { roundLoadForEquipment } from "./techniques"
 
 export type TrainingPhase = "bulk" | "cut" | "recomp" | "maintenance" | "deload"
@@ -62,6 +63,7 @@ export interface PhaseDetectionInput {
   labs?: LabReportSummary | null
   health?: Record<HealthMetric, MetricSummary> | null
   workouts?: WorkoutSummary[]
+  deloadPeriods?: CalendarPeriod[]
   today: string
 }
 
@@ -106,7 +108,7 @@ function assessRecovery(input: PhaseDetectionInput): { status: RecoveryStatus; s
 
   const from14 = shiftISO(input.today, -14)
   const rpes = (input.workouts ?? [])
-    .filter((w) => w.workout_date >= from14 && isNum(w.session_rpe))
+    .filter((w) => w.workout_date >= from14 && !isDeloadWorkout(w, input.deloadPeriods) && isNum(w.session_rpe))
     .map((w) => w.session_rpe as number)
   if (rpes.length >= 3) {
     const avgRpe = rpes.reduce((a, b) => a + b, 0) / rpes.length
@@ -127,6 +129,20 @@ const VALID_PHASES = new Set<TrainingPhase>(["bulk", "cut", "recomp", "maintenan
 
 export function detectTrainingPhase(input: PhaseDetectionInput): TrainingPhaseInfo {
   const { status: recoveryStatus, signals: fatigueSignals } = assessRecovery(input)
+  const activeDeload = activeDeloadPeriod(input.today, input.deloadPeriods)
+  if (activeDeload) {
+    const preset = extractDeloadPreset(activeDeload)
+    return {
+      phase: "deload",
+      source: "manual",
+      confidence: "high",
+      label: PHASE_SHORT_LABELS.deload,
+      summary: `${summaryFor("deload")} (${DELOAD_PRESETS[preset].description}).`,
+      drivers: [`Settimana di scarico attiva: ${activeDeload.label}`],
+      recoveryStatus,
+      fatigueSignals,
+    }
+  }
   const pref = input.profile?.training_phase
   if (pref && pref !== "auto" && VALID_PHASES.has(pref as TrainingPhase)) {
     const phase = pref as TrainingPhase
@@ -281,11 +297,13 @@ export function exerciseHistoryInPlan(
   code: string,
   recent: Workout[],
   summaries: WorkoutSummary[],
-  opts: { planId: string | null; planDayIds?: Set<string>; excludeWorkoutId?: string | null; limit?: number },
+  opts: { planId: string | null; planDayIds?: Set<string>; excludeWorkoutId?: string | null; deloadPeriods?: CalendarPeriod[]; limit?: number },
 ): ExerciseSessionSample[] {
   const limit = opts.limit ?? 6
   const valid = <T extends WorkoutSummary>(w: T) =>
-    w.id !== opts.excludeWorkoutId && workoutBelongsToPlan(w, opts.planId, opts.planDayIds)
+    w.id !== opts.excludeWorkoutId &&
+    workoutBelongsToPlan(w, opts.planId, opts.planDayIds) &&
+    !isDeloadWorkout(w, opts.deloadPeriods)
 
   const recentById = new Map(recent.filter(valid).map((w) => [w.id, w]))
   const samples: ExerciseSessionSample[] = []
@@ -340,8 +358,9 @@ export function evaluateExerciseProgression(opts: {
   loadKg?: number | null
   historyInPlan: ExerciseSessionSample[]
   phaseInfo: TrainingPhaseInfo
+  deloadPreset?: DeloadPreset
 }): ExerciseProgressionAdvice {
-  const { name, strength, pattern = "", repsMin, repsMax, loadKg, historyInPlan, phaseInfo } = opts
+  const { name, strength, pattern = "", repsMin, repsMax, loadKg, historyInPlan, phaseInfo, deloadPreset = "standard" } = opts
   const rmin = repsMin ?? repsMax
   const rmax = repsMax ?? repsMin
   const repTarget = rmin && rmax ? (rmin === rmax ? `${rmin} rip.` : `${rmin}–${rmax} rip.`) : null
@@ -373,16 +392,17 @@ export function evaluateExerciseProgression(opts: {
 
   // Scarico esplicito
   if (phaseInfo.phase === "deload") {
-    const deloadW = topWeight ? roundLoadForEquipment(topWeight * 0.88, name, pattern) : null
+    const cfg = DELOAD_PRESETS[deloadPreset]
+    const deloadW = topWeight ? deloadWeight(topWeight, deloadPreset, name, pattern) : null
     return {
       status: "deload_needed",
-      statusLabel: "Scarico attivo",
+      statusLabel: `Scarico attivo (${cfg.label})`,
       suggestedWeight: deloadW,
       suggestedReps: repTarget,
-      actionLabel: deloadW ? `Imposta ${kgTxt(deloadW)} kg` : "Scarico (−15% sforzo)",
+      actionLabel: deloadW ? `Imposta ${kgTxt(deloadW)} kg` : `Scarico (${cfg.description})`,
       reason: deloadW
-        ? `Fase di scarico: lavora a ${kgTxt(deloadW)} kg (~−12%) tenendo 3 ripetizioni di riserva.`
-        : "Fase di scarico: fermati 3 ripetizioni prima del cedimento e riduci di 1 serie se serve.",
+        ? `Scarico attivo (${cfg.label}): lavora a ${kgTxt(deloadW)} kg (−${cfg.loadDropPct}%) tenendo RIR ${cfg.rirTarget}. I tuoi carichi base e record restano protetti.`
+        : `Scarico attivo (${cfg.label}): fermati a RIR ${cfg.rirTarget} e riduci le serie del ${cfg.volumeDropPct}%. Nessuna penalità sui progressi.`,
       sessionsCount: n,
     }
   }
@@ -413,12 +433,13 @@ export function evaluateExerciseProgression(opts: {
         sessionsCount: n,
       }
     }
+    const nextTargetReps = rmax ? Math.min(rmax, lastReps + 1) : lastReps + 1
     return {
       status: "progressing",
       statusLabel: "In progressione",
       suggestedWeight: null,
-      suggestedReps: `${lastReps + 1} rip.`,
-      actionLabel: `Punta a ${lastReps + 1} rip.`,
+      suggestedReps: `${nextTargetReps} rip.`,
+      actionLabel: `Punta a ${nextTargetReps} rip.`,
       reason: `Ultima volta ${lastReps} rip.: prova ad aggiungere almeno 1 ripetizione pulita restando nella scheda.`,
       sessionsCount: n,
     }

@@ -30,7 +30,7 @@ function toRomeLocalDateTime(iso: unknown): string | null {
   }).format(dt)
 }
 
-async function handle(token: string | null, daysRaw: number, autoAck: boolean) {
+async function handle(token: string | null, daysRaw: number, autoAck: boolean, latestOnly = false) {
   if (!token) {
     return Response.json({ ok: false, error: "Manca il token nell'header Authorization: Bearer <token>" }, { status: 400 })
   }
@@ -57,7 +57,8 @@ async function handle(token: string | null, daysRaw: number, autoAck: boolean) {
 
   let ackCount = 0
   if (autoAck && enriched.length > 0) {
-    const ids = enriched.map((w) => w.id).filter((id): id is string => typeof id === "string" && id.length > 0)
+    const targetList = latestOnly ? enriched.slice(0, 1) : enriched
+    const ids = targetList.map((w) => w.id).filter((id): id is string => typeof id === "string" && id.length > 0)
     if (ids.length > 0) {
       const ack = await supabase.rpc("ack_synced_workouts", { p_token: token, p_ids: ids })
       if (!ack.error && typeof ack.data === "number") ackCount = ack.data
@@ -77,20 +78,23 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const days = Number(url.searchParams.get("days") ?? 14)
   const autoAck = url.searchParams.get("auto_ack") === "1" || url.searchParams.get("auto_ack") === "true"
-  return handle(bearerToken(request), days, autoAck)
+  const latestOnly = url.searchParams.get("latest_only") === "1" || url.searchParams.get("latest_only") === "true"
+  return handle(bearerToken(request), days, autoAck, latestOnly)
 }
 
 export async function POST(request: Request) {
   let token = bearerToken(request)
   let days = 14
   let autoAck = false
+  let latestOnly = false
   try {
-    const body = (await request.json()) as { token?: unknown; days?: unknown; auto_ack?: unknown }
+    const body = (await request.json()) as { token?: unknown; days?: unknown; auto_ack?: unknown; latest_only?: unknown }
     if (!token && typeof body.token === "string") token = body.token.trim()
     if (body.days !== undefined) days = Number(body.days)
     if (body.auto_ack === true || body.auto_ack === "true" || body.auto_ack === "1") autoAck = true
+    if (body.latest_only === true || body.latest_only === "true" || body.latest_only === "1") latestOnly = true
   } catch {
     /* corpo vuoto o non JSON */
   }
-  return handle(token, days, autoAck)
+  return handle(token, days, autoAck, latestOnly)
 }

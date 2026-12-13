@@ -353,17 +353,28 @@ export function PlanEditor({
   }
 
   function handleTechniqueChange(e: EEx, nextTech: Technique) {
-    if ((nextTech === "pyramid" || nextTech === "reverse_pyramid") && !e.setScheme) {
+    if (nextTech === "pyramid" || nextTech === "reverse_pyramid") {
       const setsNum = Math.max(1, Math.round(n(e.sets) ?? 4))
-      const generated = defaultSetScheme(nextTech, setsNum, n(e.repsMin), n(e.repsMax))
-      setEx(e.key, {
-        technique: nextTech,
-        sets: String(generated.length),
-        setScheme: toSchemeDraft(generated),
-      })
-      return
+      const matchesOldDefault =
+        !e.setScheme ||
+        JSON.stringify(toSchemeSteps(e.setScheme)) === JSON.stringify(defaultSetScheme(e.technique, e.setScheme.length, n(e.repsMin), n(e.repsMax)))
+      if (matchesOldDefault) {
+        const generated = defaultSetScheme(nextTech, setsNum, n(e.repsMin), n(e.repsMax))
+        setEx(e.key, {
+          technique: nextTech,
+          sets: String(generated.length),
+          setScheme: toSchemeDraft(generated),
+        })
+        return
+      }
     }
     setEx(e.key, { technique: nextTech })
+  }
+
+  function defaultPctFor(tech: Technique, total: number, index: number): string {
+    if (tech === "pyramid") return total === 1 ? "100" : String(Math.round(80 + (20 * index) / (total - 1)))
+    if (tech === "reverse_pyramid") return String(Math.max(60, Math.round(100 - 10 * index)))
+    return ""
   }
 
   function toggleCustomScheme(e: EEx) {
@@ -387,6 +398,16 @@ export function PlanEditor({
   }
 
   async function onSave() {
+    for (const d of plan.days) {
+      for (const e of d.exercises) {
+        if (e.setScheme && e.setScheme.some((st) => {
+          const r = n(st.reps)
+          return !isNum(r) || r <= 0
+        })) {
+          return toast.error(`Inserisci le ripetizioni in tutte le serie di ${e.name}`)
+        }
+      }
+    }
     const payload = toPayload(plan)
     if (!payload.name) return toast.error("Dai un nome alla scheda")
     if (payload.days.length === 0 || payload.days.every((d) => d.exercises.length === 0)) return toast.error("Aggiungi almeno un esercizio")
@@ -634,7 +655,10 @@ export function PlanEditor({
                                       onClick={() =>
                                         setEx(e.key, {
                                           sets: String(pr.reps.length),
-                                          setScheme: pr.reps.map((r) => ({ reps: String(r), loadPct: "" })),
+                                          setScheme: pr.reps.map((r, idx) => ({
+                                            reps: String(r),
+                                            loadPct: pctOpen ? defaultPctFor(e.technique, pr.reps.length, idx) : "",
+                                          })),
                                         })
                                       }
                                       className="rounded-md border bg-card/80 px-2 py-0.5 text-[11px] font-medium tabular text-muted-foreground hover:border-neon/40 hover:text-foreground"
@@ -644,7 +668,16 @@ export function PlanEditor({
                                   ))}
                                   <button
                                     type="button"
-                                    onClick={() => setShowLoadPct((p0) => ({ ...p0, [e.key]: !pctOpen }))}
+                                    onClick={() => {
+                                      const nextOpen = !pctOpen
+                                      setShowLoadPct((p0) => ({ ...p0, [e.key]: nextOpen }))
+                                      if (nextOpen && e.setScheme && e.setScheme.every((st) => !st.loadPct.trim()) && (e.technique === "pyramid" || e.technique === "reverse_pyramid")) {
+                                        const len = e.setScheme.length
+                                        setEx(e.key, {
+                                          setScheme: e.setScheme.map((st, idx) => ({ ...st, loadPct: defaultPctFor(e.technique, len, idx) })),
+                                        })
+                                      }
+                                    }}
                                     className={cn(
                                       "rounded-md border px-2 py-0.5 text-[11px] font-medium",
                                       pctOpen ? "border-neon/40 bg-neon/10 text-neon" : "text-muted-foreground hover:text-foreground",

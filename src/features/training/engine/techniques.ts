@@ -74,7 +74,7 @@ export function defaultSetScheme(technique: Technique, sets: number, repsMin: nu
   const n = Math.max(1, Math.min(Math.round(sets || 3), 20))
   if (technique === "pyramid") {
     const out: SchemeStep[] = []
-    const hasRange = isNum(repsMin) && isNum(repsMax) && repsMax > repsMin
+    const hasRange = isNum(repsMin) && isNum(repsMax) && repsMax - repsMin >= Math.max(3, n - 1)
     for (let i = 0; i < n; i++) {
       let reps: number
       if (hasRange) {
@@ -124,35 +124,57 @@ export function formatSetScheme(scheme: SchemeStep[] | null | undefined): string
  * Serie previste per un esercizio, in base a tecnica e carico di lavoro.
  * Il carico di lavoro è quello della serie principale (suggerito dalla progressione).
  */
-export function planSets(ex: Pick<TrainingExercise, "sets" | "reps_min" | "reps_max" | "rest_seconds" | "technique" | "set_scheme" | "duration_min">, work: number | null, strength = false): PlannedSet[] {
+export function planSets(
+  ex: Pick<TrainingExercise, "sets" | "reps_min" | "reps_max" | "rest_seconds" | "technique" | "set_scheme" | "duration_min"> & {
+    name?: string
+    pattern?: string | null
+  },
+  work: number | null,
+  strength = false,
+): PlannedSet[] {
   const n = Math.max(1, ex.sets ?? 3)
   const rmin = ex.reps_min ?? ex.reps_max ?? null
   const rmax = ex.reps_max ?? ex.reps_min ?? null
   const rest = ex.rest_seconds ?? (strength ? 150 : 90)
-  const w = (pct: number) => (isNum(work) ? roundLoad(work * pct) : null)
+  const exName = ex.name ?? ""
+  const exPattern = ex.pattern ?? ""
+  const w = (pct: number) =>
+    isNum(work) ? (exName || exPattern ? roundLoadForEquipment(work * pct, exName, exPattern) : roundLoad(work * pct)) : null
   const out: PlannedSet[] = []
   const scheme: SchemeStep[] | null = ex.set_scheme && ex.set_scheme.length ? ex.set_scheme : null
 
   if (scheme) {
-    scheme.forEach((s, i) => out.push({ label: `Serie ${i + 1}`, target: String(s.reps), reps: s.reps, weight: w((s.load_pct ?? 100) / 100), type: 0, rest }))
+    scheme.forEach((s, i) => {
+      const isLast = i === scheme.length - 1
+      const isAmrapLast = isLast && ex.technique === "amrap"
+      const isRpLast = isLast && ex.technique === "rest_pause"
+      const isDropLast = isLast && ex.technique === "drop_set"
+      out.push({
+        label: isAmrapLast ? "AMRAP" : `Serie ${i + 1}`,
+        target: isAmrapLast ? `${s.reps}+` : String(s.reps),
+        reps: s.reps,
+        weight: w((s.load_pct ?? 100) / 100),
+        type: isAmrapLast || isRpLast ? 4 : 0,
+        rest: isDropLast ? 0 : isRpLast ? 15 : rest,
+      })
+    })
+    if (ex.technique === "drop_set") {
+      out.push({ label: "Drop 1", target: "cedimento", reps: null, weight: w(0.8), type: 2, rest: 0 })
+      out.push({ label: "Drop 2", target: "cedimento", reps: null, weight: w(0.64), type: 2, rest })
+    } else if (ex.technique === "rest_pause") {
+      out.push({ label: "Pausa 1", target: "+ rip.", reps: null, weight: w(1), type: 3, rest: 15 })
+      out.push({ label: "Pausa 2", target: "+ rip.", reps: null, weight: w(1), type: 3, rest })
+    }
     return out
   }
 
   switch (ex.technique) {
-    case "pyramid": {
-      const top = rmin ?? 6
-      for (let i = 0; i < n; i++) {
-        const reps = top + (n - 1 - i) * 2
-        out.push({ label: `Serie ${i + 1}`, target: String(reps), reps, weight: w(0.8 + (0.2 * i) / Math.max(n - 1, 1)), type: 0, rest })
-      }
-      return out
-    }
+    case "pyramid":
     case "reverse_pyramid": {
-      const first = rmin ?? 6
-      for (let i = 0; i < n; i++) {
-        const reps = first + i * 2
-        out.push({ label: `Serie ${i + 1}`, target: String(reps), reps, weight: w(1 - 0.1 * i), type: 0, rest })
-      }
+      const steps = defaultSetScheme(ex.technique, n, ex.reps_min, ex.reps_max)
+      steps.forEach((s, i) => {
+        out.push({ label: `Serie ${i + 1}`, target: String(s.reps), reps: s.reps, weight: w((s.load_pct ?? 100) / 100), type: 0, rest })
+      })
       return out
     }
     case "drop_set":
@@ -266,6 +288,30 @@ export function platesPerSide(total: number, bar = 20): { plates: number[]; rema
     }
   }
   return { plates, remainder: Math.round(side * 2 * 100) / 100 }
+}
+
+/** Placeholder delle ripetizioni preso prioritariamente dalla scheda ("obiettivo"). */
+export function suggestedRepsPlaceholder(
+  s: { target: string; plannedReps?: number | null },
+  prev: CompactSet | null,
+): string {
+  const t = s.target.trim()
+  if (/^\d+(?:[–-]\d+)?$/.test(t)) return t
+  if (isNum(s.plannedReps) && s.plannedReps > 0) return String(s.plannedReps)
+  const firstNum = t.match(/\d+/)?.[0]
+  if (firstNum) return firstNum
+  return prev?.[0] ? String(prev[0]) : "–"
+}
+
+/** Valore di ripetizioni auto-inserito alla spunta se il campo è vuoto: segue la scheda. */
+export function resolveRepsOnCheck(
+  s: { target: string; plannedReps?: number | null },
+  prev: CompactSet | null,
+): string {
+  if (isNum(s.plannedReps) && s.plannedReps > 0) return String(s.plannedReps)
+  const firstNum = s.target.match(/\d+/)?.[0]
+  if (firstNum) return firstNum
+  return prev?.[0] ? String(prev[0]) : ""
 }
 
 /** Serie di riscaldamento suggerite prima della prima serie pesante (anche per carichi leggeri < 40 kg). */

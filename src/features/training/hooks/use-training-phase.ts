@@ -2,6 +2,7 @@
 
 import { useMemo } from "react"
 
+import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { forecastGoals } from "@/features/biometrics/engine/forecast"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { useHealthDays } from "@/features/health/api/health"
@@ -22,6 +23,7 @@ export function useTrainingPhase(): TrainingPhaseInfo {
   const workoutsQ = useWorkouts()
   const healthQ = useHealthDays()
   const labsQ = useLabResults()
+  const periodsQ = useCalendarPeriods()
   const dietPlansQ = useDietPlans()
   const activeDiet = (dietPlansQ.data ?? []).find((p) => p.is_active) ?? null
   const dietTreeQ = usePlanTree(activeDiet?.id ?? null)
@@ -44,7 +46,8 @@ export function useTrainingPhase(): TrainingPhaseInfo {
       labs,
       health: summarizeHealth(healthQ.data ?? [], today),
       workouts: workoutsQ.data ?? [],
+      deloadPeriods: periodsQ.data ?? [],
       today,
     })
-  }, [profile, bio, activeDiet, dietTreeQ.data, labsQ.data, healthQ.data, workoutsQ.data])
+  }, [profile, bio, activeDiet, dietTreeQ.data, labsQ.data, healthQ.data, workoutsQ.data, periodsQ.data])
 }

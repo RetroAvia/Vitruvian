@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Download, FileText, Salad, TriangleAlert } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useSessionUser } from "@/components/layout/session-user-context"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -68,24 +68,39 @@ export function DietExportView({ initialPlanId }: { initialPlanId?: string }) {
     [treeQ.data, recipesQ.data, report, profile, user.displayName],
   )
 
+  const printCleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => printCleanupRef.current?.(), [])
+
   async function exportPdf() {
     if (!data) return
+    printCleanupRef.current?.()
     const prevTitle = document.title
     // Il browser propone il titolo della pagina come nome del file PDF
     document.title = pdfFileName(data)
+    let focusTimer: number | null = null
+    let fallbackTimer: number | null = null
     const restore = () => {
       document.title = prevTitle
       window.removeEventListener("afterprint", restore)
+      window.removeEventListener("focus", onFocus)
+      if (focusTimer !== null) window.clearTimeout(focusTimer)
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer)
+      printCleanupRef.current = null
     }
+    const onFocus = () => {
+      if (focusTimer !== null) window.clearTimeout(focusTimer)
+      focusTimer = window.setTimeout(restore, 1500)
+    }
+    printCleanupRef.current = restore
     window.addEventListener("afterprint", restore)
+    window.addEventListener("focus", onFocus)
+    fallbackTimer = window.setTimeout(restore, 60_000)
     try {
       await document.fonts?.ready
     } catch {
       /* font già pronti */
     }
     window.print()
-    // Safari iOS non emette sempre afterprint
-    window.setTimeout(restore, 4000)
   }
 
   const header = (

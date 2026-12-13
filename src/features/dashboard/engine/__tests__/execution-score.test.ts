@@ -56,4 +56,17 @@ describe("computeExecutionScore", () => {
     expect(res.score).toBeLessThan(70)
     expect(res.topAction.href).toBe("/training")
   })
+
+  it("protegge il punteggio allenamento durante una settimana di scarico", () => {
+    const res = computeExecutionScore({
+      ...base,
+      hasTrainingPlan: true,
+      plannedDaysPerWeek: 4,
+      workouts7d: 1,
+      workouts14d: 5,
+      isDeloadWeek: true,
+    })
+    expect(res.score).toBeGreaterThanOrEqual(85)
+    expect(res.activePillars[0]?.detail).toContain("scarico")
+  })
 })

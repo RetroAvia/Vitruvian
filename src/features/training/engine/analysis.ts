@@ -5,9 +5,11 @@
  * di storico i calcoli restano istantanei. Funzioni pure.
  */
 import { daysBetween, isNum, shiftISO } from "@/lib/format"
+import type { CalendarPeriod } from "@/types/domain"
 
 import type { CompactSet, SchemeStep, TrainingDay, TrainingExercise, TrainingTree, Workout, WorkoutSummary } from "../types"
 import { findExercise, isMuscle, MUSCLE_KEYS, slug, type Muscle, type Pattern } from "./catalog"
+import { isDeloadWorkout, weekOverlapsDeload } from "./deload"
 
 /* ------------------------------ Esercizi ------------------------------ */
 
@@ -120,10 +122,10 @@ export interface LoggedVolume {
   avgRpe: number | null
   avgDuration: number | null
   /** settimane dalla più vecchia alla più recente */
-  weekly: Array<{ start: string; sessions: number; sets: number; tonnage: number }>
+  weekly: Array<{ start: string; sessions: number; sets: number; tonnage: number; isDeload?: boolean }>
 }
 
-export function loggedVolume(workouts: WorkoutSummary[], today: string, weeks = 4): LoggedVolume {
+export function loggedVolume(workouts: WorkoutSummary[], today: string, weeks = 4, deloadPeriods: CalendarPeriod[] = []): LoggedVolume {
   const from = shiftISO(today, -weeks * 7 + 1)
   const recent = workouts.filter((w) => w.workout_date >= from && w.workout_date <= today)
   const perMuscle = emptyMuscles()
@@ -154,10 +156,16 @@ export function loggedVolume(workouts: WorkoutSummary[], today: string, weeks = 
     const start = shiftISO(today, -(i + 1) * 7 + 1)
     const end = shiftISO(today, -i * 7)
     const ws = workouts.filter((w) => w.workout_date >= start && w.workout_date <= end)
-    weekly.push({ start, sessions: ws.length, sets: ws.reduce((n, w) => n + w.total_sets, 0), tonnage: ws.reduce((n, w) => n + Number(w.total_volume), 0) })
+    weekly.push({
+      start,
+      sessions: ws.length,
+      sets: ws.reduce((n, w) => n + w.total_sets, 0),
+      tonnage: ws.reduce((n, w) => n + Number(w.total_volume), 0),
+      isDeload: weekOverlapsDeload(start, end, workouts, deloadPeriods),
+    })
   }
 
-  const rpes = recent.map((w) => w.session_rpe).filter(isNum)
+  const rpes = recent.filter((w) => !isDeloadWorkout(w, deloadPeriods)).map((w) => w.session_rpe).filter(isNum)
   const durs = recent.map((w) => w.duration_min).filter(isNum)
   return {
     weeks: eff,
@@ -222,9 +230,11 @@ function slopePerDay(points: Array<{ x: number; y: number }>): number | null {
   return den === 0 ? null : num / den
 }
 
-export function exerciseProgress(workouts: WorkoutSummary[], today: string): ExerciseProgress[] {
+export function exerciseProgress(workouts: WorkoutSummary[], today: string, opts?: { deloadPeriods?: CalendarPeriod[] }): ExerciseProgress[] {
   const by = new Map<string, { name: string; load: ProgressPoint[]; reps: ProgressPoint[] }>()
-  const chronological = [...workouts].sort((a, b) => a.workout_date.localeCompare(b.workout_date))
+  const chronological = [...workouts]
+    .filter((w) => !isDeloadWorkout(w, opts?.deloadPeriods))
+    .sort((a, b) => a.workout_date.localeCompare(b.workout_date))
   for (const w of chronological) {
     for (const e of w.summary) {
       const ex = resolveExercise(e.c, e.n)
@@ -325,6 +335,8 @@ export interface PlanScopeOptions {
   planDayIds?: Set<string>
   beforeDate?: string
   excludeWorkoutId?: string | null
+  deloadPeriods?: CalendarPeriod[]
+  includeDeloads?: boolean
 }
 
 /** Verifica se una sessione appartiene alla scheda indicata. */
@@ -373,11 +385,12 @@ export function lastPerformanceInPlan(
   summaries: WorkoutSummary[],
   opts: PlanScopeOptions,
 ): LastPerformance | null {
-  const { planId, planDayId, planDayIds, beforeDate, excludeWorkoutId } = opts
+  const { planId, planDayId, planDayIds, beforeDate, excludeWorkoutId, deloadPeriods, includeDeloads } = opts
   const valid = <T extends WorkoutSummary>(w: T) =>
     w.id !== excludeWorkoutId &&
     (!beforeDate || w.workout_date <= beforeDate) &&
-    workoutBelongsToPlan(w, planId, planDayIds)
+    workoutBelongsToPlan(w, planId, planDayIds) &&
+    (includeDeloads === true || !isDeloadWorkout(w, deloadPeriods))
 
   const recentScoped = recent.filter(valid)
   const summaryScoped = summaries.filter(valid)
@@ -403,11 +416,16 @@ export interface BestSetInPlan {
   durationMin: number | null
   date: string
   workoutTitle: string
+  /** indice 1-based tra le serie allenanti della sessione migliore */
+  setNumber: number | null
+  /** tutte le serie allenanti [rip., kg, rpe, tipo] della sessione in cui è stato ottenuto il record */
+  sessionSets?: CompactSet[]
 }
 
 /**
  * Singola serie migliore di sempre strettamente all'interno della scheda indicata.
  * Se cambia la scheda, il record riparte per la nuova scheda e non confronta schemi incompatibili.
+ * Esclude sempre le sessioni in settimana/modalità di scarico.
  */
 export function bestSetInPlan(
   code: string,
@@ -415,8 +433,11 @@ export function bestSetInPlan(
   summaries: WorkoutSummary[],
   opts: PlanScopeOptions,
 ): BestSetInPlan | null {
-  const { planId, planDayIds, excludeWorkoutId } = opts
-  const valid = <T extends WorkoutSummary>(w: T) => w.id !== excludeWorkoutId && workoutBelongsToPlan(w, planId, planDayIds)
+  const { planId, planDayIds, excludeWorkoutId, deloadPeriods } = opts
+  const valid = <T extends WorkoutSummary>(w: T) =>
+    w.id !== excludeWorkoutId &&
+    workoutBelongsToPlan(w, planId, planDayIds) &&
+    !isDeloadWorkout(w, deloadPeriods)
   const recentById = new Map(recent.filter(valid).map((w) => [w.id, w]))
 
   let bestLoad: BestSetInPlan | null = null
@@ -428,23 +449,46 @@ export function bestSetInPlan(
     const ex = w.exercises.find((x) => resolveExercise(x.c, x.n).code === code)
     if (!ex) continue
     if (isNum(ex.m) && ex.m > 0 && (!bestDuration || ex.m > (bestDuration.durationMin ?? 0))) {
-      bestDuration = { kind: "duration", weight: null, reps: null, rpe: null, e1rm: null, durationMin: ex.m, date: w.workout_date, workoutTitle: w.title }
+      bestDuration = { kind: "duration", weight: null, reps: null, rpe: null, e1rm: null, durationMin: ex.m, date: w.workout_date, workoutTitle: w.title, setNumber: null }
     }
-    for (const s of ex.s ?? []) {
-      if (s[3] === 1) continue
+    const workingSets = (ex.s ?? []).filter((s) => s[3] !== 1)
+    workingSets.forEach((s, idx) => {
       const reps = s[0]
       const kg = s[1]
       const rpe = s[2]
+      const setNumber = idx + 1
       if (isNum(kg) && kg > 0 && reps > 0) {
         const est = e1rm(kg, reps) ?? 0
         const bestEst = bestLoad?.e1rm ?? 0
         if (est > bestEst + 0.01 || (Math.abs(est - bestEst) <= 0.01 && kg > (bestLoad?.weight ?? 0))) {
-          bestLoad = { kind: "load", weight: kg, reps, rpe, e1rm: est, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+          bestLoad = {
+            kind: "load",
+            weight: kg,
+            reps,
+            rpe,
+            e1rm: est,
+            durationMin: null,
+            date: w.workout_date,
+            workoutTitle: w.title,
+            setNumber,
+            sessionSets: workingSets,
+          }
         }
       } else if (reps > 0 && reps > (bestReps?.reps ?? 0)) {
-        bestReps = { kind: "reps", weight: null, reps, rpe, e1rm: null, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+        bestReps = {
+          kind: "reps",
+          weight: null,
+          reps,
+          rpe,
+          e1rm: null,
+          durationMin: null,
+          date: w.workout_date,
+          workoutTitle: w.title,
+          setNumber,
+          sessionSets: workingSets,
+        }
       }
-    }
+    })
   }
 
   // 2. Scansiona anche i riepiloghi oltre le 8 settimane della stessa scheda
@@ -453,16 +497,16 @@ export function bestSetInPlan(
     const e = w.summary.find((x) => resolveExercise(x.c, x.n).code === code)
     if (!e) continue
     if (isNum(e.min) && e.min > 0 && (!bestDuration || e.min > (bestDuration.durationMin ?? 0))) {
-      bestDuration = { kind: "duration", weight: null, reps: null, rpe: null, e1rm: null, durationMin: e.min, date: w.workout_date, workoutTitle: w.title }
+      bestDuration = { kind: "duration", weight: null, reps: null, rpe: null, e1rm: null, durationMin: e.min, date: w.workout_date, workoutTitle: w.title, setNumber: null }
     }
     if (e.top && isNum(e.top[0]) && isNum(e.top[1]) && e.top[0] > 0 && e.top[1] > 0) {
       const est = e.e1rm ?? e1rm(e.top[0], e.top[1]) ?? 0
       const bestEst = bestLoad?.e1rm ?? 0
       if (est > bestEst + 0.01 || (Math.abs(est - bestEst) <= 0.01 && e.top[0] > (bestLoad?.weight ?? 0))) {
-        bestLoad = { kind: "load", weight: e.top[0], reps: e.top[1], rpe: null, e1rm: est, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+        bestLoad = { kind: "load", weight: e.top[0], reps: e.top[1], rpe: null, e1rm: est, durationMin: null, date: w.workout_date, workoutTitle: w.title, setNumber: null }
       }
     } else if (isNum(e.maxr) && e.maxr > (bestReps?.reps ?? 0)) {
-      bestReps = { kind: "reps", weight: null, reps: e.maxr, rpe: null, e1rm: null, durationMin: null, date: w.workout_date, workoutTitle: w.title }
+      bestReps = { kind: "reps", weight: null, reps: e.maxr, rpe: null, e1rm: null, durationMin: null, date: w.workout_date, workoutTitle: w.title, setNumber: null }
     }
   }
 
@@ -471,12 +515,16 @@ export function bestSetInPlan(
 
 /* -------------------------------- Costanza -------------------------------- */
 
-export function streakWeeks(workouts: WorkoutSummary[], today: string, target: number): number {
+export function streakWeeks(workouts: WorkoutSummary[], today: string, target: number, deloadPeriods: CalendarPeriod[] = []): number {
   let streak = 0
   for (let i = 0; i < 104; i++) {
     const start = shiftISO(today, -(i + 1) * 7 + 1)
     const end = shiftISO(today, -i * 7)
     const n = workouts.filter((w) => w.workout_date >= start && w.workout_date <= end).length
+    if (weekOverlapsDeload(start, end, workouts, deloadPeriods)) {
+      if (i > 0 || n > 0) streak++
+      continue
+    }
     if (i === 0 && n < target) continue
     if (n >= Math.max(1, Math.floor(target * 0.75))) streak++
     else break

@@ -221,6 +221,7 @@ describe("buildDietDocument", () => {
     expect(doc.athlete.name).toBe("Marco Rossi")
     expect(doc.targets.source).toBe("target")
     expect(doc.targets.kcal).toBe(2400)
+    expect(doc.proteinPerKg).toBeCloseTo(155 / 76, 4)
     expect(doc.stats).toEqual({ meals: 1, alternatives: 1, variants: 1, recipes: 1 })
     expect(doc.days[0]?.meals[0]?.structure.fixed).toHaveLength(1)
     expect(doc.days[0]?.meals[0]?.structure.groups[0]?.options).toHaveLength(2)

@@ -33,7 +33,7 @@ export function WeeklySummaryCard({ className }: { className?: string }) {
   const healthQ = useHealthDays()
   const periodsQ = useCalendarPeriods()
   const today = todayISO()
-  const w = useMemo(() => weeklySummary(workouts, today), [workouts, today])
+  const w = useMemo(() => weeklySummary(workouts, today, periodsQ.data ?? []), [workouts, today, periodsQ.data])
   const periodCtx = useMemo(() => getActivePeriodContext(today, periodsQ.data ?? []), [today, periodsQ.data])
 
   const health = useMemo(() => {
@@ -49,24 +49,32 @@ export function WeeklySummaryCard({ className }: { className?: string }) {
   if (workouts.length === 0 && health.steps === null) return null
 
   const target = report?.tree?.plan.days_per_week ?? report?.tree?.days.length ?? null
+  const hideDelta = w.isDeloadWeek || w.prevWasDeloadWeek
   const tiles = [
-    { label: "Sessioni", value: `${w.current.sessions}${target ? `/${target}` : ""}`, delta: <Delta now={w.current.sessions} before={w.previous.sessions} /> },
-    { label: "Serie", value: String(w.current.sets), delta: <Delta now={w.current.sets} before={w.previous.sets} /> },
+    { label: "Sessioni", value: `${w.current.sessions}${target ? `/${target}` : ""}`, delta: hideDelta ? null : <Delta now={w.current.sessions} before={w.previous.sessions} /> },
+    { label: "Serie", value: String(w.current.sets), delta: hideDelta ? null : <Delta now={w.current.sets} before={w.previous.sets} /> },
     {
       label: "Sollevate",
       value: w.current.volume > 0 ? `${formatNumber(w.current.volume / 1000, 1)} t` : "—",
-      delta: <Delta now={w.current.volume / 1000} before={w.previous.volume / 1000} digits={1} />,
+      delta: hideDelta ? null : <Delta now={w.current.volume / 1000} before={w.previous.volume / 1000} digits={1} />,
     },
-    { label: "Minuti", value: w.current.minutes ? String(w.current.minutes) : "—", delta: <Delta now={w.current.minutes} before={w.previous.minutes} /> },
+    { label: "Minuti", value: w.current.minutes ? String(w.current.minutes) : "—", delta: hideDelta ? null : <Delta now={w.current.minutes} before={w.previous.minutes} /> },
   ]
 
   return (
     <GlassCard className={cn("p-4 sm:p-5", className)}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <CalendarDays className="size-4 text-neon" /> La tua settimana
-        </h2>
-        <span className="text-[11px] text-muted-foreground">vs settimana scorsa</span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <CalendarDays className="size-4 text-neon" /> La tua settimana
+          </h2>
+          {w.isDeloadWeek && (
+            <span className="rounded-full bg-bia/15 px-2 py-0.5 text-[10px] font-medium text-bia">
+              Scarico · progressi protetti
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-muted-foreground">{hideDelta ? "scarico attivo" : "vs settimana scorsa"}</span>
       </div>
 
       {/* giorni */}

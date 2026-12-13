@@ -15,6 +15,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { RangeSparkline } from "@/features/labs/components/range-sparkline"
 import { formatDate, formatNumber, formatSigned, isNum, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { CalendarPeriod } from "@/types/domain"
 
 import { computeTargetE1rm, useDeleteExerciseGoal, useExerciseGoals, useUpsertExerciseGoal } from "../api/exercise-goals"
 import { exerciseEmoji, exerciseProgress, recentPrs, workoutBelongsToPlan, type ExerciseProgress } from "../engine/analysis"
@@ -35,12 +36,14 @@ export function ProgressCard({
   workouts,
   planId = null,
   planDayIds,
+  deloadPeriods,
 }: {
   progress: ExerciseProgress[]
   prCodes: Set<string>
   workouts?: WorkoutSummary[]
   planId?: string | null
   planDayIds?: Set<string>
+  deloadPeriods?: CalendarPeriod[]
 }) {
   const [all, setAll] = useState(false)
   const [scope, setScope] = useState<"plan" | "all">(planId ? "plan" : "all")
@@ -57,12 +60,12 @@ export function ProgressCard({
     if (scope === "plan" && planId && workouts) {
       const scopedWorkouts = workouts.filter((w) => workoutBelongsToPlan(w, planId, planDayIds))
       const today = todayISO()
-      const scopedProg = exerciseProgress(scopedWorkouts, today)
+      const scopedProg = exerciseProgress(scopedWorkouts, today, { deloadPeriods })
       const scopedPrs = new Set(recentPrs(scopedProg, today, 30).map((p) => p.code))
       return { progress: scopedProg, prCodes: scopedPrs }
     }
     return { progress: allHistoryProgress, prCodes: allPrCodes }
-  }, [scope, planId, workouts, planDayIds, allHistoryProgress, allPrCodes])
+  }, [scope, planId, workouts, planDayIds, deloadPeriods, allHistoryProgress, allPrCodes])
 
   const goalByCode = useMemo(() => new Map(goals.map((g) => [g.exercise_code, g])), [goals])
   const progByCode = useMemo(() => new Map(progress.map((p) => [p.code, p])), [progress])
