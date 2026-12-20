@@ -11,7 +11,7 @@ import type {
 } from "@/types/domain"
 
 export const APP_NAME = "Vitruvian"
-export const APP_TAGLINE = "Body Composition Intelligence"
+export const APP_TAGLINE = "Body & Mind Intelligence"
 
 export const SEX_LABELS: Record<Sex, string> = {
   male: "Maschio",

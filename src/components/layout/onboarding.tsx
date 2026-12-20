@@ -13,6 +13,7 @@ import { useProfile, useUpdateProfile } from "@/features/profile/api/profile"
 import { isNum, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
+import { useUiStore, type ExperienceMode } from "@/stores/ui-store"
 import type { Sex } from "@/types/domain"
 
 import { useSessionUser } from "./session-user-context"
@@ -34,6 +35,7 @@ export function Onboarding() {
   const [sex, setSex] = useState<Sex | "">("")
   const [birth, setBirth] = useState("")
   const [height, setHeight] = useState("")
+  const [mode, setMode] = useState<ExperienceMode>("guided")
 
   const p = profileQ.data
   const initialized = useRef(false)
@@ -72,6 +74,7 @@ export function Onboarding() {
     if (!valid || !sex) return
     try {
       await update.mutateAsync({ display_name: name.trim() || null, sex, birth_date: birth, height_cm: h as number })
+      useUiStore.getState().setExperienceMode(mode)
       playSound("success")
       toast.success("Profilo pronto", { description: "Ora i calcoli usano i tuoi dati." })
       setOpen(false)
@@ -138,6 +141,38 @@ export function Onboarding() {
               <span className="text-xs font-medium text-muted-foreground">Altezza (cm)</span>
               <Input inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="es. 168" className="h-11 rounded-xl tabular" />
             </label>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground">Come vuoi iniziare?</span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Livello interfaccia">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "guided"}
+                onClick={() => setMode("guided")}
+                className={cn(
+                  "rounded-xl p-2.5 text-left ring-1 ring-inset transition-colors",
+                  mode === "guided" ? "bg-gain/12 text-foreground ring-gain/50" : "text-muted-foreground ring-border hover:text-foreground",
+                )}
+              >
+                <p className="text-xs font-semibold">Guidata</p>
+                <p className="mt-0.5 text-[10.5px] opacity-80">Spiegazioni semplici passo-passo</p>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "pro"}
+                onClick={() => setMode("pro")}
+                className={cn(
+                  "rounded-xl p-2.5 text-left ring-1 ring-inset transition-colors",
+                  mode === "pro" ? "bg-neon/12 text-foreground ring-neon/50" : "text-muted-foreground ring-border hover:text-foreground",
+                )}
+              >
+                <p className="text-xs font-semibold">Esperta</p>
+                <p className="mt-0.5 text-[10.5px] opacity-80">Tutti i dati e metriche pro</p>
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

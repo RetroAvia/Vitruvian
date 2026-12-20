@@ -8,6 +8,7 @@ import { HealthConnectCard } from "@/features/health/components/health-connect-c
 import { GoalsCard } from "@/features/profile/components/goals-card"
 import { ProfileCard } from "@/features/profile/components/profile-card"
 
+import { AppearanceCoachCard } from "./appearance-coach-card"
 import { ProtocolsCard } from "./protocols-card"
 import { SecurityCard } from "./security-card"
 import { WorkoutAlertsCard } from "./workout-alerts-card"
@@ -22,6 +23,7 @@ export function SettingsView() {
       />
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="space-y-4">
+          <AppearanceCoachCard />
           <ProfileCard />
           <WorkoutAlertsCard />
           <SecurityCard />

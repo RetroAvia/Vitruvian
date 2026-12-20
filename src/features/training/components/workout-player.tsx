@@ -8,12 +8,15 @@ import {
   ChevronRight,
   CloudOff,
   Disc2,
+  Flame,
   Info,
   LoaderCircle,
   Plus,
+  RefreshCw,
   Repeat2,
   RotateCcw,
   ShieldCheck,
+  Trophy,
   X,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -24,6 +27,7 @@ import { Emoji } from "@/components/shared/emoji"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { parseDecimal } from "@/features/checkups/schemas/checkup-form"
+import { buildWorkoutCoachCue, computeSessionTonnage, detectLivePr } from "@/features/coach/engine/auto-coach"
 import { useProfile } from "@/features/profile/api/profile"
 import { isNum, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
@@ -118,6 +122,9 @@ export function WorkoutPlayer({
   const figure = profile?.sex === "female" ? "female" : "male"
   const autoLaunchApple = useUiStore((s) => s.autoLaunchAppleFitness)
   const setAutoLaunchApple = useUiStore((s) => s.setAutoLaunchAppleFitness)
+  const experienceMode = useUiStore((s) => s.experienceMode)
+  const coachTone = useUiStore((s) => s.coachTone)
+  const autoCoachEnabled = useUiStore((s) => s.autoCoachEnabled)
   const save = useSaveWorkout()
   const markAppleSynced = useMarkWorkoutAppleSynced()
   const detailQ = useWorkoutDetail(open ? (editId ?? repeatId) : null)
@@ -133,6 +140,7 @@ export function WorkoutPlayer({
   const [replacing, setReplacing] = useState<{ key: string; muscle: Muscle | null } | null>(null)
   const [showCues, setShowCues] = useState(false)
   const [showPlates, setShowPlates] = useState(false)
+  const [coachSpark, setCoachSpark] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
 
   useWakeLock(open && !result)
@@ -677,6 +685,25 @@ export function WorkoutPlayer({
 
   const nextWeight = ex?.sets.find((s) => !s.done && s.type !== 1)?.weight
   const plates = ex && BARBELL_EXERCISES.has(ex.code) ? platesPerSide(parseDecimal(nextWeight ?? "") ?? 0) : null
+  const sessionTonnage = useMemo(() => (draft ? computeSessionTonnage(draft.exercises) : { tonnageKg: 0, workingSetsDone: 0 }), [draft])
+  const livePr = useMemo(() => (ex ? detectLivePr(ex) : { beaten: false, proximityPct: null, bestTodayE1rm: null, targetHint: null }), [ex])
+  const coachCue = useMemo(() => {
+    if (!draft || !ex || !autoCoachEnabled) return null
+    return buildWorkoutCoachCue({
+      exerciseName: ex.name,
+      doneInExercise: ex.sets.filter((s) => s.done && s.type !== 1).length,
+      totalInExercise: ex.sets.filter((s) => s.type !== 1).length,
+      doneInSession: doneSets,
+      totalInSession: totalSets,
+      sessionTonnageKg: sessionTonnage.tonnageKg,
+      isDeload: Boolean(draft.isDeload),
+      isCardio: Boolean(ex.cardio),
+      prStatus: livePr,
+      tone: coachTone,
+      experienceMode,
+      sparkIndex: coachSpark,
+    })
+  }, [draft, ex, autoCoachEnabled, doneSets, totalSets, sessionTonnage.tonnageKg, livePr, coachTone, experienceMode, coachSpark])
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => (!o && saving ? undefined : onOpenChange(o))}>
@@ -963,6 +990,77 @@ export function WorkoutPlayer({
                             : undefined
                         }
                       />
+                    )}
+
+                    {/* Live Auto-Coach Banner */}
+                    {coachCue && (
+                      <div
+                        className={cn(
+                          "flex items-start justify-between gap-2.5 rounded-xl border p-2.5 text-xs sm:p-3",
+                          coachCue.accent === "gain"
+                            ? "border-gain/40 bg-gain/[0.08]"
+                            : coachCue.accent === "warn"
+                              ? "border-warn/40 bg-warn/[0.08]"
+                              : coachCue.accent === "bia"
+                                ? "border-bia/40 bg-bia/[0.08]"
+                                : "border-neon/35 bg-neon/[0.06]",
+                        )}
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p
+                            className={cn(
+                              "inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em]",
+                              coachCue.accent === "gain"
+                                ? "text-gain"
+                                : coachCue.accent === "warn"
+                                  ? "text-warn"
+                                  : coachCue.accent === "bia"
+                                    ? "text-bia"
+                                    : "text-neon",
+                            )}
+                          >
+                            {coachCue.isLivePr ? <Trophy className="size-3" /> : <Flame className="size-3" />}
+                            {coachCue.badge}
+                          </p>
+                          <p className="text-xs font-semibold leading-snug text-foreground sm:text-[13px]">{coachCue.headline}</p>
+                          <p className="text-[11px] leading-relaxed text-muted-foreground">{coachCue.subtext}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoachSpark((s) => s + 1)
+                            playSound("tap")
+                          }}
+                          aria-label="Nuova frase del coach"
+                          className="grid size-7 shrink-0 place-items-center rounded-lg border border-border/60 bg-background/50 text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          <RefreshCw className="size-3" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Pro Live Telemetry Strip */}
+                    {experienceMode === "pro" && !ex.cardio && (
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="surface-inset rounded-xl px-2.5 py-2">
+                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Volume live</p>
+                          <p className="mt-0.5 font-mono text-xs font-semibold tabular text-foreground sm:text-sm">
+                            {sessionTonnage.tonnageKg.toLocaleString("it-IT")} kg
+                          </p>
+                        </div>
+                        <div className="surface-inset rounded-xl px-2.5 py-2">
+                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">e1RM oggi</p>
+                          <p className="mt-0.5 font-mono text-xs font-semibold tabular text-foreground sm:text-sm">
+                            {livePr.bestTodayE1rm ? `${fmtKg(livePr.bestTodayE1rm)} kg` : "—"}
+                          </p>
+                        </div>
+                        <div className="surface-inset rounded-xl px-2.5 py-2">
+                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Sessione</p>
+                          <p className="mt-0.5 font-mono text-xs font-semibold tabular text-foreground sm:text-sm">
+                            {totalSets ? Math.round((doneSets / totalSets) * 100) : 0}%
+                          </p>
+                        </div>
+                      </div>
                     )}
 
                     {ex.cardio ? (

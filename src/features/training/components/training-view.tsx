@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { useSessionUser } from "@/components/layout/session-user-context"
 import { EmptyState } from "@/components/shared/empty-state"
+import { GuidedIntro } from "@/components/shared/experience-banner"
 import { GlassCard } from "@/components/shared/glass-card"
 import { InsightList } from "@/components/shared/insight-list"
 import { PageHeader } from "@/components/shared/page-header"
@@ -189,6 +190,12 @@ export function TrainingView() {
   return (
     <>
       {header}
+      <GuidedIntro
+        title="Come usare l'allenamento senza stress"
+        description="Tocca 'Allenati ora' per aprire il registro con la seduta di oggi. Peso, ripetizioni e timer di recupero ti guidano serie per serie."
+        steps={["Scegli o importa una scheda in 'Schede'", "Segna ogni serie con la spunta verde", "Rivedi progressi e record in 'Storico'"]}
+        className="mb-4 sm:mb-6"
+      />
       {tabs}
 
       {tab === "today" && (

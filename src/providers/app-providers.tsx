@@ -25,12 +25,19 @@ function makeQueryClient() {
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient)
 
+  const palette = useUiStore((s) => s.palette)
+
   // Reidrata lo store UI solo lato client (vedi skipHydration)
   useEffect(() => {
     void useUiStore.persist.rehydrate()
     // app aperta già senza rete: TanStack parte "online" finché non arriva un evento
     onlineManager.setOnline(navigator.onLine)
   }, [])
+
+  // Sincronizza la palette colori selezionata sul tag <html>
+  useEffect(() => {
+    document.documentElement.dataset.palette = palette || "equilibrio"
+  }, [palette])
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>

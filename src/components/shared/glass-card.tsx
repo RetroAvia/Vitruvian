@@ -2,9 +2,43 @@ import type { ComponentProps } from "react"
 
 import { cn } from "@/lib/utils"
 
-/** Superficie base dell'interfaccia: vetro sfocato con bordo sottile e ombra. */
-export function GlassCard({ className, raised, ...props }: ComponentProps<"div"> & { raised?: boolean }) {
-  return <div className={cn(raised ? "glass-raised" : "glass", "rounded-2xl", className)} {...props} />
+export type CardAccent = "none" | "neon" | "gain" | "warn" | "bia" | "danger"
+
+const ACCENT_LINE: Record<Exclude<CardAccent, "none">, string> = {
+  neon: "via-neon/55",
+  gain: "via-gain/55",
+  warn: "via-warn/55",
+  bia: "via-bia/55",
+  danger: "via-danger/55",
+}
+
+/** Superficie base dell'interfaccia: vetro con gradiente direzionale, bordo sottile e riflesso superiore. */
+export function GlassCard({
+  className,
+  raised,
+  accent = "none",
+  children,
+  ...props
+}: ComponentProps<"div"> & { raised?: boolean; accent?: CardAccent }) {
+  return (
+    <div
+      className={cn(
+        raised ? "glass-raised" : "glass",
+        "relative rounded-2xl sm:rounded-[20px]",
+        accent !== "none" && "overflow-hidden",
+        className,
+      )}
+      {...props}
+    >
+      {accent !== "none" && (
+        <span
+          aria-hidden
+          className={cn("pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", ACCENT_LINE[accent])}
+        />
+      )}
+      {children}
+    </div>
+  )
 }
 
 export function GlassCardHeader({ className, ...props }: ComponentProps<"div">) {
@@ -12,7 +46,7 @@ export function GlassCardHeader({ className, ...props }: ComponentProps<"div">) 
 }
 
 export function GlassCardTitle({ className, ...props }: ComponentProps<"h3">) {
-  return <h3 className={cn("text-sm font-semibold text-foreground/90", className)} {...props} />
+  return <h3 className={cn("text-sm font-semibold text-foreground/95", className)} {...props} />
 }
 
 export function GlassCardContent({ className, ...props }: ComponentProps<"div">) {

@@ -36,14 +36,15 @@ export async function GET(request: Request) {
   const cognitiveLoads = cogRes.error ? [] : (cogRes.data ?? [])
   const parkedThoughts = thoughtsRes.error ? [] : (thoughtsRes.data ?? [])
 
-  const todayHealth = healthDays.find((h) => h.day === today) ?? healthDays[0] ?? null
+  const exactTodayHealth = healthDays.find((h) => h.day === today) ?? null
+  const todayHealth = exactTodayHealth ?? healthDays[0] ?? null
   const todayMental = mentalLogs.find((m) => m.log_date === today) ?? null
   const todayCog = cognitiveLoads.find((c) => c.day === today) ?? null
   const healthSummary = summarizeHealth(healthDays, today)
 
   const readiness = computeMindBodyReadiness({
     sleepHours7d: healthSummary?.sleep_min?.avg7 ?? null,
-    sleepHoursToday: todayHealth?.sleep_min != null ? todayHealth.sleep_min / 60 : null,
+    sleepHoursToday: exactTodayHealth?.sleep_min != null ? exactTodayHealth.sleep_min / 60 : null,
     hrv7d: healthSummary?.hrv_ms?.avg7 ?? null,
     hrv28d: healthSummary?.hrv_ms?.avg28 ?? null,
     rhr7d: healthSummary?.resting_hr?.avg7 ?? null,

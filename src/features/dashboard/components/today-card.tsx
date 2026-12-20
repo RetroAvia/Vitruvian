@@ -59,11 +59,11 @@ export function TodayCard() {
     if (tr?.hasData) {
       const t = tr.today
       if (t.doneToday) {
-        items.push({ id: "training", icon: Dumbbell, title: `✅ Allenamento fatto: ${t.doneToday.title}`, detail: `${t.doneToday.total_sets} serie registrate`, href: "/training", tone: "gain", progress: 1 })
+        items.push({ id: "training", icon: Dumbbell, title: `Allenamento fatto: ${t.doneToday.title}`, detail: `${t.doneToday.total_sets} serie registrate`, href: "/training", tone: "gain", progress: 1 })
       } else if (t.day) {
-        items.push({ id: "training", icon: Dumbbell, title: `🏋️ Allenamento: ${t.day.label}`, detail: t.day.focus ?? `${t.day.exercises.length} esercizi`, href: "/training?log=1", tone: "neon" })
+        items.push({ id: "training", icon: Dumbbell, title: `Allenamento: ${t.day.label}`, detail: t.day.focus ?? `${t.day.exercises.length} esercizi`, href: "/training?log=1", tone: "neon" })
       } else if (t.rest) {
-        items.push({ id: "training", icon: Dumbbell, title: "😴 Riposo dagli allenamenti", detail: "Recupero attivo: una camminata va benissimo", href: "/training", tone: "muted" })
+        items.push({ id: "training", icon: Dumbbell, title: "Riposo dagli allenamenti", detail: "Recupero attivo: una camminata va benissimo", href: "/training", tone: "muted" })
       }
     }
 
@@ -74,7 +74,7 @@ export function TodayCard() {
       items.push({
         id: "sup",
         icon: Pill,
-        title: done === scheduled.length ? "💊 Integratori di oggi completati" : `💊 Integratori: ${scheduled.length - done} da prendere`,
+        title: done === scheduled.length ? "Integratori di oggi completati" : `Integratori: ${scheduled.length - done} da prendere`,
         detail: scheduled.filter((s) => !taken.has(s.id)).map((s) => s.name).slice(0, 3).join(", ") || "Ottimo lavoro",
         href: "/supplements",
         tone: done === scheduled.length ? "gain" : "neon",
@@ -89,7 +89,7 @@ export function TodayCard() {
       items.push({
         id: "meals",
         icon: Salad,
-        title: done === day.meals.length ? "🍽️ Pasti di oggi registrati" : `🍽️ Pasti: ${done}/${day.meals.length} registrati`,
+        title: done === day.meals.length ? "Pasti di oggi registrati" : `Pasti: ${done}/${day.meals.length} registrati`,
         detail: day.label ?? input.planName ?? "Piano attivo",
         href: "/nutrition",
         tone: done === day.meals.length ? "gain" : "neon",
@@ -102,7 +102,7 @@ export function TodayCard() {
       items.push({
         id: `due-${u.kind}`,
         icon: HeartPulse,
-        title: u.status === "overdue" ? `🩺 ${u.label}: scaduto` : `🩺 ${u.label} tra ${u.daysLeft} giorni`,
+        title: u.status === "overdue" ? `${u.label}: scaduto` : `${u.label} tra ${u.daysLeft} giorni`,
         detail: `Scadenza ${formatDate(u.dueDate, "medium")}`,
         href: "/reports",
         tone: u.status === "overdue" ? "warn" : "neon",
@@ -116,7 +116,7 @@ export function TodayCard() {
       items.push({
         id: "bia",
         icon: ScanLine,
-        title: left <= 0 ? "⚖️ Prossima misurazione BIA: è il momento" : `⚖️ Prossima misurazione BIA tra ${left} giorni`,
+        title: left <= 0 ? "Prossima misurazione BIA: è il momento" : `Prossima misurazione BIA tra ${left} giorni`,
         detail: `Ultima il ${formatDate(last, "medium")} · ogni 4–6 settimane`,
         href: "/checkups?new=1",
         tone: left <= 0 ? "warn" : "muted",
@@ -130,7 +130,7 @@ export function TodayCard() {
         items.push({
           id: "labs",
           icon: FlaskConical,
-          title: left <= 0 ? "🩸 Analisi del sangue da rifare" : `🩸 Analisi del sangue tra ${left} giorni`,
+          title: left <= 0 ? "Analisi del sangue da rifare" : `Analisi del sangue tra ${left} giorni`,
           detail: `Ultime il ${formatDate(input.labs.latestDate, "medium")}`,
           href: "/labs",
           tone: left <= 0 ? "warn" : "neon",

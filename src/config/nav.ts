@@ -174,7 +174,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
 ]
 
 /** Barra inferiore su smartphone: 4 voci + "Altro" (foglio con tutte le sezioni). */
-export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.checkin]
+export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.mind, NAV.training, NAV.nutrition]
 
 export const SETTINGS_ITEM = NAV.settings
 export const ALL_NAV_ITEMS: NavItem[] = Object.values(NAV)

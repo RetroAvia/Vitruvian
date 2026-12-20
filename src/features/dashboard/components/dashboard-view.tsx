@@ -7,18 +7,23 @@ import Link from "next/link"
 import { TimeRangeControl } from "@/components/charts/time-range-control"
 import { useSessionUser } from "@/components/layout/session-user-context"
 import { EmptyState } from "@/components/shared/empty-state"
+import { AdvancedDisclosure, GuidedIntro } from "@/components/shared/experience-banner"
+import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { SectionHeader } from "@/components/shared/section-header"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { CheckinBanner } from "@/features/checkin/components/checkin-banner"
+import { DailyCoachCard } from "@/features/coach/components/daily-coach-card"
 import { ActivityCard } from "@/features/health/components/activity-card"
 import { MindDashboardCard } from "@/features/mental/components/mind-dashboard-card"
 import { DeloadDashboardBanner } from "@/features/training/components/deload-dashboard-banner"
 import { WeeklySummaryCard } from "@/features/training/components/weekly-card"
+import { useTraining } from "@/features/training/hooks/use-training"
 import { QuickWorkoutCard } from "@/features/training/session/quick-workout"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatNumber, shiftISO, todayISO } from "@/lib/format"
+import { useUiStore } from "@/stores/ui-store"
 
 import { EnergyCard } from "./energy-card"
 import { ExecutionScoreCard } from "./execution-score-card"
@@ -37,7 +42,10 @@ const STALE_DAYS = 120
 
 export function DashboardView() {
   const user = useSessionUser()
+  const experienceMode = useUiStore((s) => s.experienceMode)
   const { report, profile, isPending, error } = useBiometricReport()
+  const training = useTraining()
+  const workouts14d = training.workouts.filter((w) => w.workout_date >= shiftISO(todayISO(), -13)).length
 
   const header = (
     <PageHeader
@@ -120,8 +128,43 @@ export function DashboardView() {
               </div>
             </div>
           )}
-          <QuickWorkoutCard />
-          <MindDashboardCard />
+          <GuidedIntro
+            title="Il tuo centro di controllo giornaliero"
+            description="Qui vedi subito cosa fare oggi senza perderti tra i grafici. Quando vuoi approfondire, apri le sezioni tecniche con un tocco."
+            steps={[
+              "Leggi i consigli del Coach qui sotto",
+              "Avvia l'allenamento o spunta i pasti",
+              "Fai un check-in mentale rapido di 15s",
+            ]}
+          />
+          <DailyCoachCard />
+          <div className="grid gap-3.5 lg:grid-cols-2">
+            <QuickWorkoutCard />
+            <MindDashboardCard />
+          </div>
+          {experienceMode === "pro" && latest && report && (
+            <GlassCard className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
+              <div className="surface-inset rounded-xl px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">FFMI</p>
+                <p className="mt-0.5 font-display text-lg font-semibold tabular">{formatNumber(report.latestBia?.ffmi ?? latest.ffmi, 2)}</p>
+              </div>
+              <div className="surface-inset rounded-xl px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">WHtR (Vita/Alt.)</p>
+                <p className="mt-0.5 font-display text-lg font-semibold tabular">{formatNumber(latest.waist_to_height, 3)}</p>
+              </div>
+              <div className="surface-inset rounded-xl px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">TDEE stimato</p>
+                <p className="mt-0.5 font-display text-lg font-semibold tabular">
+                  {formatNumber(report.energy.tdee, 0)}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
+                </p>
+              </div>
+              <div className="surface-inset rounded-xl px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Sedute 14gg</p>
+                <p className="mt-0.5 font-display text-lg font-semibold tabular">{workouts14d}</p>
+              </div>
+            </GlassCard>
+          )}
           <ExecutionScoreCard hasAnyCheckup={Boolean(latest)} />
           {latest && report && <HeroCard report={report} profile={profile} user={user} />}
         </div>
@@ -159,35 +202,45 @@ export function DashboardView() {
               <KpiSection report={report} />
             </section>
 
-            <section aria-labelledby="sec-trend">
-              <SectionHeader
-                id="sec-trend"
-                icon={Activity}
-                title="Andamento"
-                description="Come sono cambiati peso e composizione nel periodo selezionato."
-                actions={<TimeRangeControl />}
-              />
-              <div className="space-y-4">
-                <CompositionChart report={report} />
-                <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-                  <WeightChart report={report} />
-                  <EnergyCard report={report} profile={profile} />
+            <AdvancedDisclosure
+              title="Andamento storico e grafici avanzati"
+              subtitle="Composizione corporea, curve di peso e bilancio energetico"
+            >
+              <section aria-labelledby="sec-trend">
+                <SectionHeader
+                  id="sec-trend"
+                  icon={Activity}
+                  title="Andamento"
+                  description="Come sono cambiati peso e composizione nel periodo selezionato."
+                  actions={<TimeRangeControl />}
+                />
+                <div className="space-y-4">
+                  <CompositionChart report={report} />
+                  <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                    <WeightChart report={report} />
+                    <EnergyCard report={report} profile={profile} />
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            </AdvancedDisclosure>
 
-            <section aria-labelledby="sec-analysis">
-              <SectionHeader
-                id="sec-analysis"
-                icon={Stethoscope}
-                title="Analisi"
-                description="Osservazioni automatiche del motore biometrico e storico della ricomposizione."
-              />
-              <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-                <HealthStatusCard insights={insights} notes={report.notes} />
-                <RecompositionHistory intervals={report.intervals} />
-              </div>
-            </section>
+            <AdvancedDisclosure
+              title="Analisi biometrica e ricomposizione"
+              subtitle="Osservazioni automatiche del motore e storico per intervallo"
+            >
+              <section aria-labelledby="sec-analysis">
+                <SectionHeader
+                  id="sec-analysis"
+                  icon={Stethoscope}
+                  title="Analisi"
+                  description="Osservazioni automatiche del motore biometrico e storico della ricomposizione."
+                />
+                <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+                  <HealthStatusCard insights={insights} notes={report.notes} />
+                  <RecompositionHistory intervals={report.intervals} />
+                </div>
+              </section>
+            </AdvancedDisclosure>
           </>
         )}
       </div>

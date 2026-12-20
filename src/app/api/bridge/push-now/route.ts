@@ -15,26 +15,30 @@ export async function POST() {
   if (!user) return Response.json({ ok: false, error: "Non autenticato" }, { status: 401 })
 
   const today = todayISO()
-  const [healthRes, mentalRes, periodsRes, workoutsRes] = await Promise.all([
+  const [healthRes, mentalRes, cogRes, periodsRes, workoutsRes] = await Promise.all([
     supabase.from("health_daily").select("*").order("day", { ascending: false }).limit(30),
     supabase.from("mental_daily_logs").select("*").eq("log_date", today).maybeSingle(),
+    supabase.from("cognitive_daily_load").select("*").eq("day", today).maybeSingle(),
     supabase.from("calendar_periods").select("kind, label").lte("start_date", today).gte("end_date", today).limit(1),
     supabase.from("workouts").select("workout_date, session_rpe, is_deload").order("workout_date", { ascending: false }).limit(1),
   ])
 
   const healthDays = healthRes.data ?? []
-  const todayHealth = healthDays.find((h) => h.day === today) ?? healthDays[0] ?? null
+  const exactTodayHealth = healthDays.find((h) => h.day === today) ?? null
+  const todayHealth = exactTodayHealth ?? healthDays[0] ?? null
   const mentalToday = mentalRes.error ? null : mentalRes.data
+  const cogToday = cogRes.error ? null : cogRes.data
   const healthSummary = summarizeHealth(healthDays, today)
 
   const readiness = computeMindBodyReadiness({
     sleepHours7d: healthSummary?.sleep_min?.avg7 ?? null,
-    sleepHoursToday: todayHealth?.sleep_min != null ? todayHealth.sleep_min / 60 : null,
+    sleepHoursToday: exactTodayHealth?.sleep_min != null ? exactTodayHealth.sleep_min / 60 : null,
     hrv7d: healthSummary?.hrv_ms?.avg7 ?? null,
     hrv28d: healthSummary?.hrv_ms?.avg28 ?? null,
     rhr7d: healthSummary?.resting_hr?.avg7 ?? null,
     rhr28d: healthSummary?.resting_hr?.avg28 ?? null,
     mentalLog: mentalToday,
+    cognitiveLoad: cogToday,
   })
 
   const result = await pushToOsBridge("vitruvian_sync", {

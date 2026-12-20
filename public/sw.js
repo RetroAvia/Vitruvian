@@ -11,7 +11,7 @@
  *  - Notifiche del recupero: "push" dal server a fine recupero, "rest-show" dalla
  *    pagina quando blocchi il telefono (esercizio, serie, ora di fine).
  */
-const VERSION = "v3"
+const VERSION = "v6"
 const STATIC = `vt-static-${VERSION}`
 const PAGES = `vt-pages-${VERSION}`
 const ASSETS = `vt-assets-${VERSION}`

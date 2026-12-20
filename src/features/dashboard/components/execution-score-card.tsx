@@ -116,7 +116,7 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
   }
 
   return (
-    <GlassCard className="p-4 sm:p-5">
+    <GlassCard accent="neon" className="p-4 sm:p-5">
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-[auto_1fr_280px] lg:items-center">
         <div className="flex items-center gap-4">
           <ScoreRing score={result.score} size={92} stroke={8} />

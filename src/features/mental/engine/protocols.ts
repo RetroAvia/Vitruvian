@@ -24,6 +24,9 @@ export interface RegulationProtocol {
   subtitle: string
   defaultCycles: number
   durationLabel: string
+  whenToUse?: string
+  howItWorks?: string
+  accent?: "neon" | "bia" | "gain"
   phases: BreathPhase[]
 }
 
@@ -34,6 +37,9 @@ export const REGULATION_PROTOCOLS: RegulationProtocol[] = [
     subtitle: "Il reset più rapido del sistema nervoso (Stanford Huberman Lab).",
     defaultCycles: 8,
     durationLabel: "~80s",
+    whenToUse: "Picco d'ansia, battito accelerato, blocco prima di studiare o subito dopo una notizia stressante.",
+    howItWorks: "Il doppio inspiro riempie gli alveoli compressi; l'espirazione lunga attiva il nervo vago e abbassa la frequenza cardiaca in pochi cicli.",
+    accent: "neon",
     phases: [
       { label: "Inspira", seconds: 2.5, scale: 1.25, hint: "Dal naso, riempi quasi tutto" },
       { label: "Doppio inspiro", seconds: 1, scale: 1.42, hint: "Breve sorso d'aria extra" },
@@ -46,6 +52,9 @@ export const REGULATION_PROTOCOLS: RegulationProtocol[] = [
     subtitle: "Stabilità attentiva e controllo prima di studio o esami.",
     defaultCycles: 8,
     durationLabel: "~128s",
+    whenToUse: "Prima di un esame, una sessione di studio profondo o un compito ad alta precisione.",
+    howItWorks: "Quattro fasi identiche riequilibrano ossigeno e CO₂, stabilizzano la variabilità cardiaca e silenziano il rumore mentale.",
+    accent: "bia",
     phases: [
       { label: "Inspira", seconds: 4, scale: 1.35, hint: "Lento dal naso" },
       { label: "Trattieni", seconds: 4, scale: 1.35, hint: "Spalle rilassate" },
@@ -59,6 +68,9 @@ export const REGULATION_PROTOCOLS: RegulationProtocol[] = [
     subtitle: "De-attivazione serale per scaricare tensione e favorire il sonno.",
     defaultCycles: 6,
     durationLabel: "~114s",
+    whenToUse: "La sera prima di dormire, dopo allenamenti intensi o quando la testa non riesce a staccare.",
+    howItWorks: "L'apnea morbida seguita da un'espirazione di 8 secondi sposta il sistema nervoso autonomo verso il recupero parasimpatico.",
+    accent: "gain",
     phases: [
       { label: "Inspira", seconds: 4, scale: 1.35, hint: "Silenzioso dal naso" },
       { label: "Trattieni", seconds: 7, scale: 1.35, hint: "Zero tensione alla mandibola" },

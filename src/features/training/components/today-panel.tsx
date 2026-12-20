@@ -73,9 +73,12 @@ export function TodayPanel({
                 {t.doneToday.total_sets} serie{t.doneToday.duration_min ? ` in ${t.doneToday.duration_min} minuti` : ""}. Ora recupero: proteine, sonno, idratazione.
               </p>
               {t.next && t.next.id !== t.doneToday.plan_day_id && (
-                <p className="mt-2 text-sm">
-                  ⏭️ Prossima seduta: <strong>{t.next.label}</strong>
-                  <span className="text-muted-foreground"> · {t.next.exercises.length} esercizi</span>
+                <p className="mt-2 flex items-center gap-1.5 text-sm">
+                  <ChevronRight className="size-4 text-neon" />
+                  <span>
+                    Prossima seduta: <strong>{t.next.label}</strong>
+                    <span className="text-muted-foreground"> · {t.next.exercises.length} esercizi</span>
+                  </span>
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-2">

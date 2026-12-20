@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Accedi" }
 
 /** Accetta solo percorsi interni per il redirect post-login (niente open redirect). */
 function safeNext(next: string | undefined) {
-  if (!next || !next.startsWith("/") || /[\\\u0000-\u001f]/.test(next)) return "/dashboard"
+  if (!next?.startsWith("/") || /[\\\u0000-\u001f]/.test(next)) return "/dashboard"
   try {
     // "/\\evil.com" o "//evil.com" verrebbero risolti come un altro sito
     const u = new URL(next, "http://vitruvian.local")

@@ -7,6 +7,8 @@ import { queryKeys } from "@/lib/query-keys"
 import { createClient } from "@/lib/supabase/client"
 import type { Tables, TablesInsert } from "@/types/database.types"
 
+import { encodeMeditationNote, type MeditationLevel } from "../engine/meditation"
+
 export type MentalDailyLog = Tables<"mental_daily_logs">
 export type ThoughtJournalEntry = Tables<"thought_journal_entries">
 export type MindRegulationSession = Tables<"mind_regulation_sessions">
@@ -119,7 +121,10 @@ export function useDeleteThoughtEntry() {
       const { error } = await createClient().from("thought_journal_entries").delete().eq("id", id)
       if (error) throw new Error(error.message)
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.mental.thoughts }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.mental.thoughts })
+      triggerBridgePush()
+    },
   })
 }
 
@@ -154,6 +159,54 @@ export function useLogRegulationSession() {
         .single()
       if (error) throw new Error(error.message)
       return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.mental.sessions }),
+  })
+}
+
+export function useLogMeditationSession() {
+  const user = useSessionUser()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      level: MeditationLevel
+      programId: string
+      title: string
+      duration_sec: number
+      anxiety_before: number | null
+      anxiety_after: number | null
+      userNote?: string | null
+    }) => {
+      const client = createClient()
+      const notes = encodeMeditationNote(
+        { level: input.level, programId: input.programId, title: input.title },
+        input.userNote,
+      )
+      const baseRow = {
+        user_id: user.id,
+        duration_sec: Math.min(7200, Math.max(10, Math.round(input.duration_sec))),
+        anxiety_before: input.anxiety_before,
+        anxiety_after: input.anxiety_after,
+        notes,
+        source_app: "vitruvian",
+      }
+      // Prima prova con il protocollo nativo meditation_<level>; se il DB ha ancora il vecchio CHECK, ripiega su worry_window
+      const first = await client
+        .from("mind_regulation_sessions")
+        .insert({ ...baseRow, protocol: `meditation_${input.level}` })
+        .select("*")
+        .single()
+      if (!first.error) return first.data
+      if (first.error.code === "23514") {
+        const fallback = await client
+          .from("mind_regulation_sessions")
+          .insert({ ...baseRow, protocol: "worry_window" })
+          .select("*")
+          .single()
+        if (fallback.error) throw new Error(fallback.error.message)
+        return fallback.data
+      }
+      throw new Error(first.error.message)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.mental.sessions }),
   })

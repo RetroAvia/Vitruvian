@@ -71,7 +71,7 @@ if (typeof window !== "undefined") {
   // touchend/click sono i gesti che iOS accetta per avviare l'audio; restano sempre attivi
   // perché dopo il blocco schermo iOS sospende l'audio e serve un nuovo tocco
   const unlock = () => {
-    if (!ctx || ctx.state !== "running") audio()
+    if (ctx?.state !== "running") audio()
   }
   for (const ev of ["touchend", "click", "keydown"]) window.addEventListener(ev, unlock, { capture: true, passive: true })
   document.addEventListener("visibilitychange", () => {

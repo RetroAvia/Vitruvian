@@ -22,6 +22,13 @@ export const GLOSSARY = {
   tg_hdl: "Trigliceridi ÷ HDL: marcatore indiretto di sensibilità insulinica, ottimale sotto 2.",
   adherence: "Pasti segnati come fatti (i sostituiti valgono metà) sui pasti previsti, nei soli giorni registrati.",
   energy_balance: "Calorie del piano − TDEE stimato: negativo = deficit, positivo = surplus.",
+  readiness: "Indice sintetico 0–100 che unisce al 50% il recupero fisico (sonno, HRV, battiti a riposo, fatica da allenamento) e al 50% lo stato mentale (umore, lucidità, energia, ansia, rimuginio, stress e carico di studio).",
+  rumination: "Rimuginio mentale: ciclo ripetitivo di pensieri che consuma attenzione senza portare a soluzioni. Parcheggiarli per iscritto libera memoria di lavoro.",
+  cbt_reframe: "Ristrutturazione cognitiva rapida (CBT) in 3 passi: riconosci la trappola mentale, verifica i fatti reali contrari, formula un pensiero equilibrato e una micro-azione da 5 minuti.",
+  study_cap: "Limite protettivo inviato ad ArachnoForge in base alla readiness: 0% significa capacità piena; tra -15% e -35% suggerisce blocchi più brevi, pause frequenti e solo priorità essenziali.",
+  physiological_sigh: "Doppio inspiro dal naso seguito da una lunga espirazione dalla bocca: riapre gli alveoli polmonari e attiva il freno vagale riducendo rapidamente tensione e battiti.",
+  nsdr: "Non-Sleep Deep Rest (o Yoga Nidra guidato): protocollo di riposo profondo da sveglio che abbassa il tono simpatico e aiuta a recuperare attenzione e lucidità dopo studio o allenamento.",
+  open_monitoring: "Consapevolezza aperta non selettiva: invece di fissare solo il respiro, si osserva l'intero flusso di suoni, sensazioni corporee e pensieri senza trattenere o respingere nulla.",
 } as const
 
 export type GlossaryKey = keyof typeof GLOSSARY

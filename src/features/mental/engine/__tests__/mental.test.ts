@@ -81,11 +81,26 @@ describe("mental/engine", () => {
     expect(insights.some((i) => i.id === "regulation-effect")).toBe(true)
   })
 
-  it("ships complete breathing protocols with positive durations", () => {
+  it("ships complete breathing protocols with positive durations and guidance metadata", () => {
     expect(REGULATION_PROTOCOLS.length).toBeGreaterThanOrEqual(3)
     for (const p of REGULATION_PROTOCOLS) {
       expect(p.phases.length).toBeGreaterThanOrEqual(3)
+      expect(p.whenToUse?.trim().length).toBeGreaterThan(10)
+      expect(p.howItWorks?.trim().length).toBeGreaterThan(10)
       for (const ph of p.phases) expect(ph.seconds).toBeGreaterThan(0)
     }
+  })
+
+  it("falls back cleanly to 7-day average sleep when today's sleep is null", () => {
+    const withAvg = computeMindBodyReadiness({
+      sleepHoursToday: null,
+      sleepHours7d: 5.8,
+    })
+    const neutral = computeMindBodyReadiness({
+      sleepHoursToday: null,
+      sleepHours7d: null,
+    })
+    expect(withAvg.physicalScore).toBeLessThan(neutral.physicalScore)
+    expect(withAvg.signals.some((s) => s.includes("Deficit di sonno"))).toBe(true)
   })
 })

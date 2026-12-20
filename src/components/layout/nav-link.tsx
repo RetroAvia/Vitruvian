@@ -20,9 +20,9 @@ export function NavLink({ item, active, collapsed }: NavLinkProps) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none transition-colors",
+        "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium outline-none transition-colors",
         "focus-visible:ring-2 focus-visible:ring-ring",
-        active ? "text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+        active ? "text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/55 hover:text-foreground",
         collapsed && "justify-center px-0",
       )}
     >

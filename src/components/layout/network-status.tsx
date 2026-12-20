@@ -39,7 +39,7 @@ export function NetworkStatus() {
             } catch {
               /* ignore */
             }
-            reg.active?.postMessage({ type: "warm", urls: ["/dashboard", "/training", "/nutrition", "/checkin", "/body"] })
+            reg.active?.postMessage({ type: "warm", urls: ["/dashboard", "/mind", "/training", "/nutrition", "/checkin", "/body"] })
           }
           if (reg.active) warm()
           else navigator.serviceWorker.ready.then(warm).catch(() => {})

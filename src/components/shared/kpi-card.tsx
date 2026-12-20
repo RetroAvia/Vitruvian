@@ -56,24 +56,24 @@ export function KpiCard({
   const shown = useCountUp(value)
 
   return (
-    <GlassCard className={cn("group relative overflow-hidden p-3.5 sm:p-5", className)}>
+    <GlassCard accent={accent} className={cn("hover-lift group relative overflow-hidden p-3.5 sm:p-5", className)}>
       <div
         aria-hidden
         className={cn(
-          "absolute -right-10 -top-10 hidden size-32 rounded-full opacity-40 blur-3xl transition-opacity group-hover:opacity-70 sm:block",
+          "absolute -right-10 -top-10 hidden size-32 rounded-full opacity-35 blur-3xl transition-opacity group-hover:opacity-65 sm:block",
           a.glow,
         )}
       />
       <div className="relative flex items-center justify-between gap-2 sm:gap-3">
-        <p className="flex min-w-0 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:gap-1.5 sm:text-xs sm:tracking-[0.12em]">
+        <p className="flex min-w-0 items-center gap-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground sm:gap-1.5 sm:text-[11px] sm:tracking-[0.14em]">
           <span className="truncate">{label}</span>
           {info && <InfoTip term={info} />}
         </p>
-        <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg ring-1 ring-inset sm:size-8", a.icon)}>
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-xl ring-1 ring-inset sm:size-8", a.icon)}>
           <Icon className="size-3.5 sm:size-4" />
         </span>
       </div>
-      <p className="relative mt-2.5 font-display text-2xl font-semibold tabular sm:mt-4 sm:text-3xl">
+      <p className="relative mt-2.5 font-display text-2xl font-semibold tabular tracking-tight sm:mt-4 sm:text-3xl">
         <span className="sr-only">{formatNumber(value, digits)}</span>
         <span aria-hidden>{formatNumber(shown, digits)}</span>
         {unit && <span className="ml-1 text-sm font-medium text-muted-foreground sm:text-base">{unit}</span>}

@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDown, ArrowUp, HeartPulse } from "lucide-react"
+import { Activity, ArrowDown, ArrowUp, Flame, Footprints, HeartPulse, Moon, Scale, Watch } from "lucide-react"
 import Link from "next/link"
 import { useMemo } from "react"
 
@@ -13,20 +13,37 @@ import { formatMetric, HEALTH_METRICS, hasRecentHealth, summarizeHealth, type He
 
 const MAIN: HealthMetric[] = ["steps", "sleep_min", "resting_hr", "active_kcal"]
 
+const METRIC_ICON: Record<HealthMetric, typeof Activity> = {
+  steps: Footprints,
+  sleep_min: Moon,
+  resting_hr: HeartPulse,
+  active_kcal: Flame,
+  hrv_ms: Activity,
+  weight_kg: Scale,
+}
+
+const METRIC_TONE: Record<HealthMetric, string> = {
+  steps: "text-gain",
+  sleep_min: "text-bia",
+  resting_hr: "text-danger",
+  active_kcal: "text-warn",
+  hrv_ms: "text-neon",
+  weight_kg: "text-foreground",
+}
+
 function Tile({ s }: { s: MetricSummary }) {
   const def = HEALTH_METRICS[s.metric]
+  const Icon = METRIC_ICON[s.metric]
   const delta = s.avg7 !== null && s.prev7 !== null && s.prev7 !== 0 ? ((s.avg7 - s.prev7) / s.prev7) * 100 : null
   const good = delta === null || def.higherIsBetter === null ? null : def.higherIsBetter ? delta > 0 : delta < 0
   const max = Math.max(1, ...s.series14.map((v) => v ?? 0))
   return (
     <div className="surface-inset flex min-w-0 flex-col rounded-xl p-3">
-      <p className="truncate text-[11px] font-medium text-muted-foreground">
-        <span aria-hidden className="mr-1">
-          {def.emoji}
-        </span>
-        {def.label}
+      <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-muted-foreground">
+        <Icon className={cn("size-3.5 shrink-0", METRIC_TONE[s.metric])} />
+        <span className="truncate">{def.label}</span>
       </p>
-      <p className="mt-1 font-display text-lg font-semibold tabular">{formatMetric(s.metric, s.latest)}</p>
+      <p className="mt-1.5 font-display text-lg font-semibold tabular">{formatMetric(s.metric, s.latest)}</p>
       <p className="truncate text-[10px] text-muted-foreground">{s.latestDay ? relativeDay(s.latestDay) : "nessun dato"}</p>
       {/* ultimi 14 giorni */}
       <div className="mt-2 flex h-6 items-end gap-[2px]" aria-hidden>
@@ -64,13 +81,13 @@ export function ActivityCard({ className }: { className?: string }) {
     return (
       <Link
         href="/settings#salute"
-        className={cn("glass flex items-center gap-3 rounded-2xl border border-dashed p-4 transition-colors hover:border-neon/40", className)}
+        className={cn("glass flex items-center gap-3 rounded-2xl border border-dashed p-4 transition-colors hover:border-neon/40 sm:rounded-[20px]", className)}
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-danger/10 text-danger">
-          <HeartPulse className="size-5" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-danger/10 text-danger ring-1 ring-inset ring-danger/20">
+          <Watch className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">⌚ {linkQ.data ? "In attesa dei dati da Apple Salute" : "Collega Apple Salute o la Mi Band"}</span>
+          <span className="block text-sm font-semibold">{linkQ.data ? "In attesa dei dati da Apple Salute" : "Collega Apple Salute o la Mi Band"}</span>
           <span className="block text-xs text-muted-foreground">
             {linkQ.data ? "Esegui il Comando Rapido una volta per vedere passi, sonno e battiti qui." : "Passi, sonno, battiti a riposo e calorie attive ogni giorno, in automatico."}
           </span>
@@ -80,9 +97,12 @@ export function ActivityCard({ className }: { className?: string }) {
   }
 
   return (
-    <GlassCard className={cn("p-4 sm:p-5", className)}>
+    <GlassCard accent="neon" className={cn("p-4 sm:p-5", className)}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">⌚ Attività e recupero</h2>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Watch className="size-4 text-neon" />
+          Attività e recupero
+        </h2>
         <Link href="/settings#salute" className="text-[11px] text-muted-foreground hover:text-foreground">
           Apple Salute
         </Link>

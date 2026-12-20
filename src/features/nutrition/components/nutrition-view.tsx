@@ -1,11 +1,12 @@
 "use client"
 
-import { Bot, FileText, LoaderCircle, Salad, Sparkles, Star, Trash2, TriangleAlert } from "lucide-react"
+import { Bot, FileText, Flame, LoaderCircle, RefreshCw, Salad, Sparkles, Star, Trash2, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { EmptyState } from "@/components/shared/empty-state"
+import { AdvancedDisclosure, GuidedIntro } from "@/components/shared/experience-banner"
 import { GlassCard } from "@/components/shared/glass-card"
 import { InsightList } from "@/components/shared/insight-list"
 import { PageHeader } from "@/components/shared/page-header"
@@ -24,9 +25,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
 import { useCalendarPeriods } from "@/features/checkin/api/checkin"
-import { formatDate, todayISO } from "@/lib/format"
+import { buildNutritionCoachBrief } from "@/features/coach/engine/auto-coach"
+import { formatDate, formatNumber, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
+import { useUiStore } from "@/stores/ui-store"
 
 import { useActivatePlan, useDeletePlan, useDietPlans, useMealLogs, usePlanTree, useSetMealLog } from "../api/nutrition"
 import { useDietRecipes } from "../api/recipes"
@@ -65,6 +68,11 @@ export function NutritionView() {
   const [date, setDate] = useState(todayISO())
   const [dayChoice, setDayChoice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [coachSpark, setCoachSpark] = useState(0)
+
+  const experienceMode = useUiStore((s) => s.experienceMode)
+  const coachTone = useUiStore((s) => s.coachTone)
+  const autoCoachEnabled = useUiStore((s) => s.autoCoachEnabled)
 
   const tree = treeQ.data
   const day = useMemo(() => {
@@ -96,8 +104,49 @@ export function NutritionView() {
       adherence: adh.score,
       trackedDays: adh.trackedDays,
     })
-    return { totals, balance, weight, series, adh, insights, source: plan.target_kcal ? ("target" as const) : ("sum" as const) }
+    return {
+      totals,
+      balance,
+      weight,
+      series,
+      adh,
+      insights,
+      proteinPerKg: perKg(protein, weight),
+      proteinDensity: totals.kcal > 0 ? Math.round((totals.protein_g / totals.kcal) * 1000) : null,
+      source: plan.target_kcal ? ("target" as const) : ("sum" as const),
+    }
   }, [tree, day, report, logsQ.data, periodsQ.data])
+
+  const nutritionCoach = useMemo(() => {
+    if (!day || !analysis || !autoCoachEnabled) return null
+    const logsForDate = (logsQ.data ?? []).filter((l) => l.log_date === date)
+    const statusByMeal = new Map(logsForDate.map((l) => [l.meal_id, l.status]))
+    let mealsDone = 0
+    let mealsSkipped = 0
+    let mealsSubstituted = 0
+    for (const m of day.meals) {
+      const st = statusByMeal.get(m.id)
+      if (st === "done") mealsDone += 1
+      else if (st === "skipped") mealsSkipped += 1
+      else if (st === "swapped") mealsSubstituted += 1
+    }
+    const delta = analysis.balance.delta
+    const balanceKind = delta == null ? null : delta < -120 ? "deficit" : delta > 120 ? "surplus" : "maintenance"
+    return buildNutritionCoachBrief({
+      mealsDone,
+      mealsTotal: day.meals.length,
+      mealsSkipped,
+      mealsSubstituted,
+      hour: new Date().getHours(),
+      adherencePct: analysis.adh.score !== null ? Math.round(analysis.adh.score * 100) : null,
+      balanceKind,
+      proteinPerKg: analysis.proteinPerKg,
+      proteinTargetG: tree?.plan.target_protein_g ?? null,
+      tone: coachTone,
+      experienceMode,
+      sparkIndex: coachSpark,
+    })
+  }, [day, analysis, autoCoachEnabled, logsQ.data, date, tree, coachTone, experienceMode, coachSpark])
 
   const header = (
     <PageHeader
@@ -182,7 +231,89 @@ export function NutritionView() {
   return (
     <>
       {header}
-      <div className="space-y-6">
+      <div className="space-y-5 sm:space-y-6">
+        <GuidedIntro
+          title="La tua checklist alimentare quotidiana"
+          description="Non serve pesare ossessivamente ogni grammo a mente: segna i pasti man mano che li completi, oppure usa 'Sostituito' se cambi menu."
+          steps={["Scegli il giorno in alto se vuoi controllare un altro menu", "Tocca la spunta su ogni pasto completato", "Segui i consigli del Coach qui sotto"]}
+        />
+
+        {nutritionCoach && (
+          <GlassCard accent={nutritionCoach.accent} className="space-y-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em]",
+                  nutritionCoach.accent === "gain"
+                    ? "border-gain/35 bg-gain/12 text-gain"
+                    : nutritionCoach.accent === "warn"
+                      ? "border-warn/35 bg-warn/12 text-warn"
+                      : nutritionCoach.accent === "bia"
+                        ? "border-bia/35 bg-bia/12 text-bia"
+                        : "border-neon/35 bg-neon/12 text-neon",
+                )}
+              >
+                <Flame className="size-3" /> {nutritionCoach.badge}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setCoachSpark((s) => s + 1)
+                  playSound("tap")
+                }}
+                className="h-7 gap-1 rounded-lg px-2 text-[11px]"
+              >
+                <RefreshCw className="size-3" />
+                Caricami
+              </Button>
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-display text-base font-semibold leading-snug sm:text-lg">{nutritionCoach.headline}</h2>
+              <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{nutritionCoach.message}</p>
+            </div>
+            {nutritionCoach.tips.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {nutritionCoach.tips.map((t) => (
+                  <span key={t} className="surface-inset rounded-xl px-3 py-1.5 text-[11.5px] text-foreground/90">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            )}
+          </GlassCard>
+        )}
+
+        {experienceMode === "pro" && (
+          <GlassCard className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
+            <div className="surface-inset rounded-xl px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Proteine / kg</p>
+              <p className="mt-0.5 font-display text-lg font-semibold tabular">
+                {analysis.proteinPerKg !== null ? `${formatNumber(analysis.proteinPerKg, 2)} g` : "—"}
+              </p>
+            </div>
+            <div className="surface-inset rounded-xl px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Densità Prot.</p>
+              <p className="mt-0.5 font-display text-lg font-semibold tabular">
+                {analysis.proteinDensity !== null ? `${analysis.proteinDensity} g/1k` : "—"}
+              </p>
+            </div>
+            <div className="surface-inset rounded-xl px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Bilancio kcal</p>
+              <p className="mt-0.5 font-display text-lg font-semibold tabular">
+                {analysis.balance.delta !== null ? `${analysis.balance.delta > 0 ? "+" : ""}${Math.round(analysis.balance.delta)}` : "—"}
+              </p>
+            </div>
+            <div className="surface-inset rounded-xl px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Aderenza 14gg</p>
+              <p className="mt-0.5 font-display text-lg font-semibold tabular">
+                {analysis.adh.score !== null ? `${Math.round(analysis.adh.score * 100)}%` : "—"}
+              </p>
+            </div>
+          </GlassCard>
+        )}
+
         {/* Piano selezionato */}
         <GlassCard className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
@@ -296,14 +427,19 @@ export function NutritionView() {
           </div>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          <GlassCard className="p-4 sm:p-5">
-            <h2 className="text-sm font-semibold">Osservazioni sul piano</h2>
-            <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Incrocio tra dieta, fabbisogno e andamento della composizione</p>
-            <InsightList insights={analysis.insights} />
-          </GlassCard>
-          <AdherenceCard series={analysis.series} score={analysis.adh.score} tracked={analysis.adh.trackedDays} />
-        </div>
+        <AdvancedDisclosure
+          title="Osservazioni tecniche e aderenza 14 giorni"
+          subtitle="Analisi incrociata tra dieta, bilancio energetico e ricomposizione"
+        >
+          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <GlassCard className="p-4 sm:p-5">
+              <h2 className="text-sm font-semibold">Osservazioni sul piano</h2>
+              <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Incrocio tra dieta, fabbisogno e andamento della composizione</p>
+              <InsightList insights={analysis.insights} />
+            </GlassCard>
+            <AdherenceCard series={analysis.series} score={analysis.adh.score} tracked={analysis.adh.trackedDays} />
+          </div>
+        </AdvancedDisclosure>
 
         {(recipesQ.data ?? []).length > 0 && <RecipesCard recipes={recipesQ.data ?? []} />}
       </div>

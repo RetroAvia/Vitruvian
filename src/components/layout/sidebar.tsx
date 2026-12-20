@@ -18,19 +18,22 @@ export function Sidebar() {
   const user = useSessionUser()
   const collapsed = useUiStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useUiStore((s) => s.toggleSidebar)
+  const experienceMode = useUiStore((s) => s.experienceMode)
+  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
 
   return (
     <aside
       aria-label="Navigazione principale"
       className={cn(
-        "glass-strong no-print fixed inset-y-3 left-3 z-40 hidden flex-col rounded-2xl border shadow-[var(--shadow-card)] lg:flex",
+        "glass-strong no-print fixed inset-y-3 left-3 z-40 hidden flex-col overflow-hidden rounded-[22px] border shadow-[var(--shadow-raised)] lg:flex",
         "transition-[width] duration-300 ease-out",
         collapsed ? "w-[68px]" : "w-[256px]",
       )}
     >
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px card-hairline opacity-70" />
       <Link
         href="/dashboard"
-        className={cn("flex h-16 items-center rounded-t-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring", collapsed ? "justify-center" : "px-4")}
+        className={cn("flex h-16 items-center rounded-t-[22px] outline-none focus-visible:ring-2 focus-visible:ring-ring", collapsed ? "justify-center" : "px-4")}
         aria-label="Vitruvian, vai alla dashboard"
       >
         <Logo collapsed={collapsed} />
@@ -38,13 +41,13 @@ export function Sidebar() {
 
       <div className="mx-3 h-px bg-sidebar-border" />
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group, idx) => (
-          <div key={group.label} className="space-y-1">
+          <div key={group.label} className="space-y-0.5">
             {collapsed ? (
               idx > 0 && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" aria-hidden />
             ) : (
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
+              <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/65">
                 {group.label}
               </p>
             )}
@@ -55,7 +58,31 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="space-y-1 border-t border-sidebar-border px-3 py-3">
+      <div className="space-y-1.5 border-t border-sidebar-border px-3 py-3">
+        {!collapsed && (
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-sidebar-border bg-background/40 p-1 text-[11px]" role="group" aria-label="Livello interfaccia">
+            <button
+              type="button"
+              onClick={() => setExperienceMode("guided")}
+              className={cn(
+                "rounded-lg py-1 font-medium transition-colors",
+                experienceMode === "guided" ? "bg-gain/15 text-gain" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Guidata
+            </button>
+            <button
+              type="button"
+              onClick={() => setExperienceMode("pro")}
+              className={cn(
+                "rounded-lg py-1 font-medium transition-colors",
+                experienceMode === "pro" ? "bg-neon/15 text-neon" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Esperta
+            </button>
+          </div>
+        )}
         <NavLink item={SETTINGS_ITEM} active={isActivePath(pathname, SETTINGS_ITEM.href)} collapsed={collapsed} />
         {!collapsed && (
           <div className="surface-inset mt-2 flex items-center gap-3 rounded-xl p-2.5">

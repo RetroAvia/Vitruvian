@@ -95,8 +95,8 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
   const goals = computeGoals(profile, report.chronological)
 
   return (
-    <GlassCard raised className="relative overflow-hidden">
-      <div aria-hidden className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent to-transparent opacity-60", TONE[summary.tone].split(" ")[0])} />
+    <GlassCard raised accent={summary.tone === "good" ? "gain" : summary.tone === "warn" ? "warn" : "neon"} className="relative overflow-hidden">
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent to-transparent opacity-55", TONE[summary.tone].split(" ")[0])} />
       <div className="relative grid gap-4 p-4 sm:gap-6 sm:p-7 xl:grid-cols-[1.1fr_1.4fr]">
         {/* Sintesi */}
         <div className="flex flex-col">

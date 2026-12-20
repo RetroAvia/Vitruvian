@@ -2,10 +2,12 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import {
+  Brain,
   CornerDownLeft,
   Dumbbell,
   FileDown,
   FlaskConical,
+  Flower2,
   HeartPulse,
   Moon,
   Pill,
@@ -14,6 +16,7 @@ import {
   Search,
   Volume2,
   VolumeX,
+  Wind,
   type LucideIcon,
 } from "lucide-react"
 import { useTheme } from "next-themes"
@@ -80,6 +83,9 @@ export function CommandPalette() {
     return [
       ...ALL_NAV_ITEMS.map((n) => ({ id: n.href, label: n.label, hint: n.description, group: "Vai a" as const, icon: n.icon, run: go(n.href) })),
       { id: "new-visit", label: "Nuova visita", hint: "Inserisci peso, BIA e circonferenze", group: "Azioni", icon: Plus, keywords: "aggiungi misura bia", run: go("/checkups?new=1") },
+      { id: "mind-checkin", label: "Check-in mentale 15s", hint: "Registra umore, lucidità, ansia e rimuginio", group: "Azioni", icon: Brain, keywords: "mente ansia stress umore check-in", run: go("/mind?tab=checkin") },
+      { id: "mind-meditation", label: "Meditazione guidata", hint: "Principiante, Intermedio ed Esperto con campane e ambienti sonori", group: "Azioni", icon: Flower2, keywords: "meditazione zen nsdr vipassana metta calma", run: go("/mind?tab=meditation") },
+      { id: "mind-reset", label: "Reset respiro 90s", hint: "Sospiro fisiologico, Box Breathing o 4-7-8", group: "Azioni", icon: Wind, keywords: "respiro calma ansia breathing grounding", run: go("/mind?tab=reset") },
       { id: "log-workout", label: "Registra allenamento", hint: "Apre il registro con la seduta di oggi", group: "Azioni", icon: Dumbbell, keywords: "palestra sessione serie pesi", run: () => useWorkoutSession.getState().start({ kind: "today" }) },
       { id: "imp-training", label: "Importa scheda di allenamento", group: "Azioni", icon: Dumbbell, keywords: "ai palestra diario", run: go("/bridge?tab=training") },
       { id: "imp-labs", label: "Importa analisi del sangue", group: "Azioni", icon: FlaskConical, keywords: "ai referto laboratorio", run: go("/bridge?tab=labs") },
@@ -118,9 +124,11 @@ export function CommandPalette() {
       .map((x) => x.c)
   }, [commands, query])
 
-  useEffect(() => setIndex(0), [query, open])
   useEffect(() => {
-    if (!open) setQuery("")
+    if (!open) {
+      setQuery("")
+      setIndex(0)
+    }
   }, [open])
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" })
@@ -163,7 +171,10 @@ export function CommandPalette() {
               role="combobox"
               aria-expanded
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setIndex(0)
+              }}
               placeholder="Cerca sezioni e azioni…"
               aria-label="Cerca"
               aria-controls="palette-list"
