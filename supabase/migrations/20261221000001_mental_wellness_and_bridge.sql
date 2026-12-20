@@ -17,31 +17,61 @@
 -- =============================================================================
 begin;
 
--- 1. Fix ambiguità 20.01-24h nel parser del sonno
-create or replace function public._health_sleep_min(p_raw text)
+-- 1. Fix ambiguità 20.01-24h nel parser del sonno (preserva parametro `t` e tutti i formati esistenti)
+create or replace function public._health_sleep_min(t text)
 returns numeric
 language plpgsql
 immutable
 set search_path = ''
 as $$
 declare
-  v_clean text;
-  v_num   numeric;
+  s   text;
+  m   text[];
+  h   numeric;
+  mn  numeric;
+  val numeric;
 begin
-  if p_raw is null then return null; end if;
-  v_clean := regexp_replace(btrim(p_raw), '[^0-9,.]', '', 'g');
-  if v_clean = '' then return null; end if;
-  if v_clean ~ '^\d{1,3}(\.\d{3})+(,\d+)?$' then
-    v_clean := replace(v_clean, '.', '');
+  if t is null then
+    return null;
   end if;
-  v_clean := replace(v_clean, ',', '.');
-  v_num := v_clean::numeric;
-  if v_num <= 0 then return null; end if;
-  if v_num <= 24 then return round(v_num * 60); end if;
-  if v_num <= 1440 then return round(v_num); end if;
-  if v_num <= 86400 then return round(v_num / 60); end if;
-  return null;
-exception when others then
+  s := lower(btrim(t));
+  if s = '' then
+    return null;
+  end if;
+
+  -- Formato "7 h 30 min" / "7h 30m" / "7:30"
+  if s ~ '^\d{1,2}\s*(?::|h|ore?)\s*\d{1,2}' then
+    m := regexp_match(s, '^(\d{1,2})\s*(?::|h|ore?)\s*(\d{1,2})');
+    h := m[1]::numeric;
+    mn := m[2]::numeric;
+    if h between 0 and 24 and mn between 0 and 59 then
+      return round(h * 60 + mn);
+    end if;
+  end if;
+
+  val := public._health_num(s);
+  if val is null or val <= 0 then
+    return null;
+  end if;
+
+  if s ~ '(min|m\b)' and s !~ '(ora|ore|\bh\b)' then
+    return case when val <= 1440 then round(val) else null end;
+  end if;
+  if s ~ '(sec|\bs\b)' then
+    return case when val <= 86400 then round(val / 60) else null end;
+  end if;
+  if s ~ '(ora|ore|\bh\b)' then
+    return case when val <= 24 then round(val * 60) else null end;
+  end if;
+
+  -- Numero puro senza unità: <= 24 è in ore, <= 1440 minuti, <= 86400 secondi
+  if val <= 24 then
+    return round(val * 60);
+  elsif val <= 1440 then
+    return round(val);
+  elsif val <= 86400 then
+    return round(val / 60);
+  end if;
   return null;
 end;
 $$;
