@@ -322,6 +322,9 @@ export function DeloadCard({
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-bia/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-bia">
+                  Settimana di scarico
+                </span>
                 <p className="text-xs font-semibold sm:text-sm">{assessment.headline}</p>
                 <span className="rounded-full bg-accent/70 px-2 py-0.5 text-[10px] font-semibold tabular text-muted-foreground">
                   Fatica {assessment.score}/100
@@ -333,28 +336,34 @@ export function DeloadCard({
                 )}
               </div>
               <div className="mt-2 space-y-1.5 sm:flex sm:items-center sm:gap-2.5 sm:space-y-0">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted sm:w-40 sm:shrink-0">
+                <div className="relative h-1.5 w-full rounded-full bg-muted sm:w-40 sm:shrink-0" title="Soglia scarico consigliato (60/100)">
                   <div className={cn("h-full rounded-full transition-all", barCls)} style={{ width: `${Math.max(4, assessment.score)}%` }} />
+                  <span
+                    aria-hidden
+                    className="absolute -top-0.5 left-[60%] h-2.5 w-0.5 -translate-x-1/2 rounded-full bg-warn/85"
+                    title="Soglia scarico consigliato: 60/100"
+                  />
                 </div>
                 <p className="text-[11px] leading-relaxed text-muted-foreground sm:truncate">{assessment.summary}</p>
               </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Scarico consigliato da ≥ 60/100 fatica (ora {assessment.score}/100) o dopo 5–6 sett. intense.
+              </p>
             </div>
           </div>
 
           <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
-            {assessment.factors.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-9 rounded-lg px-2.5 text-xs text-muted-foreground"
-                onClick={() => setShowFactors((v) => !v)}
-              >
-                Dettagli <ChevronDown className={cn("size-3.5 transition-transform", showFactors && "rotate-180")} />
-              </Button>
-            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-9 rounded-lg px-2.5 text-xs text-muted-foreground"
+              onClick={() => setShowFactors((v) => !v)}
+            >
+              {assessment.factors.length > 0 ? "Dettagli" : "Come funziona"} <ChevronDown className={cn("size-3.5 transition-transform", showFactors && "rotate-180")} />
+            </Button>
             <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl text-xs" onClick={() => openManualDialog()}>
-              <SlidersHorizontal className="size-3.5" /> Programma scarico
+              <SlidersHorizontal className="size-3.5" /> Attiva / Programma scarico
             </Button>
           </div>
         </div>
@@ -376,17 +385,29 @@ export function DeloadCard({
           </div>
         )}
 
-        {showFactors && assessment.factors.length > 0 && (
-          <ul className="mt-2.5 space-y-1 border-t border-border/60 pt-2 text-xs">
-            {assessment.factors.map((f) => (
-              <li key={f.id} className="flex items-center justify-between gap-2 text-muted-foreground">
-                <span>
-                  <strong className="text-foreground">{f.label}:</strong> {f.detail}
-                </span>
-                <span className="shrink-0 tabular text-[11px]">+{f.points} pt</span>
-              </li>
-            ))}
-          </ul>
+        {showFactors && (
+          <div className="mt-2.5 space-y-2 border-t border-border/60 pt-2.5 text-xs">
+            {assessment.factors.length > 0 && (
+              <ul className="space-y-1">
+                {assessment.factors.map((f) => (
+                  <li key={f.id} className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <span>
+                      <strong className="text-foreground">{f.label}:</strong> {f.detail}
+                    </span>
+                    <span className="shrink-0 tabular text-[11px]">+{f.points} pt</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="rounded-xl surface-inset p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+              <p>
+                <strong className="text-foreground">Come viene consigliato:</strong> l&apos;indice (0–100) somma 5 segnali: settimane consecutive di accumulo, stalli o cali di 1RM, RPE medio, picchi di volume e recupero (sonno, HRV e check-in). Da <strong className="text-foreground">60/100</strong> lo scarico diventa consigliato.
+              </p>
+              <p className="mt-1">
+                <strong className="text-foreground">Suggerimento:</strong> puoi anche attivare lo scarico su una singola seduta dal tasto <strong className="text-foreground">Scarico</strong> in alto nel registro allenamento.
+              </p>
+            </div>
+          </div>
         )}
       </GlassCard>
 

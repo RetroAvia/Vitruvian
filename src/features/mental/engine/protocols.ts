@@ -1,0 +1,150 @@
+/**
+ * Evidence-based breathing, grounding, and CBT cognitive distortion catalog.
+ * Pure TypeScript, zero UI dependencies.
+ */
+
+export type RegulationProtocolId =
+  | "physiological_sigh"
+  | "box_breathing"
+  | "breathing_478"
+  | "grounding_54321"
+  | "worry_window"
+  | "walk_reset"
+
+export interface BreathPhase {
+  label: string
+  seconds: number
+  scale: number
+  hint: string
+}
+
+export interface RegulationProtocol {
+  id: Exclude<RegulationProtocolId, "worry_window" | "walk_reset">
+  name: string
+  subtitle: string
+  defaultCycles: number
+  durationLabel: string
+  phases: BreathPhase[]
+}
+
+export const REGULATION_PROTOCOLS: RegulationProtocol[] = [
+  {
+    id: "physiological_sigh",
+    name: "Sospiro Fisiologico",
+    subtitle: "Il reset più rapido del sistema nervoso (Stanford Huberman Lab).",
+    defaultCycles: 8,
+    durationLabel: "~80s",
+    phases: [
+      { label: "Inspira", seconds: 2.5, scale: 1.25, hint: "Dal naso, riempi quasi tutto" },
+      { label: "Doppio inspiro", seconds: 1, scale: 1.42, hint: "Breve sorso d'aria extra" },
+      { label: "Espira lungo", seconds: 6.5, scale: 0.85, hint: "Dalla bocca, lento e completo" },
+    ],
+  },
+  {
+    id: "box_breathing",
+    name: "Box Breathing 4-4-4-4",
+    subtitle: "Stabilità attentiva e controllo prima di studio o esami.",
+    defaultCycles: 8,
+    durationLabel: "~128s",
+    phases: [
+      { label: "Inspira", seconds: 4, scale: 1.35, hint: "Lento dal naso" },
+      { label: "Trattieni", seconds: 4, scale: 1.35, hint: "Spalle rilassate" },
+      { label: "Espira", seconds: 4, scale: 0.85, hint: "Fluido dalla bocca" },
+      { label: "Pausa", seconds: 4, scale: 0.85, hint: "Polmoni vuoti, calma" },
+    ],
+  },
+  {
+    id: "breathing_478",
+    name: "Respiro 4-7-8",
+    subtitle: "De-attivazione serale per scaricare tensione e favorire il sonno.",
+    defaultCycles: 6,
+    durationLabel: "~114s",
+    phases: [
+      { label: "Inspira", seconds: 4, scale: 1.35, hint: "Silenzioso dal naso" },
+      { label: "Trattieni", seconds: 7, scale: 1.35, hint: "Zero tensione alla mandibola" },
+      { label: "Espira", seconds: 8, scale: 0.85, hint: "Soffio lungo e regolare" },
+    ],
+  },
+]
+
+export const GROUNDING_STEPS = [
+  { count: 5, label: "Cose che vedi", hint: "Nomina 5 oggetti neutri davanti a te (es. lampada, bordo del tavolo, penna)." },
+  { count: 4, label: "Cose che tocchi", hint: "Nota 4 sensazioni tattili (piedi a terra, tessuto, temperatura della mano)." },
+  { count: 3, label: "Suoni che senti", hint: "Isola 3 suoni lontani o vicini senza giudicarli." },
+  { count: 2, label: "Odori che percepisci", hint: "Fai un respiro lento e identifica 2 odori nell'ambiente." },
+  { count: 1, label: "Azione minuscola", hint: "Qual è il singolo passo di 2 minuti che ti riporta nel presente?" },
+] as const
+
+export interface CognitiveDistortion {
+  id: string
+  label: string
+  description: string
+  prompt: string
+}
+
+export const COGNITIVE_DISTORTIONS: CognitiveDistortion[] = [
+  {
+    id: "catastrofismo",
+    label: "Catastrofismo",
+    description: "Immaginare subito lo scenario peggiore come inevitabile.",
+    prompt: "Qual è lo scenario più realistico (non il peggiore né il perfetto)?",
+  },
+  {
+    id: "tutto_o_nulla",
+    label: "Tutto o nulla",
+    description: "Se non è perfetto, sembra completamente fallito.",
+    prompt: "Che versione 'abbastanza buona al 70%' conta comunque come progresso oggi?",
+  },
+  {
+    id: "perfezionismo",
+    label: "Perfezionismo paralizzante",
+    description: "Rimandare l'azione finché non ci si sente pronti al 100%.",
+    prompt: "Qual è la bozza da 5 minuti che posso iniziare adesso?",
+  },
+  {
+    id: "urgenza_falsa",
+    label: "Urgenza falsa",
+    description: "Trattare ogni pensiero o notifica come un'emergenza immediata.",
+    prompt: "Se aspetto domani mattina o stasera alle 19:00, succede davvero qualcosa?",
+  },
+  {
+    id: "lettura_mente",
+    label: "Lettura della mente",
+    description: "Dare per certo che gli altri ti giudichino negativamente.",
+    prompt: "Quali prove oggettive (non ipotesi) ho davvero su cosa pensano gli altri?",
+  },
+  {
+    id: "confronto",
+    label: "Confronto tossico",
+    description: "Misurare il proprio percorso con l'highlight reel altrui.",
+    prompt: "Che passo concreto ho fatto rispetto a me stesso 30 giorni fa?",
+  },
+]
+
+export const DOMINANT_STATES = [
+  { id: "flow", label: "Lucido / Flow", tone: "emerald" },
+  { id: "calm", label: "Calmo", tone: "cyan" },
+  { id: "tense", label: "Teso", tone: "gold" },
+  { id: "overthinking", label: "Rimuginio", tone: "amber" },
+  { id: "anxious", label: "Ansioso", tone: "crimson" },
+  { id: "drained", label: "Scarico", tone: "muted" },
+] as const
+
+export const TRIGGER_TAGS = [
+  "Sonno scarso",
+  "Esame vicino",
+  "Carico studio",
+  "Troppa caffeina",
+  "Lavoro/RetroAvia",
+  "Allenamento intenso",
+  "Social / Smartphone",
+  "Incertezza",
+] as const
+
+export const THOUGHT_CATEGORIES = [
+  { id: "esame", label: "Esame" },
+  { id: "progetto", label: "Progetto" },
+  { id: "personale", label: "Personale" },
+  { id: "urgenza_falsa", label: "Urgenza falsa" },
+  { id: "generale", label: "Generale" },
+] as const

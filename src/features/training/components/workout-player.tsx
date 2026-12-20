@@ -2,49 +2,34 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import {
-  ArrowDown,
-  ArrowUp,
   BatteryCharging,
   Check,
-  CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CloudOff,
-  Copy,
   Disc2,
-  Flame,
-  HeartPulse,
-  History,
   Info,
   LoaderCircle,
-  Minus,
-  Pause,
-  Pencil,
   Plus,
   Repeat2,
   RotateCcw,
   ShieldCheck,
-  Trash2,
-  Trophy,
   X,
 } from "lucide-react"
-import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { MuscleFigure } from "@/components/body/muscle-figure"
+import { Emoji } from "@/components/shared/emoji"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Emoji } from "@/components/shared/emoji"
 import { parseDecimal } from "@/features/checkups/schemas/checkup-form"
 import { useProfile } from "@/features/profile/api/profile"
-import { PlateCalculator } from "./plate-calculator"
-import { formatNumber, formatSigned, isNum, relativeDay, todayISO } from "@/lib/format"
+import { isNum, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
-import type { CalendarPeriod, ExerciseAlternative } from "@/types/domain"
+import type { CalendarPeriod } from "@/types/domain"
 
 import { useMarkWorkoutAppleSynced, useSaveWorkout, useWorkoutDetail } from "../api/training"
 import {
@@ -54,18 +39,8 @@ import {
   formatLocalShortcutDate,
   inferActivityType,
 } from "../engine/apple-fitness"
-import {
-  bestSetInPlan,
-  e1rm,
-  exerciseEmoji,
-  lastPerformanceInPlan,
-  previousSet,
-  resolveExercise,
-  type BestSetInPlan,
-  type LastPerformance,
-} from "../engine/analysis"
+import { bestSetInPlan, e1rm, exerciseEmoji, previousSet, resolveExercise } from "../engine/analysis"
 import { MUSCLES, type Muscle } from "../engine/catalog"
-import { exerciseCues } from "../engine/exercise-info"
 import {
   activeDeloadPeriod,
   DELOAD_NOTE_TAG,
@@ -76,430 +51,34 @@ import {
   stripDeloadTag,
   type DeloadPreset,
 } from "../engine/deload"
-import {
-  evaluateExerciseProgression,
-  exerciseHistoryInPlan,
-  type ExerciseProgressionAdvice,
-  type TrainingPhaseInfo,
-} from "../engine/phase"
-import {
-  BARBELL_EXERCISES,
-  formatSetScheme,
-  planSets,
-  platesPerSide,
-  resolveRepsOnCheck,
-  suggestedRepsPlaceholder,
-  TECHNIQUES,
-  warmupSets,
-} from "../engine/techniques"
-import { isNetworkError, newId, queueWorkout, readDraftRaw, writeDraftRaw } from "../session/storage"
+import { exerciseCues } from "../engine/exercise-info"
+import type { TrainingPhaseInfo } from "../engine/phase"
+import { BARBELL_EXERCISES, platesPerSide, resolveRepsOnCheck, TECHNIQUES } from "../engine/techniques"
 import { useRestNotifications } from "../session/rest-push"
+import { isNetworkError, newId, queueWorkout, writeDraftRaw } from "../session/storage"
 import { useWorkoutSession } from "../session/workout-session"
-import type { CompactSet, SetType, Technique, TrainingDay, TrainingExercise, TrainingTree, Workout, WorkoutPayload, WorkoutSummary } from "../types"
+import type { TrainingDay, TrainingTree, Workout, WorkoutPayload, WorkoutSummary } from "../types"
 import { ExercisePicker, type PickedExercise } from "./exercise-picker"
+import { PlateCalculator } from "./plate-calculator"
 import { Elapsed, RestTimer, useWakeLock, type RestState } from "./player-timers"
-
-/* --------------------------------- Stato --------------------------------- */
-
-interface PSet {
-  label: string
-  target: string
-  /** ripetizioni suggerite direttamente dalla scheda (es. 10 per "8–10" o step di schema) */
-  plannedReps?: number | null
-  reps: string
-  weight: string
-  rpe: string
-  done: boolean
-  type: SetType
-  rest: number
-}
-
-interface PExercise {
-  key: string
-  code: string
-  name: string
-  primary: Muscle | null
-  secondary: Muscle[]
-  cardio: boolean
-  strength: boolean
-  technique: Technique
-  notes: string | null
-  superset: number | null
-  rest: number
-  repsMin: number | null
-  repsMax: number | null
-  setSchemeLabel?: string | null
-  sets: PSet[]
-  minutes: string
-  progression: ExerciseProgressionAdvice | null
-  last: LastPerformance | null
-  bestInPlan: BestSetInPlan | null
-  alternatives?: ExerciseAlternative[]
-}
-
-interface Draft {
-  version: 3
-  /** sessione salvata in modifica (null = nuova) */
-  id: string | null
-  /** id generato sul telefono per le nuove sessioni: invio idempotente anche offline */
-  clientId: string
-  rest: RestState | null
-  date: string
-  title: string
-  planId: string | null
-  planDayId: string | null
-  startedAt: number
-  /** timestamp originali preservati quando si modifica una sessione salvata */
-  originalStartedAt?: string | null
-  originalEndedAt?: string | null
-  notes: string
-  sessionRpe: string
-  duration: string
-  current: number
-  exercises: PExercise[]
-  /** colonna RPE visibile (facoltativa per lasciare spazio a "Precedente") */
-  showRpe?: boolean
-  /** sessione svolta in settimana/modalità di scarico */
-  isDeload?: boolean
-  deloadPreset?: DeloadPreset
-}
-
-const SET_BADGE: Partial<Record<number, string>> = { 1: "R", 2: "D", 3: "RP", 4: "F" }
-/** numero progressivo tra le serie allenanti */
-const workingIndex = (sets: Array<{ type: SetType }>, i: number) => sets.slice(0, i + 1).filter((x) => x.type === 0).length
-const fmtKg = (v: number) => formatNumber(v, v % 1 ? (v * 10) % 1 ? 2 : 1 : 0)
-/** "80 × 8" (o solo ripetizioni a corpo libero) */
-const fmtSet = (s: CompactSet) => (s[1] ? `${fmtKg(s[1])} × ${s[0]}` : `${s[0]} rip.`)
-const num = (v: number | null | undefined) => (isNum(v) ? String(v).replace(".", ",") : "")
-let seq = 0
-const newKey = () => `k${Date.now().toString(36)}${(seq++).toString(36)}`
-
-/** Bozza salvata (nuova sessione o modifica di una salvata). */
-function readDraft(userId: string, edit = false): Draft | null {
-  const d = readDraftRaw(userId, edit) as (Partial<Omit<Draft, "version">> & { version?: number }) | null
-  if (!d || (d.version !== 2 && d.version !== 3) || !Array.isArray(d.exercises)) return null
-  return { ...(d as Draft), version: 3, clientId: d.clientId ?? newId(), rest: d.rest && d.rest.until > Date.now() ? d.rest : null }
-}
-
-interface Ctx {
-  recent: Workout[]
-  summaries: WorkoutSummary[]
-  date: string
-  tree: TrainingTree | null
-  planId: string | null
-  planDayId: string | null
-  planDayIds?: Set<string>
-  deloadPeriods: CalendarPeriod[]
-  isDeload: boolean
-  deloadPreset: DeloadPreset
-  phaseInfo: TrainingPhaseInfo
-}
-
-function prefillFromLast(
-  last: LastPerformance | null,
-  types: SetType[],
-  idx: number,
-  fallback: number | null,
-  deloadOpts?: { preset: DeloadPreset; name: string; pattern: string } | null,
-): string {
-  const prev = previousSet(last, types, idx)
-  const rawKg = prev && isNum(prev[1]) && prev[1] > 0 ? prev[1] : fallback
-  if (!isNum(rawKg) || rawKg <= 0) return ""
-  if (deloadOpts && types[idx] !== 1) {
-    return num(deloadWeight(rawKg, deloadOpts.preset, deloadOpts.name, deloadOpts.pattern))
-  }
-  return num(rawKg)
-}
-
-function findPlanExercise(tree: TrainingTree | null, planDayId: string | null, code: string): TrainingExercise | null {
-  if (!tree) return null
-  const orderedDays = planDayId
-    ? [...tree.days.filter((d) => d.id === planDayId), ...tree.days.filter((d) => d.id !== planDayId)]
-    : tree.days
-  for (const d of orderedDays) {
-    const found = d.exercises.find((ex) => resolveExercise(ex.exercise_code, ex.name, ex).code === code)
-    if (found) return found
-  }
-  return null
-}
-
-function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
-  const r = resolveExercise(e.exercise_code, e.name, e)
-  const scope = {
-    planId: ctx.planId,
-    planDayId: ctx.planDayId,
-    planDayIds: ctx.planDayIds,
-    beforeDate: ctx.date,
-    deloadPeriods: ctx.deloadPeriods,
-  }
-  const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
-  const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
-  const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
-  const progression =
-    r.pattern === "cardio"
-      ? null
-      : evaluateExerciseProgression({
-          name: e.name,
-          strength: r.strength,
-          pattern: r.pattern,
-          repsMin: e.reps_min,
-          repsMax: e.reps_max,
-          loadKg: e.load_kg,
-          historyInPlan,
-          phaseInfo: ctx.phaseInfo,
-          deloadPreset: ctx.deloadPreset,
-        })
-  // Costruisce la struttura della scheda usando il carico base o l'ultima seduta:
-  // ogni serie viene poi precompilata ESATTAMENTE con il carico effettivo della settimana scorsa (scalato se scarico attivo).
-  const baseLoad = e.load_kg ?? last?.sets[0]?.[1] ?? null
-  const planned = r.pattern === "cardio" ? [] : planSets({ ...e, name: e.name, pattern: r.pattern }, baseLoad, r.strength)
-  const types = planned.map((p) => p.type)
-  const deloadOpts = ctx.isDeload ? { preset: ctx.deloadPreset, name: e.name, pattern: r.pattern } : null
-  return {
-    key: newKey(),
-    code: r.code,
-    name: e.name,
-    primary: r.primary,
-    secondary: r.secondary,
-    cardio: r.pattern === "cardio",
-    strength: r.strength,
-    technique: e.technique,
-    notes: e.notes,
-    superset: e.superset_group,
-    rest: e.rest_seconds ?? (r.strength ? 150 : 90),
-    repsMin: e.reps_min,
-    repsMax: e.reps_max,
-    setSchemeLabel: formatSetScheme(e.set_scheme),
-    sets: planned.map((p, i) => ({
-      label: p.label,
-      target: p.target,
-      plannedReps: p.reps,
-      reps: "",
-      weight: prefillFromLast(last, types, i, p.weight, deloadOpts),
-      rpe: "",
-      done: false,
-      type: p.type,
-      rest: p.rest,
-    })),
-    minutes: r.pattern === "cardio" ? num(last?.durationMin ?? e.duration_min) : "",
-    progression,
-    last,
-    bestInPlan,
-    alternatives: Array.isArray(e.alternatives) ? (e.alternatives as unknown as ExerciseAlternative[]) : [],
-  }
-}
-
-function fromPicked(p: PickedExercise, ctx: Ctx): PExercise {
-  const r = resolveExercise(p.code, p.name, { muscle_primary: p.primary, muscles_secondary: p.secondary, pattern: p.pattern })
-  const scope = {
-    planId: ctx.planId,
-    planDayId: ctx.planDayId,
-    planDayIds: ctx.planDayIds,
-    beforeDate: ctx.date,
-    deloadPeriods: ctx.deloadPeriods,
-  }
-  const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
-  const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
-  const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
-  const progression =
-    p.pattern === "cardio"
-      ? null
-      : evaluateExerciseProgression({
-          name: p.name,
-          strength: r.strength,
-          pattern: p.pattern,
-          repsMin: null,
-          repsMax: null,
-          historyInPlan,
-          phaseInfo: ctx.phaseInfo,
-          deloadPreset: ctx.deloadPreset,
-        })
-  const count = Math.max(last?.sets.length ?? 3, 1)
-  return {
-    key: newKey(),
-    code: p.code,
-    name: p.name,
-    primary: p.primary,
-    secondary: p.secondary,
-    cardio: p.pattern === "cardio",
-    strength: r.strength,
-    technique: "straight",
-    notes: null,
-    superset: null,
-    rest: r.strength ? 150 : 90,
-    repsMin: null,
-    repsMax: null,
-    sets:
-      p.pattern === "cardio"
-        ? []
-        : Array.from({ length: count }, (_, i) => {
-            const rawKg = last?.sets[i]?.[1] ?? null
-            const weightKg = ctx.isDeload && isNum(rawKg) && rawKg > 0 ? deloadWeight(rawKg, ctx.deloadPreset, p.name, r.pattern) : rawKg
-            return {
-              label: `Serie ${i + 1}`,
-              target: "",
-              plannedReps: null,
-              reps: "",
-              weight: num(weightKg),
-              rpe: "",
-              done: false,
-              type: 0 as SetType,
-              rest: r.strength ? 150 : 90,
-            }
-          }),
-    minutes: "",
-    progression,
-    last,
-    bestInPlan,
-  }
-}
-
-function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
-  const scope = {
-    planId: w.plan_id ?? ctx.planId,
-    planDayId: w.plan_day_id,
-    planDayIds: ctx.planDayIds,
-    beforeDate: w.workout_date,
-    excludeWorkoutId: w.id,
-    deloadPeriods: ctx.deloadPeriods,
-  }
-  return w.exercises.map((e) => {
-    const r = resolveExercise(e.c, e.n)
-    const planEx = findPlanExercise(ctx.tree, w.plan_day_id, r.code)
-    const planned = planEx && r.pattern !== "cardio" ? planSets({ ...planEx, name: planEx.name, pattern: r.pattern }, planEx.load_kg, r.strength) : []
-    return {
-      key: newKey(),
-      code: e.c,
-      name: e.n,
-      primary: r.primary,
-      secondary: r.secondary,
-      cardio: r.pattern === "cardio",
-      strength: r.strength,
-      technique: planEx?.technique ?? ("straight" as Technique),
-      notes: planEx?.notes ?? null,
-      superset: planEx?.superset_group ?? null,
-      rest: planEx?.rest_seconds ?? (r.strength ? 150 : 90),
-      repsMin: planEx?.reps_min ?? null,
-      repsMax: planEx?.reps_max ?? null,
-      setSchemeLabel: formatSetScheme(planEx?.set_scheme),
-      sets: (e.s ?? []).map((s, i) => {
-        const ps = planned[i]
-        return {
-          label: ps?.label ?? (s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${i + 1}`),
-          target: ps?.target ?? "",
-          plannedReps: ps?.reps ?? null,
-          reps: num(s[0]),
-          weight: num(s[1]),
-          rpe: num(s[2]),
-          done: true,
-          type: s[3],
-          rest: ps?.rest ?? 90,
-        }
-      }),
-      minutes: num(e.m ?? null),
-      progression: null,
-      last: lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope),
-      bestInPlan: bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope),
-    }
-  })
-}
-
-/** "Ripeti sessione": stessi esercizi e serie, obiettivi presi dalla scheda se presente, carichi = ultima volta. */
-function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
-  const scope = {
-    planId: w.plan_id ?? ctx.planId,
-    planDayId: w.plan_day_id,
-    planDayIds: ctx.planDayIds,
-    beforeDate: ctx.date,
-    deloadPeriods: ctx.deloadPeriods,
-  }
-  return w.exercises.map((e) => {
-    const r = resolveExercise(e.c, e.n)
-    const planEx = findPlanExercise(ctx.tree, w.plan_day_id, r.code)
-    const planned = planEx && r.pattern !== "cardio" ? planSets({ ...planEx, name: planEx.name, pattern: r.pattern }, planEx.load_kg, r.strength) : []
-    const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
-    const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
-    const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
-    const progression =
-      r.pattern === "cardio"
-        ? null
-        : evaluateExerciseProgression({
-            name: e.n,
-            strength: r.strength,
-            pattern: r.pattern,
-            repsMin: planEx?.reps_min ?? null,
-            repsMax: planEx?.reps_max ?? null,
-            loadKg: planEx?.load_kg ?? null,
-            historyInPlan,
-            phaseInfo: ctx.phaseInfo,
-            deloadPreset: ctx.deloadPreset,
-          })
-    const rest = planEx?.rest_seconds ?? (r.strength ? 150 : 90)
-    let n = 0
-    return {
-      key: newKey(),
-      code: e.c,
-      name: e.n,
-      primary: r.primary,
-      secondary: r.secondary,
-      cardio: r.pattern === "cardio",
-      strength: r.strength,
-      technique: planEx?.technique ?? ("straight" as Technique),
-      notes: planEx?.notes ?? null,
-      superset: planEx?.superset_group ?? null,
-      rest,
-      repsMin: planEx?.reps_min ?? null,
-      repsMax: planEx?.reps_max ?? null,
-      setSchemeLabel: formatSetScheme(planEx?.set_scheme),
-      sets: (e.s ?? []).map((s, idx) => {
-        const ps = planned[idx]
-        const rawKg = s[1]
-        const weightKg =
-          ctx.isDeload && s[3] !== 1 && isNum(rawKg) && rawKg > 0 ? deloadWeight(rawKg, ctx.deloadPreset, e.n, r.pattern) : rawKg
-        return {
-          label: ps?.label ?? (s[3] === 1 ? "Riscaldamento" : s[3] === 2 ? "Drop" : s[3] === 3 ? "Rest-pause" : `Serie ${++n}`),
-          target: ps?.target ?? "",
-          plannedReps: ps?.reps ?? null,
-          reps: "",
-          weight: num(weightKg),
-          rpe: "",
-          done: false,
-          type: s[3],
-          rest: ps?.rest ?? (s[3] === 2 || s[3] === 3 ? 15 : s[3] === 1 ? 60 : rest),
-        }
-      }),
-      minutes: num(e.m ?? null),
-      progression,
-      last,
-      bestInPlan,
-    }
-  })
-}
-
-const TYPE_NAME: Record<SetType, "normal" | "warmup" | "drop" | "rest_pause" | "failure"> = { 0: "normal", 1: "warmup", 2: "drop", 3: "rest_pause", 4: "failure" }
-
-/* ------------------------------- Componente ------------------------------- */
-
-interface Result {
-  minutes: number | null
-  durationMin: number
-  sets: number
-  volume: number
-  prs: string[]
-  changes: Array<{ name: string; pct: number }>
-  /** salvata sul telefono, in attesa di rete */
-  queued: boolean
-  /** id della sessione salvata (per riaprirla in modifica) */
-  id: string
-  /** kcal stimate per Apple Fitness */
-  kcal: number | null
-  startedAtLabel: string
-  activityLabel: string
-  /** URL Comandi Rapidi iOS "Vitruvian Fitness" */
-  shortcutUrl: string
-  appleStatus: "idle" | "launched" | "synced"
-  isDeload: boolean
-}
+import { BestInPlanCard, CoachProgressionCard, LastTime } from "./player/player-cards"
+import { ConfirmSheet, ResultScreen } from "./player/player-dialogs"
+import { PlayerSetList } from "./player/player-set-list"
+import {
+  fmtKg,
+  fromPicked,
+  fromPlan,
+  fromWorkout,
+  num,
+  readDraft,
+  repeatWorkout,
+  TYPE_NAME,
+  type Ctx,
+  type Draft,
+  type PExercise,
+  type PSet,
+  type Result,
+} from "./player/player-types"
 
 export function WorkoutPlayer({
   userId,
@@ -1256,7 +835,10 @@ export function WorkoutPlayer({
                         <MuscleFigure primary={ex.primary} secondary={ex.secondary} figure={figure} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h2 className="text-base font-semibold leading-tight sm:text-lg"><Emoji e={exerciseEmoji(ex.code, ex.name, { muscle_primary: ex.primary, pattern: ex.cardio ? "cardio" : undefined })} className="mr-1" />{ex.name}</h2>
+                        <h2 className="text-base font-semibold leading-tight sm:text-lg">
+                          <Emoji e={exerciseEmoji(ex.code, ex.name, { muscle_primary: ex.primary, pattern: ex.cardio ? "cardio" : undefined })} className="mr-1" />
+                          {ex.name}
+                        </h2>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {ex.primary ? MUSCLES[ex.primary] : ex.cardio ? "Cardio" : "Esercizio personale"}
                           {ex.secondary.length > 0 && ` · ${ex.secondary.map((m) => MUSCLES[m].toLowerCase()).join(", ")}`}
@@ -1370,7 +952,7 @@ export function WorkoutPlayer({
                       />
                     )}
 
-                    {/* 3. Consiglio Coach fase-consapevole & rilevamento stallo */}
+                    {/* 3. Consiglio del Coach fase-consapevole & rilevamento stallo */}
                     {ex.progression && (
                       <CoachProgressionCard
                         progression={ex.progression}
@@ -1390,221 +972,30 @@ export function WorkoutPlayer({
                         {(ex.last?.durationMin ?? ex.last?.sets[0]?.[0]) ? <span className="text-xs text-muted-foreground">ultima volta {ex.last?.durationMin ?? ex.last?.sets[0]?.[0]} min</span> : null}
                       </label>
                     ) : (
-                      <div>
-                        <div className={cn("grid items-center gap-1.5 px-1 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground", gridCols)}>
-                          <span className="text-center">#</span>
-                          <span className="truncate">{showRpe ? "Prec." : "Precedente"}</span>
-                          <span className="text-center">kg</span>
-                          <span className="text-center">rip.</span>
-                          {showRpe && <span className="text-center">RPE</span>}
-                          <span className="sr-only">Fatto</span>
-                        </div>
-                        <div className="space-y-1.5">
-                          {ex.sets.map((s, i) => {
-                            const prev = previousSet(ex.last, types, i)
-                            const active = i === activeSet
-                            const repsPh = suggestedRepsPlaceholder(s, prev)
-                            const parsedKg = parseDecimal(s.weight)
-                            const parsedReps = parseDecimal(s.reps)
-                            const setEst = s.done && s.type !== 1 && isNum(parsedKg) && parsedKg > 0 && isNum(parsedReps) && parsedReps > 0 ? e1rm(parsedKg, parsedReps) : null
-                            const isLivePr =
-                              !draft.isDeload &&
-                              s.done &&
-                              s.type !== 1 &&
-                              ex.bestInPlan &&
-                              ((ex.bestInPlan.kind === "load" && isNum(ex.bestInPlan.e1rm) && isNum(setEst) && setEst > ex.bestInPlan.e1rm + 0.01) ||
-                                (ex.bestInPlan.kind === "reps" && isNum(ex.bestInPlan.reps) && isNum(parsedReps) && parsedReps > ex.bestInPlan.reps))
-                            return (
-                              <div
-                                key={i}
-                                className={cn(
-                                  "grid items-center gap-1.5 rounded-xl p-1 transition-colors",
-                                  gridCols,
-                                  s.done ? "bg-gain/[0.08]" : active ? "bg-neon/[0.06] ring-1 ring-inset ring-neon/25" : "",
-                                )}
-                              >
-                                <span
-                                  title={s.label}
-                                  className={cn(
-                                    "relative grid size-7 place-items-center justify-self-center rounded-lg text-[11px] font-semibold tabular",
-                                    s.type === 1 ? "bg-warn/15 text-warn" : s.type >= 2 && s.type <= 3 ? "bg-bia/15 text-bia" : s.type === 4 ? "bg-danger/15 text-danger" : "bg-accent/60",
-                                  )}
-                                >
-                                  {SET_BADGE[s.type] ?? workingIndex(ex.sets, i)}
-                                  {isLivePr && (
-                                    <span className="absolute -right-1.5 -top-1.5 rounded bg-warn px-1 text-[8px] font-bold leading-tight text-background" title="Record personale in questa serie!">
-                                      PR
-                                    </span>
-                                  )}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={!prev || s.done}
-                                  onClick={() => prev && updateSet(ex.key, i, { weight: isNum(prev[1]) ? num(prev[1]) : s.weight, reps: prev[0] ? String(prev[0]) : s.reps })}
-                                  className="min-w-0 rounded-lg px-1 py-0.5 text-left transition-colors enabled:hover:bg-accent/60 enabled:active:bg-accent"
-                                  aria-label={prev ? `Copia la serie precedente: ${fmtSet(prev)}` : "Nessun dato precedente"}
-                                >
-                                  <span className={cn("block truncate text-sm tabular", prev ? "text-foreground/80" : "text-muted-foreground/50")}>{prev ? fmtSet(prev) : "—"}</span>
-                                  {s.target && <span className="block truncate text-[10px] text-muted-foreground">obiettivo {s.target}</span>}
-                                </button>
-                                <Input
-                                  aria-label={`${s.label}: carico`}
-                                  inputMode="decimal"
-                                  placeholder={prev?.[1] ? num(prev[1]) : "0"}
-                                  value={s.weight}
-                                  onFocus={(e) => e.currentTarget.select()}
-                                  onChange={(e) => updateSet(ex.key, i, { weight: e.target.value })}
-                                  className="h-11 rounded-xl px-1 text-center text-base font-medium tabular"
-                                />
-                                <Input
-                                  aria-label={`${s.label}: ripetizioni`}
-                                  inputMode="numeric"
-                                  placeholder={repsPh}
-                                  value={s.reps}
-                                  onFocus={(e) => e.currentTarget.select()}
-                                  onChange={(e) => updateSet(ex.key, i, { reps: e.target.value.replace(/[^\d]/g, "") })}
-                                  className={cn("h-11 rounded-xl px-1 text-center text-base font-medium tabular", repsPh.length >= 4 && "placeholder:text-xs")}
-                                />
-                                {showRpe && <Input aria-label={`${s.label}: RPE`} inputMode="decimal" placeholder="–" value={s.rpe} onFocus={(e) => e.currentTarget.select()} onChange={(e) => updateSet(ex.key, i, { rpe: e.target.value })} className="h-11 rounded-xl px-1 text-center tabular" />}
-                                <button
-                                  type="button"
-                                  aria-pressed={s.done}
-                                  aria-label={`${s.label} completata`}
-                                  onClick={() => toggleSet(ex, i)}
-                                  className={cn("grid h-11 place-items-center rounded-xl ring-1 ring-inset transition-all active:scale-95", s.done ? "bg-gain text-background ring-gain" : active ? "ring-neon/50 text-neon" : "ring-border hover:ring-neon/40")}
-                                >
-                                  {s.done ? <Check className="animate-pop size-5" strokeWidth={3} /> : <Check className="size-4 opacity-30" />}
-                                </button>
-                              </div>
-                            )
-                          })}
-                        </div>
-                        {(() => {
-                          const doneWorking = ex.sets.filter((s) => s.done && s.type !== 1)
-                          const exVol = doneWorking.reduce((acc, s) => acc + (parseDecimal(s.weight) ?? 0) * (parseDecimal(s.reps) ?? 0), 0)
-                          const firstEdited = ex.technique === "straight" ? ex.sets.find((s) => s.type === 0 && (parseDecimal(s.weight) ?? 0) > 0) : null
-                          const hasDiffRemaining =
-                            firstEdited &&
-                            ex.sets.some((s) => !s.done && s.type === 0 && s.weight !== firstEdited.weight)
-                          if (doneWorking.length === 0 && !hasDiffRemaining) return null
-                          return (
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
-                              {doneWorking.length > 0 ? (
-                                <span className="tabular">
-                                  Completate {doneWorking.length}/{ex.sets.filter((s) => s.type !== 1).length}
-                                  {exVol > 0 ? ` · Volume ${formatNumber(exVol, 0)} kg` : ""}
-                                </span>
-                              ) : (
-                                <span />
-                              )}
-                              {hasDiffRemaining && firstEdited && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateEx(ex.key, (x) => ({
-                                      ...x,
-                                      sets: x.sets.map((s) => (s.done || s.type !== 0 ? s : { ...s, weight: firstEdited.weight })),
-                                    }))
-                                    playSound("tap")
-                                  }}
-                                  className="font-medium text-neon hover:underline"
-                                >
-                                  Applica {firstEdited.weight} kg alle altre
-                                </button>
-                              )}
-                            </div>
-                          )
-                        })()}
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="rounded-lg text-xs"
-                            onClick={() =>
-                              updateEx(ex.key, (x) => {
-                                const last = x.sets[x.sets.length - 1]
-                                return {
-                                  ...x,
-                                  sets: [
-                                    ...x.sets,
-                                    {
-                                      label: `Serie ${x.sets.filter((y) => y.type === 0).length + 1}`,
-                                      target: last?.target ?? "",
-                                      plannedReps: last?.plannedReps ?? null,
-                                      reps: "",
-                                      weight: last?.weight ?? "",
-                                      rpe: "",
-                                      done: false,
-                                      type: 0,
-                                      rest: x.rest,
-                                    },
-                                  ],
-                                }
-                              })
-                            }
-                          >
-                            <Plus className="size-3.5" /> Serie
-                          </Button>
-                          {ex.sets.length > 0 && (
-                            <Button variant="ghost" size="sm" className="rounded-lg text-xs text-muted-foreground" onClick={() => updateEx(ex.key, (x) => ({ ...x, sets: x.sets.slice(0, -1) }))}>
-                              <Minus className="size-3.5" /> Togli
-                            </Button>
-                          )}
-                          {!ex.sets.some((s) => s.type === 1) && ex.strength && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="rounded-lg text-xs text-warn"
-                              onClick={() =>
-                                updateEx(ex.key, (x) => ({
-                                  ...x,
-                                  sets: [...warmupSets(parseDecimal(x.sets.find((y) => y.type === 0)?.weight ?? "") ?? null, true).map((w) => ({ label: w.label, target: w.target, reps: "", weight: num(w.weight), rpe: "", done: false, type: w.type, rest: w.rest })), ...x.sets],
-                                }))
-                              }
-                            >
-                              <Flame className="size-3.5" /> Riscaldamento
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-pressed={showRpe}
-                            className={cn("rounded-lg text-xs", showRpe ? "text-neon" : "text-muted-foreground")}
-                            onClick={() => update((d) => ({ ...d, showRpe: !d.showRpe }))}
-                            title="Mostra o nascondi la colonna RPE (fatica percepita 1–10)"
-                          >
-                            RPE
-                          </Button>
-                          {!ex.sets.some((x) => x.done) && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="ml-auto rounded-lg text-xs text-muted-foreground"
-                              title="Macchina occupata? Scegli un esercizio per lo stesso muscolo"
-                              onClick={() => {
-                                setReplacing({ key: ex.key, muscle: ex.primary })
-                                setPicker(true)
-                              }}
-                            >
-                              <Repeat2 className="size-3.5" /> Cambia
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn("rounded-lg text-xs text-muted-foreground", ex.sets.some((x) => x.done) && "ml-auto")}
-                            onClick={() => update((d) => ({ ...d, exercises: d.exercises.filter((e) => e.key !== ex.key), current: Math.max(0, Math.min(d.current, d.exercises.length - 2)) }))}
-                          >
-                            <Trash2 className="size-3.5" /> Rimuovi
-                          </Button>
-                        </div>
-                        {plates && plates.plates.length > 0 && (
-                          <p className="mt-3 rounded-xl bg-accent/40 p-2.5 text-xs">
-                            <span className="font-medium">Dischi per lato</span> (bilanciere 20 kg): {plates.plates.map((p) => formatNumber(p, p % 1 ? 2 : 0)).join(" + ")}
-                            {plates.remainder > 0 && <span className="text-muted-foreground"> · restano {formatNumber(plates.remainder, 2)} kg</span>}
-                          </p>
-                        )}
-                      </div>
+                      <PlayerSetList
+                        ex={ex}
+                        isDeload={Boolean(draft.isDeload)}
+                        showRpe={showRpe}
+                        gridCols={gridCols}
+                        types={types}
+                        activeSet={activeSet}
+                        plates={plates}
+                        onUpdateEx={updateEx}
+                        onUpdateSet={updateSet}
+                        onToggleSet={toggleSet}
+                        onToggleRpe={() => update((d) => ({ ...d, showRpe: !d.showRpe }))}
+                        onReplace={(key, muscle) => {
+                          setReplacing({ key, muscle })
+                          setPicker(true)
+                        }}
+                        onRemove={(key) =>
+                          update((d) => ({
+                            ...d,
+                            exercises: d.exercises.filter((e) => e.key !== key),
+                            current: Math.max(0, Math.min(d.current, d.exercises.length - 2)),
+                          }))
+                        }
+                      />
                     )}
 
                     {draft.current === draft.exercises.length - 1 && (
@@ -1683,443 +1074,5 @@ export function WorkoutPlayer({
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
-  )
-}
-
-function ResultScreen({
-  result,
-  autoLaunch,
-  onToggleAutoLaunch,
-  onLaunchApple,
-  onConfirmAppleSynced,
-  onClose,
-  onEdit,
-}: {
-  result: Result
-  autoLaunch: boolean
-  onToggleAutoLaunch: (v: boolean) => void
-  onLaunchApple: () => void
-  onConfirmAppleSynced: () => void
-  onClose: () => void
-  onEdit: () => void
-}) {
-  const router = useRouter()
-  const [copiedManual, setCopiedManual] = useState(false)
-  const manualText = `${result.activityLabel} · Inizio ${result.startedAtLabel} · Durata ${result.durationMin} min · ~${result.kcal ?? 0} kcal`
-
-  return (
-    <div className="flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:p-6">
-      <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-4 text-center sm:gap-5">
-      <div className={cn("relative grid size-20 place-items-center rounded-full ring-1 sm:size-24", result.isDeload ? "bg-bia/10 ring-bia/30" : "bg-gain/10 ring-gain/30")}>
-        <span className={cn("animate-ring-burst absolute inset-0 rounded-full ring-2", result.isDeload ? "ring-bia" : "ring-gain")} aria-hidden />
-        {result.isDeload ? <BatteryCharging className="size-9 text-bia sm:size-10" /> : result.prs.length ? <Trophy className="size-9 text-warn sm:size-10" /> : <Check className="size-9 text-gain sm:size-10" />}
-      </div>
-      <h2 className="text-2xl font-semibold">
-        {result.isDeload ? "Sessione di scarico salvata" : result.prs.length ? "Nuovo record!" : "Allenamento salvato"}
-      </h2>
-      {result.isDeload && (
-        <p className="flex max-w-sm items-center gap-2 rounded-xl bg-bia/10 px-3.5 py-2 text-xs text-bia ring-1 ring-inset ring-bia/25">
-          <ShieldCheck className="size-4 shrink-0" />
-          Progressi, carichi base e record restano protetti — nessuna penalità sui trend.
-        </p>
-      )}
-      <dl className="grid w-full max-w-sm grid-cols-3 gap-2">
-        {[
-          { label: "serie", value: String(result.sets) },
-          { label: "sollevate", value: result.volume > 0 ? `${formatNumber(result.volume / 1000, result.volume >= 10_000 ? 1 : 2)} t` : "—" },
-          { label: "durata", value: result.minutes ? `${result.minutes}′` : "—" },
-        ].map((x) => (
-          <div key={x.label} className="flex flex-col-reverse rounded-2xl bg-accent/40 px-2 py-3">
-            <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{x.label}</dt>
-            <dd className="font-display text-xl font-semibold tabular">{x.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {result.kcal && (
-        <p className="text-xs text-muted-foreground">
-          Dispendio stimato: <strong className="text-foreground tabular">~{result.kcal} kcal</strong>
-        </p>
-      )}
-      {!result.queued && (
-        <div className="w-full max-w-sm space-y-2.5 rounded-2xl border border-danger/25 bg-danger/[0.05] p-3.5 text-left">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <HeartPulse className="size-4 text-danger" />
-              <span>Apple Salute / Fitness</span>
-            </div>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 text-[11px] font-medium",
-                result.appleStatus === "synced" ? "text-gain" : result.appleStatus === "launched" ? "text-neon" : "text-muted-foreground",
-              )}
-            >
-              {result.appleStatus === "synced" && <CheckCircle2 className="size-3.5" />}
-              {result.appleStatus === "synced" ? "Salvato" : result.appleStatus === "launched" ? "Aperto su iPhone" : "Pronto (1 tap)"}
-            </span>
-          </div>
-
-          <p className="text-[11px] text-muted-foreground tabular">
-            {result.activityLabel} · {result.durationMin} min · ~{result.kcal ?? 0} kcal · inizio {result.startedAtLabel.slice(11)}
-          </p>
-
-          {result.appleStatus === "launched" ? (
-            <div className="grid grid-cols-[1fr_auto] gap-2">
-              <Button size="sm" className="h-10 rounded-xl" onClick={onConfirmAppleSynced}>
-                <CheckCircle2 className="size-3.5" /> Conferma salvato in Salute
-              </Button>
-              <Button asChild variant="outline" size="sm" className="h-10 rounded-xl">
-                <a href={result.shortcutUrl} onClick={onLaunchApple}>
-                  Riprova
-                </a>
-              </Button>
-            </div>
-          ) : (
-            <Button asChild variant="outline" size="sm" className="h-10 w-full rounded-xl">
-              <a href={result.shortcutUrl} onClick={onLaunchApple}>
-                <HeartPulse className="size-3.5 text-danger" />
-                {result.appleStatus === "synced" ? "Reinvia ad Apple Salute" : "Salva in Apple Salute (1 tap)"}
-              </a>
-            </Button>
-          )}
-
-          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={autoLaunch}
-                onChange={(e) => onToggleAutoLaunch(e.target.checked)}
-                className="size-4 accent-[var(--neon)]"
-              />
-              <span>Apri in automatico su iPhone</span>
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                onClose()
-                setTimeout(() => router.push("/settings#salute"), 60)
-              }}
-              className="shrink-0 font-medium text-neon hover:underline"
-            >
-              Guida in 2 min →
-            </button>
-          </div>
-
-          <details className="border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium text-foreground/85 [&::-webkit-details-marker]:hidden">
-              <span>Oppure inserisci a mano in Salute</span>
-              <ChevronDown className="size-3.5" />
-            </summary>
-            <div className="mt-2 space-y-1.5 rounded-xl bg-background/60 p-2.5">
-              <p>Attività: <strong className="text-foreground">{result.activityLabel}</strong></p>
-              <p>Inizio: <strong className="text-foreground tabular">{result.startedAtLabel}</strong></p>
-              <p>Durata: <strong className="text-foreground tabular">{result.durationMin} minuti</strong></p>
-              <p>Calorie attive: <strong className="text-foreground tabular">~{result.kcal ?? 0} kcal</strong></p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 w-full justify-center rounded-lg text-xs"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(manualText)
-                    setCopiedManual(true)
-                    setTimeout(() => setCopiedManual(false), 1500)
-                  } catch {
-                    toast.error("Copia non riuscita")
-                  }
-                }}
-              >
-                {copiedManual ? <Check className="size-3.5 text-gain" /> : <Copy className="size-3.5" />}
-                {copiedManual ? "Copiato" : "Copia riepilogo"}
-              </Button>
-            </div>
-          </details>
-        </div>
-      )}
-      {result.queued && (
-        <p className="flex max-w-sm items-start gap-2 rounded-xl bg-bia/10 px-4 py-2.5 text-left text-sm text-bia ring-1 ring-inset ring-bia/25">
-          <CloudOff className="mt-0.5 size-4 shrink-0" />
-          Sei offline: la sessione è al sicuro sul telefono e verrà sincronizzata da sola appena torna la connessione.
-        </p>
-      )}
-      {result.prs.length > 0 && (
-        <p className="rounded-xl bg-warn/10 px-4 py-2 text-sm text-warn ring-1 ring-inset ring-warn/25">
-          Nuovo record: <strong>{result.prs.join(", ")}</strong>
-        </p>
-      )}
-      {result.changes.length > 0 && (
-        <ul className="w-full max-w-sm space-y-1.5 text-left text-sm">
-          <li className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Rispetto all&apos;ultima volta</li>
-          {result.changes.map((c) => (
-            <li key={c.name} className="flex items-center justify-between gap-3 rounded-xl bg-accent/40 px-3 py-2">
-              <span className="truncate">{c.name}</span>
-              <span className={cn("flex items-center gap-1 tabular", c.pct > 0.5 ? "text-gain" : c.pct < -0.5 ? "text-danger" : "text-muted-foreground")}>
-                {c.pct > 0.5 ? <ArrowUp className="size-3.5" /> : c.pct < -0.5 ? <ArrowDown className="size-3.5" /> : null}
-                {formatSigned(c.pct, 1)}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="w-full max-w-sm space-y-2">
-        <Button className="h-12 w-full rounded-xl" onClick={onClose}>
-          Chiudi
-        </Button>
-        {!result.queued && (
-          <Button variant="ghost" className="w-full rounded-xl text-muted-foreground" onClick={onEdit}>
-            <Pencil className="size-4" /> Hai sbagliato qualcosa? Modifica la sessione
-          </Button>
-        )}
-      </div>
-      </div>
-    </div>
-  )
-}
-
-/** Conferma in basso: concludere l'allenamento, oppure metterlo in pausa / annullarlo. */
-function ConfirmSheet({
-  kind,
-  done,
-  total,
-  onCancel,
-  onFinish,
-  onPause,
-  onDiscard,
-}: {
-  kind: "finish" | "close"
-  done: number
-  total: number
-  onCancel: () => void
-  onFinish: () => void
-  onPause: () => void
-  onDiscard: () => void
-}) {
-  const [discard, setDiscard] = useState(false)
-  return (
-    <div className="absolute inset-0 z-10 flex items-end bg-background/70 backdrop-blur-sm sm:items-center sm:justify-center" onClick={onCancel}>
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-sheet-title"
-        onClick={(e) => e.stopPropagation()}
-        className="animate-sheet-up w-full space-y-3 rounded-t-3xl border-t bg-popover p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-2xl sm:max-w-sm sm:rounded-3xl sm:border"
-      >
-        {kind === "finish" ? (
-          <>
-            <h2 id="confirm-sheet-title" className="text-lg font-semibold">
-              🏁 Concludere l&apos;allenamento?
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Hai completato <strong className="text-foreground">{done}</strong> serie su {total}.
-              {done > 0 && done < total && " Verranno salvate solo le serie spuntate."}
-            </p>
-            <Button className="h-12 w-full rounded-xl" onClick={onFinish}>
-              <Check className="size-4" /> Salva e termina
-            </Button>
-            <Button variant="outline" className="h-12 w-full rounded-xl" onClick={onCancel} autoFocus>
-              Continua ad allenarmi
-            </Button>
-          </>
-        ) : (
-          <>
-            <h2 id="confirm-sheet-title" className="text-lg font-semibold">
-              Uscire dall&apos;allenamento?
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {done > 0 ? `Hai già ${done} serie registrate.` : "Non hai ancora registrato serie."}
-            </p>
-            <Button className="h-12 w-full rounded-xl" onClick={onCancel} autoFocus>
-              Torna all&apos;allenamento
-            </Button>
-            <Button variant="outline" className="h-12 w-full rounded-xl" onClick={onPause}>
-              <Pause className="size-4" /> Metti in pausa (riprendi dopo)
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("h-12 w-full rounded-xl text-danger hover:bg-danger/10 hover:text-danger", discard && "bg-danger/10")}
-              onClick={() => (discard ? onDiscard() : setDiscard(true))}
-            >
-              <Trash2 className="size-4" /> {discard ? "Sicuro? Tocca per eliminare tutto" : "Annulla allenamento"}
-            </Button>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
-
-/** 1. "Ultima volta": data e carico reale serie per serie; un tocco copia tutto. */
-function LastTime({ last, onCopy }: { last: LastPerformance; onCopy: () => void }) {
-  const all = [...(last.warmups ?? []), ...last.sets]
-  return (
-    <div className="surface-inset rounded-xl p-2.5 sm:p-3">
-      <div className="flex items-center gap-2">
-        <History className="size-4 shrink-0 text-neon" />
-        <p className="min-w-0 flex-1 text-xs">
-          <span className="font-semibold">Ultima volta{last.fromSamePlan ? " (questa scheda)" : ""}</span>
-          <span className="text-muted-foreground"> · {relativeDay(last.date)}</span>
-        </p>
-        <button type="button" onClick={onCopy} className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-neon/10 px-2.5 text-[11px] font-medium text-neon transition-transform hover:bg-neon/15 active:scale-95">
-          <Copy className="size-3.5" /> Usa questi
-        </button>
-      </div>
-      <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
-        {all.map((s, i) => (
-          <span
-            key={i}
-            className={cn(
-              "shrink-0 rounded-lg px-2 py-1 text-xs font-medium tabular ring-1 ring-inset sm:text-sm",
-              s[3] === 1 ? "text-warn/90 ring-warn/25" : s[3] === 2 || s[3] === 3 ? "text-bia ring-bia/25" : "bg-background/40 ring-border",
-            )}
-          >
-            {fmtSet(s)}
-            {isNum(s[2]) && <span className="ml-1 text-[10px] text-muted-foreground">@{formatNumber(s[2], s[2] % 1 ? 1 : 0)}</span>}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** 2. Serie migliore esatta collegata ESCLUSIVAMENTE alla scheda attiva, con copia 1-tap e replica completa. */
-function BestInPlanCard({
-  best,
-  scoped,
-  onCopyBestSet,
-  onCopyBestSession,
-}: {
-  best: BestSetInPlan
-  scoped: boolean
-  onCopyBestSet: (weight: number | null, reps: number | null) => void
-  onCopyBestSession: () => void
-}) {
-  const headline =
-    best.kind === "load" && isNum(best.weight) && isNum(best.reps)
-      ? `${best.setNumber ? `Serie ${best.setNumber} · ` : ""}${fmtKg(best.weight)} kg × ${best.reps} rip.${isNum(best.rpe) ? ` @${formatNumber(best.rpe, best.rpe % 1 ? 1 : 0)}` : ""}`
-      : best.kind === "reps" && isNum(best.reps)
-        ? `${best.setNumber ? `Serie ${best.setNumber} · ` : ""}${best.reps} rip.`
-        : isNum(best.durationMin)
-          ? `${best.durationMin} min`
-          : null
-  if (!headline) return null
-  const sessionSets = best.sessionSets ?? []
-  return (
-    <div className="rounded-xl border border-warn/25 bg-warn/[0.06] p-2.5 text-xs sm:p-3">
-      <div className="flex items-center gap-2">
-        <Trophy className="size-4 shrink-0 text-warn" />
-        <p className="min-w-0 flex-1">
-          <span className="font-semibold">Serie migliore{scoped ? " (questa scheda)" : ""}</span>
-          <span className="text-muted-foreground"> · {relativeDay(best.date)}</span>
-        </p>
-        {best.kind !== "duration" && (
-          <button
-            type="button"
-            onClick={onCopyBestSession}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-warn/15 px-2.5 text-[11px] font-medium text-warn transition-transform hover:bg-warn/25 active:scale-95"
-            title={sessionSets.length > 1 ? "Replica tutte le serie della sessione migliore" : "Copia peso e ripetizioni nella serie attiva"}
-          >
-            <Copy className="size-3.5" /> Replica
-          </button>
-        )}
-      </div>
-      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => best.kind !== "duration" && onCopyBestSet(best.weight, best.reps)}
-          disabled={best.kind === "duration"}
-          className="text-left text-sm font-semibold text-foreground tabular hover:text-warn disabled:cursor-default disabled:hover:text-foreground"
-          title={best.kind !== "duration" ? "Tocca per copiare questa serie nella serie attiva" : undefined}
-        >
-          {headline}
-        </button>
-        {best.kind === "load" && isNum(best.e1rm) && (
-          <span className="text-[11px] text-muted-foreground tabular">1RM st. {fmtKg(best.e1rm)} kg</span>
-        )}
-      </div>
-      {sessionSets.length > 1 && (
-        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
-          {sessionSets.map((s, idx) => {
-            const isWin = best.setNumber === idx + 1
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => onCopyBestSet(s[1], s[0])}
-                title="Tocca per copiare questa serie nella serie attiva"
-                className={cn(
-                  "shrink-0 rounded-lg px-2 py-1 text-xs font-medium tabular ring-1 ring-inset transition-all active:scale-95",
-                  isWin
-                    ? "bg-warn/15 text-foreground ring-warn/50 hover:bg-warn/25"
-                    : "bg-background/40 text-muted-foreground ring-border hover:text-foreground hover:ring-warn/40",
-                )}
-              >
-                {isWin ? "★ " : ""}S{idx + 1} {fmtSet(s)}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** 3. Consiglio del Coach: fase rilevata + stato di stallo/progressione + applica carico. */
-function CoachProgressionCard({
-  progression,
-  phaseInfo,
-  onApply,
-}: {
-  progression: ExerciseProgressionAdvice
-  phaseInfo: TrainingPhaseInfo
-  onApply?: () => void
-}) {
-  const tone =
-    progression.status === "ready_to_increase" || progression.status === "progressing"
-      ? "bg-gain/[0.07] ring-gain/25"
-      : progression.status === "stall_fatigue" || progression.status === "deload_needed"
-        ? "bg-warn/[0.08] ring-warn/30"
-        : progression.status === "stall_plateau"
-          ? "bg-bia/[0.08] ring-bia/30"
-          : "bg-neon/[0.05] ring-neon/20"
-  const Icon =
-    progression.status === "ready_to_increase"
-      ? ArrowUp
-      : progression.status === "stall_fatigue" || progression.status === "deload_needed"
-        ? ArrowDown
-        : Flame
-  const iconCls =
-    progression.status === "ready_to_increase" || progression.status === "progressing"
-      ? "text-gain"
-      : progression.status === "stall_fatigue" || progression.status === "deload_needed"
-        ? "text-warn"
-        : progression.status === "stall_plateau"
-          ? "text-bia"
-          : "text-neon"
-
-  return (
-    <div className={cn("space-y-1.5 rounded-xl p-2.5 text-xs ring-1 ring-inset sm:space-y-2 sm:p-3", tone)}>
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5">
-          <Icon className={cn("size-3.5 shrink-0", iconCls)} />
-          <span className="font-semibold">{progression.statusLabel}</span>
-        </div>
-        <span className="rounded-full bg-background/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-inset ring-border/70">
-          Fase: {phaseInfo.label}
-        </span>
-      </div>
-      <p className="leading-relaxed text-foreground/90">{progression.reason}</p>
-      {onApply && (
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={onApply}
-            className="inline-flex h-7 items-center gap-1 rounded-lg bg-background/70 px-2.5 text-[11px] font-medium text-neon ring-1 ring-inset ring-neon/30 transition-transform hover:bg-neon/10 active:scale-95"
-          >
-            {progression.actionLabel}
-          </button>
-        </div>
-      )}
-    </div>
   )
 }

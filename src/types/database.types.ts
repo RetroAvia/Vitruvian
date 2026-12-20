@@ -1669,6 +1669,210 @@ export type Database = {
         }
         Relationships: []
       }
+      mental_daily_logs: {
+        Row: {
+          user_id: string
+          log_date: string
+          mood_score: number | null
+          anxiety_score: number | null
+          rumination_score: number | null
+          mental_clarity: number | null
+          energy_score: number | null
+          stress_score: number | null
+          social_battery: number | null
+          caffeine_mg: number | null
+          dominant_state: string
+          triggers: string[]
+          gratitude_or_win: string | null
+          evening_unload: string | null
+          source_app: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id?: string
+          log_date?: string
+          mood_score?: number | null
+          anxiety_score?: number | null
+          rumination_score?: number | null
+          mental_clarity?: number | null
+          energy_score?: number | null
+          stress_score?: number | null
+          social_battery?: number | null
+          caffeine_mg?: number | null
+          dominant_state?: string
+          triggers?: string[]
+          gratitude_or_win?: string | null
+          evening_unload?: string | null
+          source_app?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          log_date?: string
+          mood_score?: number | null
+          anxiety_score?: number | null
+          rumination_score?: number | null
+          mental_clarity?: number | null
+          energy_score?: number | null
+          stress_score?: number | null
+          social_battery?: number | null
+          caffeine_mg?: number | null
+          dominant_state?: string
+          triggers?: string[]
+          gratitude_or_win?: string | null
+          evening_unload?: string | null
+          source_app?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      thought_journal_entries: {
+        Row: {
+          id: string
+          user_id: string
+          external_id: string | null
+          thought_text: string
+          category: string
+          distortion_tag: string | null
+          intensity_before: number | null
+          evidence_for: string | null
+          evidence_against: string | null
+          balanced_reframe: string | null
+          next_micro_action: string | null
+          intensity_after: number | null
+          status: string
+          source_app: string
+          linked_context: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          external_id?: string | null
+          thought_text: string
+          category?: string
+          distortion_tag?: string | null
+          intensity_before?: number | null
+          evidence_for?: string | null
+          evidence_against?: string | null
+          balanced_reframe?: string | null
+          next_micro_action?: string | null
+          intensity_after?: number | null
+          status?: string
+          source_app?: string
+          linked_context?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          external_id?: string | null
+          thought_text?: string
+          category?: string
+          distortion_tag?: string | null
+          intensity_before?: number | null
+          evidence_for?: string | null
+          evidence_against?: string | null
+          balanced_reframe?: string | null
+          next_micro_action?: string | null
+          intensity_after?: number | null
+          status?: string
+          source_app?: string
+          linked_context?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      mind_regulation_sessions: {
+        Row: {
+          id: string
+          user_id: string
+          protocol: string
+          duration_sec: number
+          anxiety_before: number | null
+          anxiety_after: number | null
+          notes: string | null
+          source_app: string
+          completed_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          protocol: string
+          duration_sec: number
+          anxiety_before?: number | null
+          anxiety_after?: number | null
+          notes?: string | null
+          source_app?: string
+          completed_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          protocol?: string
+          duration_sec?: number
+          anxiety_before?: number | null
+          anxiety_after?: number | null
+          notes?: string | null
+          source_app?: string
+          completed_at?: string
+        }
+        Relationships: []
+      }
+      cognitive_daily_load: {
+        Row: {
+          user_id: string
+          day: string
+          study_minutes: number
+          study_sessions: number
+          study_target_minutes: number | null
+          next_exam_label: string | null
+          next_exam_days: number | null
+          exam_pressure_index: number | null
+          post_study_state: string | null
+          recovery_day_active: boolean
+          rumination_events: number
+          source_app: string
+          updated_at: string
+        }
+        Insert: {
+          user_id?: string
+          day: string
+          study_minutes?: number
+          study_sessions?: number
+          study_target_minutes?: number | null
+          next_exam_label?: string | null
+          next_exam_days?: number | null
+          exam_pressure_index?: number | null
+          post_study_state?: string | null
+          recovery_day_active?: boolean
+          rumination_events?: number
+          source_app?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          day?: string
+          study_minutes?: number
+          study_sessions?: number
+          study_target_minutes?: number | null
+          next_exam_label?: string | null
+          next_exam_days?: number | null
+          exam_pressure_index?: number | null
+          post_study_state?: string | null
+          recovery_day_active?: boolean
+          rumination_events?: number
+          source_app?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       v_checkups: {
@@ -1775,7 +1979,7 @@ export type Database = {
         Returns: undefined
       }
       generate_health_token: {
-        Args: { p_label?: string | null }
+        Args: Record<PropertyKey, never>
         Returns: string
       }
       pull_unsynced_workouts: {

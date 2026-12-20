@@ -78,12 +78,20 @@ export async function POST(request: Request) {
 
   // dopo la risposta: attesa fino alla fine del recupero, poi l'avviso (preferisce service_role, fallback su client autenticato)
   after(async () => {
-    const wait = Math.max(0, at - Date.now())
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
-    const serverClient = createAdminClient() ?? supabase
-    const { data: valid, error } = await serverClient.rpc("consume_rest_timer", { p_id: timerId })
-    if (error || !valid) return
     try {
+      const wait = Math.max(0, at - Date.now())
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+      const admin = createAdminClient()
+      if (!admin && delay > 120_000) {
+        console.warn("[push] SUPABASE_SERVICE_ROLE_KEY assente: JWT utente potrebbe essere scaduto dopo lunga attesa")
+      }
+      const serverClient = admin ?? supabase
+      const { data: valid, error } = await serverClient.rpc("consume_rest_timer", { p_id: timerId })
+      if (error) {
+        console.warn(`[push] consume_rest_timer fallito (${error.code ?? "unknown"}): ${error.message}`)
+        return
+      }
+      if (!valid) return
       const status = await sendPush(sub, message, keys, 120)
       if (status === 404 || status === 410) await serverClient.rpc("drop_push_subscription", { p_endpoint: sub.endpoint })
       else if (status >= 400) console.warn(`[push] invio rifiutato dal servizio push: ${status}`)

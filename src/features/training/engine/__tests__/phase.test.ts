@@ -167,4 +167,22 @@ describe("motore stallo fase-consapevole", () => {
     expect(roundLoadForEquipment(7.3, "Alzate laterali")).toBe(7)
     expect(roundLoadForEquipment(81.8, "Panca piana bilanciere")).toBe(82.5)
   })
+
+  it("rileva carenza di vitamina D usando il codice canonico vitamin_d", () => {
+    const phase = detectTrainingPhase({
+      profile: { ...baseProfile, training_phase: "bulk" },
+      labs: {
+        series: [
+          {
+            code: "vitamin_d",
+            name: "Vitamina D",
+            latest: { flag: "low" },
+          },
+        ],
+      } as never,
+      today: "2026-10-15",
+    })
+    expect(phase.recoveryStatus).toBe("caution")
+    expect(phase.fatigueSignals.some((s) => s.includes("Vitamina D"))).toBe(true)
+  })
 })

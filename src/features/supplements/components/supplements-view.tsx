@@ -15,6 +15,8 @@ import { SectionHeader } from "@/components/shared/section-header"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SUPPLEMENT_FORM_LABELS, SUPPLEMENT_FREQUENCY_LABELS, SUPPLEMENT_TIMINGS, type SupplementTiming } from "@/config/constants"
+import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
+import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { useProfile } from "@/features/profile/api/profile"
 import { useTraining } from "@/features/training/hooks/use-training"
 import { supplementEmoji } from "@/lib/emoji"
@@ -43,6 +45,7 @@ import { SupplementFormDialog } from "./supplement-form-dialog"
 export function SupplementsView() {
   const supplementsQ = useSupplements()
   const profileQ = useProfile()
+  const periodsQ = useCalendarPeriods()
   const today = todayISO()
   const from = useMemo(() => shiftISO(todayISO(), -30), [])
   const logsQ = useSupplementLogs(from)
@@ -60,14 +63,15 @@ export function SupplementsView() {
 
   const data = useMemo(() => {
     const { totals, unknown } = computeTotals(supplements, sex, today)
+    const pausedDates = getActivePeriodContext(today, periodsQ.data ?? []).pausedDates
     return {
       totals,
       unknown,
       insights: supplementInsights(supplements, totals),
       schedule: todaySchedule(supplements, today, trainingDay, logsQ.data ?? []),
-      adherence: supplementAdherence(supplements, logsQ.data ?? [], today, 14),
+      adherence: supplementAdherence(supplements, logsQ.data ?? [], today, 14, pausedDates),
     }
-  }, [supplements, sex, logsQ.data, today, trainingDay])
+  }, [supplements, sex, logsQ.data, today, trainingDay, periodsQ.data])
 
   const takenToday = new Set((logsQ.data ?? []).filter((l) => l.log_date === today && l.taken).map((l) => l.supplement_id))
   const scheduledToday = data.schedule.flatMap((g) => g.items)

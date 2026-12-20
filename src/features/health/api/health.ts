@@ -71,7 +71,7 @@ export function useCreateHealthToken() {
   return useMutation({
     mutationFn: async (): Promise<string> => {
       const client = createClient()
-      const { data: rpcToken, error: rpcErr } = await client.rpc("generate_health_token" as never)
+      const { data: rpcToken, error: rpcErr } = await client.rpc("generate_health_token")
       if (!rpcErr && typeof rpcToken === "string" && rpcToken) return rpcToken
       if (rpcErr && rpcErr.code !== "42883" && rpcErr.code !== "PGRST202") {
         throw new Error(missingTable(rpcErr.code) ? "Integrazione Salute non ancora attiva sul database." : rpcErr.message)

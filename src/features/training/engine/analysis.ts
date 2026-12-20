@@ -4,12 +4,13 @@
  * Lavora sui RIEPILOGHI delle sessioni (calcolati dal database): anche con anni
  * di storico i calcoli restano istantanei. Funzioni pure.
  */
+import { italianHolidays } from "@/features/calendar/engine/holidays"
 import { daysBetween, isNum, shiftISO } from "@/lib/format"
 import type { CalendarPeriod } from "@/types/domain"
 
 import type { CompactSet, SchemeStep, TrainingDay, TrainingExercise, TrainingTree, Workout, WorkoutSummary } from "../types"
 import { findExercise, isMuscle, MUSCLE_KEYS, slug, type Muscle, type Pattern } from "./catalog"
-import { isDeloadWorkout, weekOverlapsDeload } from "./deload"
+import { isDeloadPeriod, isDeloadWorkout, weekOverlapsDeload } from "./deload"
 
 /* ------------------------------ Esercizi ------------------------------ */
 
@@ -515,18 +516,75 @@ export function bestSetInPlan(
 
 /* -------------------------------- Costanza -------------------------------- */
 
-export function streakWeeks(workouts: WorkoutSummary[], today: string, target: number, deloadPeriods: CalendarPeriod[] = []): number {
+/** Conta i giorni protetti in [start, end] tra periodi utente (malattia, vacanza, palestra chiusa) e festività. */
+export function countPausedDaysInRange(
+  start: string,
+  end: string,
+  periods: CalendarPeriod[] = [],
+  includeHolidays = true,
+): { pausedDays: number; hasTrainingPause: boolean } {
+  const pausedDates = new Set<string>()
+  const holidayDates = new Set<string>()
+  let hasUserPause = false
+
+  for (const p of periods) {
+    if (isDeloadPeriod(p)) continue
+    if (!p.pause_streaks && p.training_mode !== "pause") continue
+    if (p.end_date < start || p.start_date > end) continue
+    hasUserPause = true
+    let cur = p.start_date < start ? start : p.start_date
+    const lim = p.end_date > end ? end : p.end_date
+    while (cur <= lim) {
+      pausedDates.add(cur)
+      cur = shiftISO(cur, 1)
+    }
+  }
+
+  if (includeHolidays) {
+    const y1 = Number(start.slice(0, 4)) || 2026
+    const y2 = Number(end.slice(0, 4)) || y1
+    const holidays = y2 !== y1 ? [...italianHolidays(y1), ...italianHolidays(y2)] : italianHolidays(y1)
+    for (const h of holidays) {
+      if (h.end_date < start || h.start_date > end) continue
+      let cur = h.start_date < start ? start : h.start_date
+      const lim = h.end_date > end ? end : h.end_date
+      while (cur <= lim) {
+        pausedDates.add(cur)
+        holidayDates.add(cur)
+        cur = shiftISO(cur, 1)
+      }
+    }
+  }
+
+  return {
+    pausedDays: pausedDates.size,
+    hasTrainingPause: hasUserPause || holidayDates.size >= 2,
+  }
+}
+
+export function streakWeeks(workouts: WorkoutSummary[], today: string, target: number, periods: CalendarPeriod[] = []): number {
   let streak = 0
+  const baseNeeded = Math.max(1, Math.floor(target * 0.75))
   for (let i = 0; i < 104; i++) {
     const start = shiftISO(today, -(i + 1) * 7 + 1)
     const end = shiftISO(today, -i * 7)
     const n = workouts.filter((w) => w.workout_date >= start && w.workout_date <= end).length
-    if (weekOverlapsDeload(start, end, workouts, deloadPeriods)) {
+    if (weekOverlapsDeload(start, end, workouts, periods)) {
       if (i > 0 || n > 0) streak++
       continue
     }
+    const pause = countPausedDaysInRange(start, end, periods)
+    if (pause.pausedDays > 0) {
+      const reducedNeeded = Math.max(0, Math.floor(baseNeeded * ((7 - pause.pausedDays) / 7)))
+      if (n >= Math.max(1, reducedNeeded)) {
+        streak++
+        continue
+      }
+      if (i === 0) continue
+      if (pause.hasTrainingPause || reducedNeeded === 0) continue
+    }
     if (i === 0 && n < target) continue
-    if (n >= Math.max(1, Math.floor(target * 0.75))) streak++
+    if (n >= baseNeeded) streak++
     else break
   }
   return streak

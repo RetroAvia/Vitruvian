@@ -12,7 +12,18 @@ import type { Database } from "@/types/database.types"
 
 const PUBLIC_PATHS = ["/login", "/manifest.webmanifest"]
 /** Endpoint senza sessione utente, protetti da un proprio segreto (es. cron). */
-const OPEN_API = ["/api/keepalive", "/api/health", "/api/health/workouts", "/api/health/workouts/ack", "/api/push/rest"]
+const OPEN_API = [
+  "/api/keepalive",
+  "/api/health",
+  "/api/health/workouts",
+  "/api/health/workouts/ack",
+  "/api/push/rest",
+  "/api/push/reminders",
+  "/api/bridge/snapshot",
+  "/api/bridge/ingest-cognitive",
+  "/api/bridge/thought",
+  "/api/bridge/mental-checkin",
+]
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
@@ -29,9 +40,13 @@ export async function updateSession(request: NextRequest) {
         return request.cookies.getAll()
       },
       setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value)
+        }
         response = NextResponse.next({ request })
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, options)
+        }
       },
     },
   })
@@ -45,10 +60,16 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = path
     url.search = ""
-    if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v))
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        url.searchParams.set(k, v)
+      }
+    }
     const redirect = NextResponse.redirect(url)
     // Conserva i cookie di sessione eventualmente rinnovati
-    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+    for (const cookie of response.cookies.getAll()) {
+      redirect.cookies.set(cookie)
+    }
     return redirect
   }
 
@@ -58,7 +79,7 @@ export async function updateSession(request: NextRequest) {
 
   // Passaggio MFA: utente con password verificata ma senza codice → resta sul login
   const mfaStep = pathname === "/login" && request.nextUrl.searchParams.get("mfa") === "1"
-  if (isAuthenticated && isPublic(pathname) && !mfaStep) {
+  if (isAuthenticated && pathname === "/login" && !mfaStep) {
     return redirectTo("/dashboard")
   }
 

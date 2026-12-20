@@ -2,7 +2,7 @@
  * Punto d'ingresso del motore: dalle visite al report completo.
  * Funzione pura e deterministica (la data di oggi è un parametro).
  */
-import { daysBetween, isNum, todayISO } from "@/lib/format"
+import { daysBetween, todayISO } from "@/lib/format"
 import type { Checkup, Profile } from "@/types/domain"
 
 import { katchMcArdle, mifflinStJeor, tdee } from "./energy"

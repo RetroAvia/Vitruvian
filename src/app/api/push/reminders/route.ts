@@ -2,16 +2,21 @@
  * Promemoria Push Intelligenti (opt-in):
  *  - POST (utente autenticato via Bearer token): invia subito una notifica di prova
  *    per integratori serali, skincare PM o check-in in scadenza.
- *  - GET (Vercel Cron con CRON_SECRET + SUPABASE_SERVICE_ROLE_KEY): controlla gli
+ *  - GET (Cron con CRON_SECRET + SUPABASE_SERVICE_ROLE_KEY): controlla gli
  *    utenti opt-in la cui ora preferita (Europe/Rome) corrisponde all'ora corrente.
+ *    Nota: su Vercel Hobby i cron di vercel.json sono limitati a 1/giorno; per l'invio
+ *    orario si può invocare questo endpoint da un cron esterno / GitHub Actions con
+ *    header `Authorization: Bearer $CRON_SECRET`.
  */
-import { timingSafeEqual } from "crypto"
 import { createClient } from "@supabase/supabase-js"
 
 import { env } from "@/lib/env"
+import { verifyBearerSecret } from "@/lib/server/cron-auth"
 import { sendPush, vapidFromEnv } from "@/lib/server/web-push"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/types/database.types"
+
+import { isCheckinDue, romeDateISO, romeHour } from "./schedule"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -39,26 +44,13 @@ const COPY: Record<ReminderKind, { title: string; body: string; url: string; tag
   },
 }
 
-function safeEq(a: string, b: string): boolean {
-  const bufA = Buffer.from(a)
-  const bufB = Buffer.from(b)
-  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
-}
-
-function romeHour(): number {
-  const str = new Intl.DateTimeFormat("it-IT", {
-    timeZone: "Europe/Rome",
-    hour: "2-digit",
-    hour12: false,
-  }).format(new Date())
-  return Number(str) || 0
-}
+const DEFAULT_CHECKIN_CADENCE_DAYS = 14
 
 export async function POST(request: Request) {
   const keys = vapidFromEnv()
   if (!keys) return Response.json({ error: "Notifiche non configurate sul server" }, { status: 503 })
 
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "")
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim()
   if (!token) return Response.json({ error: "Non autenticato" }, { status: 401 })
 
   let body: { kind?: unknown }
@@ -100,9 +92,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET
-  const authHeader = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? ""
-  if (!secret || !authHeader || !safeEq(authHeader, secret)) {
+  if (!verifyBearerSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return Response.json({ error: "Non autorizzato" }, { status: 401 })
   }
 
@@ -112,41 +102,119 @@ export async function GET(request: Request) {
     return Response.json({ error: "Configurazione push o service_role mancante" }, { status: 503 })
   }
 
-  const hour = romeHour()
+  const now = new Date()
+  const hour = romeHour(now)
+  const todayIso = romeDateISO(now)
+
   const { data: prefs, error } = await admin.from("reminder_preferences").select("*")
   if (error) {
-    if (error.code === "42P01" || error.code === "PGRST205") return Response.json({ ok: true, dispatched: 0 })
+    if (error.code === "42P01" || error.code === "PGRST205") return Response.json({ ok: true, hour, dispatched: 0 })
     return Response.json({ error: error.message }, { status: 500 })
   }
 
-  let dispatched = 0
+  // Passo 1: raccogli i candidati per ogni utente senza query dentro il loop
+  const candidates: Array<{ userId: string; kinds: ReminderKind[]; checkCheckin: boolean }> = []
+  const checkinCandidateIds: string[] = []
+
   for (const p of prefs ?? []) {
-    const dueKinds: ReminderKind[] = []
-    if (p.supplements_evening && p.supplements_hour === hour) dueKinds.push("supplements")
-    if (p.skincare_pm && p.skincare_hour === hour) dueKinds.push("skincare")
-    if (p.checkin_due && hour === 10) dueKinds.push("checkin")
-    if (!dueKinds.length) continue
+    const kinds: ReminderKind[] = []
+    if (p.supplements_evening && p.supplements_hour === hour) kinds.push("supplements")
+    if (p.skincare_pm && p.skincare_hour === hour) kinds.push("skincare")
+    const checkCheckin = Boolean(p.checkin_due && hour === 10)
+    if (checkCheckin) checkinCandidateIds.push(p.user_id)
+    if (kinds.length > 0 || checkCheckin) {
+      candidates.push({ userId: p.user_id, kinds, checkCheckin })
+    }
+  }
 
-    const { data: subs } = await admin
-      .from("push_subscriptions")
-      .select("endpoint, p256dh, auth")
-      .eq("user_id", p.user_id)
-    if (!subs?.length) continue
+  // Passo 2: verifica in batch se il check-in è effettivamente in scadenza rispetto alla cadenza
+  const cadenceByUser = new Map<string, number>()
+  const latestCheckinByUser = new Map<string, string>()
 
-    for (const k of dueKinds) {
-      const msg = COPY[k]
-      for (const s of subs) {
-        try {
-          const st = await sendPush(s, msg, keys, 1800)
-          if (st >= 200 && st < 300) dispatched++
-          else if (st === 404 || st === 410) {
-            await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint)
-          }
-        } catch {
-          /* continua sugli altri endpoint */
+  if (checkinCandidateIds.length > 0) {
+    const [profilesRes, checkinsRes] = await Promise.all([
+      admin.from("profiles").select("id, checkin_cadence_days").in("id", checkinCandidateIds),
+      admin
+        .from("wellbeing_checkins")
+        .select("user_id, checkin_date")
+        .in("user_id", checkinCandidateIds)
+        .order("checkin_date", { ascending: false }),
+    ])
+
+    if (!profilesRes.error) {
+      for (const row of profilesRes.data ?? []) {
+        if (typeof row.checkin_cadence_days === "number") {
+          cadenceByUser.set(row.id, row.checkin_cadence_days)
         }
       }
     }
+
+    if (!checkinsRes.error) {
+      for (const row of checkinsRes.data ?? []) {
+        if (!latestCheckinByUser.has(row.user_id)) {
+          latestCheckinByUser.set(row.user_id, row.checkin_date)
+        }
+      }
+    }
+  }
+
+  const matchedUsers: Array<{ userId: string; kinds: ReminderKind[] }> = []
+  for (const c of candidates) {
+    const kinds = [...c.kinds]
+    if (c.checkCheckin) {
+      const cadence = cadenceByUser.get(c.userId) ?? DEFAULT_CHECKIN_CADENCE_DAYS
+      const latest = latestCheckinByUser.get(c.userId) ?? null
+      if (isCheckinDue(latest, todayIso, cadence)) {
+        kinds.push("checkin")
+      }
+    }
+    if (kinds.length > 0) matchedUsers.push({ userId: c.userId, kinds })
+  }
+
+  if (matchedUsers.length === 0) {
+    return Response.json({ ok: true, hour, dispatched: 0 })
+  }
+
+  // Passo 3: singola query per tutte le sottoscrizioni + invio parallelo
+  const matchedUserIds = matchedUsers.map((u) => u.userId)
+  const { data: allSubs } = await admin
+    .from("push_subscriptions")
+    .select("user_id, endpoint, p256dh, auth")
+    .in("user_id", matchedUserIds)
+
+  const subsByUser = new Map<string, Array<{ endpoint: string; p256dh: string; auth: string }>>()
+  for (const s of allSubs ?? []) {
+    const list = subsByUser.get(s.user_id)
+    if (list) list.push(s)
+    else subsByUser.set(s.user_id, [s])
+  }
+
+  const tasks: Array<Promise<{ endpoint: string; status: number }>> = []
+  for (const user of matchedUsers) {
+    const subs = subsByUser.get(user.userId)
+    if (!subs?.length) continue
+    for (const k of user.kinds) {
+      const msg = COPY[k]
+      for (const s of subs) {
+        tasks.push(
+          sendPush(s, msg, keys, 1800).then((status) => ({ endpoint: s.endpoint, status })),
+        )
+      }
+    }
+  }
+
+  const results = await Promise.allSettled(tasks)
+  let dispatched = 0
+  const expiredEndpoints = new Set<string>()
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue
+    const { endpoint, status } = r.value
+    if (status >= 200 && status < 300) dispatched++
+    else if (status === 404 || status === 410) expiredEndpoints.add(endpoint)
+  }
+
+  if (expiredEndpoints.size > 0) {
+    await admin.from("push_subscriptions").delete().in("endpoint", [...expiredEndpoints])
   }
 
   return Response.json({ ok: true, hour, dispatched })

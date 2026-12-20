@@ -9,7 +9,7 @@
 import { dehydrate, hydrate, type QueryClient } from "@tanstack/react-query"
 
 import { clearTrainingStorage } from "@/features/training/session/storage"
-import { useUiStore } from "@/stores/ui-store"
+import { DEFAULT_UI_STATE, useUiStore } from "@/stores/ui-store"
 
 const KEY = "vitruvian-cache-v1"
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -19,6 +19,8 @@ const USER_SCOPED_PREFIXES = [
   "vitruvian-celebrated",
   "vitruvian-push",
   "vitruvian-last-activity",
+  "vitruvian-diet-pdf-options",
+  "vitruvian-deload-snooze-until",
 ]
 
 interface Stored {
@@ -81,10 +83,9 @@ export function clearLocalData(qc?: QueryClient) {
     // Ripristina le preferenze UI condivise per isolare account su dispositivi condivisi
     localStorage.removeItem("vitruvian-ui")
     useUiStore.setState({
-      timeRange: "all",
-      idleLogoutMinutes: 0,
-      offlineCache: true,
-      autoLaunchAppleFitness: false,
+      ...DEFAULT_UI_STATE,
+      checkupColumns: [...DEFAULT_UI_STATE.checkupColumns],
+      availablePlates: [...DEFAULT_UI_STATE.availablePlates],
       dismissedAdvice: {},
     })
   } catch {

@@ -77,6 +77,20 @@ export interface AdviceInput {
   periodContext?: ActivePeriodContext | null
   /** ultimo check-in di benessere */
   latestCheckin?: WellbeingCheckin | null
+  /** stato mentale giornaliero e carico cognitivo da ArachnoForge (opzionali) */
+  latestMentalLog?: {
+    mood_score?: number | null
+    anxiety_score?: number | null
+    rumination_score?: number | null
+    mental_clarity?: number | null
+    caffeine_mg?: number | null
+  } | null
+  cognitiveLoad?: {
+    study_minutes?: number | null
+    next_exam_label?: string | null
+    next_exam_days?: number | null
+    recovery_day_active?: boolean | null
+  } | null
 }
 
 const PRIORITY_ORDER: Record<AdvicePriority, number> = { high: 0, medium: 1, low: 2 }
@@ -590,6 +604,28 @@ export function buildAdvice(input: AdviceInput): Advice[] {
       why: "Quando stress, esami o stanchezza salgono, forzare i ritmi standard peggiora recupero e aderenza.",
       action: "Usa il prompt di Ricalibrazione Adattiva nel Check-in per alleggerire temporaneamente dieta e sedute senza perdere slancio.",
       link: { href: "/checkin", label: "Ricalibra con IA" },
+    })
+  }
+  if (input.latestMentalLog && ((input.latestMentalLog.rumination_score ?? 0) >= 4 || (input.latestMentalLog.anxiety_score ?? 0) >= 4)) {
+    add({
+      id: "mental-rumination-high",
+      category: "lifestyle",
+      priority: "medium",
+      title: "Carico mentale o rimuginio elevato oggi",
+      why: `Rimuginio ${input.latestMentalLog.rumination_score ?? "—"}/5 · Ansia ${input.latestMentalLog.anxiety_score ?? "—"}/5: il sistema nervoso beneficia di pause fisiologiche e carichi sostenibili.`,
+      action: "Fai 90s di Sospiro Fisiologico prima di allenarti o studiare e tieni un margine di RIR 2–3 in palestra oggi.",
+      link: { href: "/mind", label: "Apri Reset Mentale" },
+    })
+  }
+  if (input.cognitiveLoad && typeof input.cognitiveLoad.next_exam_days === "number" && input.cognitiveLoad.next_exam_days >= 0 && input.cognitiveLoad.next_exam_days <= 7) {
+    add({
+      id: "exam-week-load",
+      category: "lifestyle",
+      priority: "medium",
+      title: `Settimana d'esame: ${input.cognitiveLoad.next_exam_label ?? "prossima prova"} (-${input.cognitiveLoad.next_exam_days} gg)`,
+      why: "Con un esame ravvicinato lo stress cognitivo riduce il recupero neuromuscolare.",
+      action: "Evita cedimento muscolare estremo e massimali questa settimana: privilegia sonno, idratazione e sedute pulite.",
+      link: { href: "/mind", label: "Vedi Readiness" },
     })
   }
 

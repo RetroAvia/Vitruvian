@@ -52,9 +52,10 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
     const plannedDaysPerWeek = training.report?.tree ? Math.max(1, training.report.tree.days.length) : 3
 
     let nutritionAdherence7dPct: number | null = null
+    const periodCtx = getActivePeriodContext(today, periodsQ.data ?? [])
     const dietDays = dietTreeQ.data?.days ?? []
     if (dietDays.length > 0) {
-      const pausedDates = getActivePeriodContext(today, periodsQ.data ?? []).pausedDates
+      const pausedDates = periodCtx.pausedDates
       const series = adherenceSeries(dietDays, mealLogsQ.data ?? [], today, 7, activeDiet?.valid_from ?? null, pausedDates)
       const ad = adherenceScore(series)
       if (ad.score !== null) nutritionAdherence7dPct = Math.round(ad.score * 100)
@@ -63,6 +64,9 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
     const cadence = (profileQ.data as { checkin_cadence_days?: number } | null | undefined)?.checkin_cadence_days ?? 14
 
     const isDeloadWeek = Boolean(activeDeloadPeriod(today, periodsQ.data ?? []))
+    const pausedPeriod = periodCtx.active.find(
+      (p) => p.pause_streaks && p.kind !== "deload" && (p.training_mode === "pause" || p.kind === "illness" || p.kind === "vacation" || p.kind === "holiday"),
+    )
 
     return computeExecutionScore({
       today,
@@ -71,6 +75,8 @@ export function ExecutionScoreCard({ hasAnyCheckup }: { hasAnyCheckup: boolean }
       plannedDaysPerWeek,
       workouts14d,
       isDeloadWeek,
+      isTrainingPaused: Boolean(pausedPeriod),
+      pausedPeriodLabel: pausedPeriod?.label ?? null,
       hasDietPlan: Boolean(activeDiet),
       nutritionAdherence7dPct,
       healthDays: healthQ.data ?? [],

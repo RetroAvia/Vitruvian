@@ -97,7 +97,7 @@ function assessRecovery(input: PhaseDetectionInput): { status: RecoveryStatus; s
   }
 
   if (input.labs) {
-    const checkLow = ["ferritin", "hemoglobin", "vit_d", "tsh"]
+    const checkLow = ["ferritin", "hemoglobin", "vitamin_d", "vit_d", "tsh"]
     for (const s of input.labs.series) {
       if (checkLow.includes(s.code) && (s.latest.flag === "low" || (s.code === "tsh" && s.latest.flag === "high"))) {
         penalty += 1

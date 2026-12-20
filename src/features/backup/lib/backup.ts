@@ -50,12 +50,20 @@ const TABLES = [
   "exercise_goals",
   "extra_meals",
   "reminder_preferences",
+  "mental_daily_logs",
+  "thought_journal_entries",
+  "mind_regulation_sessions",
+  "cognitive_daily_load",
 ] as const
 
 type TableName = (typeof TABLES)[number]
 
-const TABLE_ORDER: Partial<Record<TableName, string>> = {
+export const TABLE_ORDER: Partial<Record<TableName, string>> = {
   health_daily: "day",
+  bia_readings: "checkup_id",
+  reminder_preferences: "user_id",
+  mental_daily_logs: "log_date",
+  cognitive_daily_load: "day",
 }
 
 /** Tabella delle serie della migrazione 0007 (backup precedenti alla 0008). */

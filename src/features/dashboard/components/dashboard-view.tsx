@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { CheckinBanner } from "@/features/checkin/components/checkin-banner"
 import { ActivityCard } from "@/features/health/components/activity-card"
+import { MindDashboardCard } from "@/features/mental/components/mind-dashboard-card"
+import { DeloadDashboardBanner } from "@/features/training/components/deload-dashboard-banner"
 import { WeeklySummaryCard } from "@/features/training/components/weekly-card"
 import { QuickWorkoutCard } from "@/features/training/session/quick-workout"
 import { formatDate } from "@/lib/format"
@@ -85,6 +87,7 @@ export function DashboardView() {
       <div className="space-y-5 sm:space-y-10">
         <div className="space-y-3 sm:space-y-4">
           <CheckinBanner />
+          <DeloadDashboardBanner />
           {stale && report && (
             <div
               role="status"
@@ -118,6 +121,7 @@ export function DashboardView() {
             </div>
           )}
           <QuickWorkoutCard />
+          <MindDashboardCard />
           <ExecutionScoreCard hasAnyCheckup={Boolean(latest)} />
           {latest && report && <HeroCard report={report} profile={profile} user={user} />}
         </div>

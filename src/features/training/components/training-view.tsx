@@ -1,6 +1,7 @@
 "use client"
 
 import { BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, ClipboardList, Dumbbell, LayoutTemplate, Play, Plus, Sparkles, TriangleAlert, Zap } from "lucide-react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -22,17 +23,52 @@ import { useTraining } from "../hooks/use-training"
 import { useTrainingPhase } from "../hooks/use-training-phase"
 import { useLocalWorkoutState, useWorkoutSession } from "../session/workout-session"
 import type { TrainingDay, WorkoutSummary } from "../types"
-import { ExerciseLibrary } from "./exercise-library"
-import { ActivityHeatmap, HistoryCard } from "./history-card"
 import { DeloadCard } from "./deload-card"
-import { FocusCard, ProportionsCard } from "./physique-card"
-import { PlanCard } from "./plan-card"
-import { emptyPlan, fromPayload, fromTree, PlanEditor, type EPlan } from "./plan-editor"
-import { ProgressCard } from "./progress-card"
+import { emptyPlan, fromPayload, fromTree, type EPlan } from "./plan-editor-utils"
 import { TodayPanel } from "./today-panel"
 import { WeeklySummaryCard } from "./weekly-card"
-import { TrainingTools } from "./training-tools"
-import { VolumeCard } from "./volume-card"
+
+const TabSkeleton = () => <Skeleton className="h-64 rounded-2xl" />
+
+const PlanEditor = dynamic(() => import("./plan-editor").then((m) => m.PlanEditor), {
+  ssr: false,
+})
+const PlanCard = dynamic(() => import("./plan-card").then((m) => m.PlanCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const ExerciseLibrary = dynamic(() => import("./exercise-library").then((m) => m.ExerciseLibrary), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const TrainingTools = dynamic(() => import("./training-tools").then((m) => m.TrainingTools), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const ActivityHeatmap = dynamic(() => import("./history-card").then((m) => m.ActivityHeatmap), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const HistoryCard = dynamic(() => import("./history-card").then((m) => m.HistoryCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const FocusCard = dynamic(() => import("./physique-card").then((m) => m.FocusCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const ProportionsCard = dynamic(() => import("./physique-card").then((m) => m.ProportionsCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const VolumeCard = dynamic(() => import("./volume-card").then((m) => m.VolumeCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const ProgressCard = dynamic(() => import("./progress-card").then((m) => m.ProgressCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
 
 type Tab = "today" | "plans" | "exercises" | "history" | "analysis"
 const TABS: Array<{ id: Tab; label: string; icon: typeof Dumbbell }> = [
@@ -125,7 +161,9 @@ export function TrainingView() {
     </div>
   )
 
-  const editorOverlay = <PlanEditor open={editor.open} onOpenChange={(o) => setEditor((e) => ({ ...e, open: o }))} initial={editor.initial} onSaved={(id) => setViewPlan(id)} />
+  const editorOverlay = editor.open ? (
+    <PlanEditor open={editor.open} onOpenChange={(o) => setEditor((e) => ({ ...e, open: o }))} initial={editor.initial} onSaved={(id) => setViewPlan(id)} />
+  ) : null
 
   if (isPending) {
     return (
@@ -174,7 +212,7 @@ export function TrainingView() {
             />
           ) : (
             <>
-              <TodayPanel report={report} workouts={workouts} recent={recentQ.data ?? []} draft={Boolean(draft)} onStart={start} onEdit={edit} onRepeat={repeat} onShowHistory={() => selectTab("history")} onShowAnalysis={() => selectTab("analysis")} />
+              <TodayPanel report={report} workouts={workouts} periods={periods} recent={recentQ.data ?? []} draft={Boolean(draft)} onStart={start} onEdit={edit} onRepeat={repeat} onShowHistory={() => selectTab("history")} onShowAnalysis={() => selectTab("analysis")} />
               <WeeklySummaryCard />
             </>
           )}

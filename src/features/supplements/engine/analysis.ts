@@ -192,7 +192,13 @@ export interface SupplementAdherence {
   days: Array<{ date: string; scheduled: number; taken: number }>
 }
 
-export function supplementAdherence(supplements: Supplement[], logs: SupplementLog[], today: string, span = 14): SupplementAdherence {
+export function supplementAdherence(
+  supplements: Supplement[],
+  logs: SupplementLog[],
+  today: string,
+  span = 14,
+  pausedDates?: Set<string>,
+): SupplementAdherence {
   const taken = new Set(logs.filter((l) => l.taken).map((l) => `${l.supplement_id}|${l.log_date}`))
   const firstLog = logs.reduce<string | null>((min, l) => (!min || l.log_date < min ? l.log_date : min), null)
   // ogni integratore conta solo da quando esiste (o dalla data di inizio)
@@ -215,12 +221,13 @@ export function supplementAdherence(supplements: Supplement[], logs: SupplementL
     const sched = supplements.filter((s) => (s.frequency === "daily" || s.frequency === "cycle") && date >= since(s)).filter((s) => isScheduled(s, date))
     days.push({ date, scheduled: sched.length, taken: sched.filter((s) => taken.has(`${s.id}|${date}`)).length })
   }
-  const scheduled = days.reduce((n, d) => n + d.scheduled, 0)
+  const scheduled = days.reduce((n, d) => n + (pausedDates?.has(d.date) ? Math.min(d.scheduled, d.taken) : d.scheduled), 0)
   const tk = days.reduce((n, d) => n + d.taken, 0)
   let streak = 0
   for (let i = days.length - 1; i >= 0; i--) {
     const d = days[i] as (typeof days)[number]
     if (d.date === today && d.taken < d.scheduled) continue // oggi non è ancora finito
+    if (pausedDates?.has(d.date) && d.taken < d.scheduled) continue // giorno protetto (malattia/vacanza/festa)
     if (d.scheduled > 0 && d.taken >= d.scheduled) streak++
     else if (d.scheduled > 0) break
   }

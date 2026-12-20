@@ -1,6 +1,7 @@
 import {
   Activity,
   Bot,
+  Brain,
   CalendarHeart,
   Camera,
   ClipboardList,
@@ -128,6 +129,13 @@ export const NAV = {
     description: "Check-in benessere, festività e ricalibrazione AI",
     icon: CalendarHeart,
   },
+  mind: {
+    href: "/mind",
+    label: "Benessere Mentale",
+    short: "Mente",
+    description: "Check-in mentale, respiro guidato, diario CBT e sync con lo studio",
+    icon: Brain,
+  },
   skincare: {
     href: "/skincare",
     label: "Skincare",
@@ -159,7 +167,7 @@ export const NAV = {
 } satisfies Record<string, NavItem>
 
 export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
-  { label: "Oggi", items: [NAV.dashboard, NAV.training, NAV.nutrition, NAV.checkin] },
+  { label: "Oggi", items: [NAV.dashboard, NAV.mind, NAV.training, NAV.nutrition, NAV.checkin] },
   { label: "Corpo & Fisico", items: [NAV.body, NAV.checkups, NAV.trends, NAV.photos, NAV.timeline] },
   { label: "Salute & Cura", items: [NAV.labs, NAV.reports, NAV.supplements, NAV.skincare] },
   { label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },

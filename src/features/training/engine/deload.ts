@@ -156,6 +156,18 @@ export interface DeloadEvaluationInput {
   phase?: "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
   health?: Record<HealthMetric, MetricSummary> | null
   checkins?: WellbeingCheckin[]
+  /** Optional daily mental check-in + cognitive study load signals from Mind & ArachnoForge */
+  mentalLog?: {
+    rumination_score?: number | null
+    anxiety_score?: number | null
+    energy_score?: number | null
+    stress_score?: number | null
+  } | null
+  cognitiveLoad?: {
+    next_exam_days?: number | null
+    recovery_day_active?: boolean | null
+    study_minutes?: number | null
+  } | null
 }
 
 function isoWeekdayUTC(iso: string): number {
@@ -410,6 +422,19 @@ export function evaluateDeloadNeed(input: DeloadEvaluationInput): DeloadAssessme
     if (latestCheckin.mood_trend === "tough" || latestCheckin.mood_trend === "overwhelmed") {
       recPts += 6
     }
+  }
+  if (input.mentalLog) {
+    if ((input.mentalLog.rumination_score ?? 0) >= 4 || (input.mentalLog.anxiety_score ?? 0) >= 4) {
+      recPts += 5
+      recDetails.push("rimuginio/ansia elevati")
+    }
+  }
+  if (input.cognitiveLoad?.recovery_day_active) {
+    recPts += 5
+    recDetails.push("Recovery Day cognitivo in ArachnoForge")
+  } else if (typeof input.cognitiveLoad?.next_exam_days === "number" && input.cognitiveLoad.next_exam_days >= 0 && input.cognitiveLoad.next_exam_days <= 5) {
+    recPts += 4
+    recDetails.push(`esame critico fra ${input.cognitiveLoad.next_exam_days} gg`)
   }
   recPts = Math.min(20, recPts)
   if (recPts >= 6) {

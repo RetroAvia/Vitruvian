@@ -1,11 +1,13 @@
 /** Punto d'ingresso del motore allenamento. */
 import type { Insight } from "@/features/biometrics/engine/insights"
+import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
 import type { HealthMetric, MetricSummary } from "@/features/health/engine/health"
 import { daysBetween, formatNumber, isNum, shiftISO } from "@/lib/format"
 import type { CalendarPeriod, Checkup, WellbeingCheckin } from "@/types/domain"
 
 import type { TrainingTree, Workout, WorkoutSummary } from "../types"
 import {
+  countPausedDaysInRange,
   exerciseProgress,
   loggedVolume,
   plannedDay,
@@ -29,6 +31,8 @@ export interface TrainingReport {
   physique: PhysiqueAnalysis
   today: ReturnType<typeof plannedDay>
   streak: number
+  streakProtected: boolean
+  streakProtectionLabel: string | null
   /** % sessioni svolte rispetto a quelle previste (4 settimane) */
   adherence: number | null
   deload: DeloadAssessment
@@ -56,24 +60,29 @@ export function analyzeTraining(input: {
   const physique = analyzePhysique({ chronological, plan, logged, progress, sex: input.sex })
   const target = plan?.sessionsPerWeek ?? 0
   const firstWorkout = workouts.reduce<string | null>((min, w) => (!min || w.workout_date < min ? w.workout_date : min), null)
-  // la costanza si misura solo da quando usi il registro (niente penalità per le settimane di scarico)
+  // la costanza si misura solo da quando usi il registro (niente penalità per scarico o periodi protetti)
   const trackedWeeks = firstWorkout ? Math.min(4, Math.max(1, Math.ceil((daysBetween(firstWorkout, today) + 1) / 7))) : 0
-  let deloadWeeksInWindow = 0
-  let nonDeloadSessionsInWindow = 0
+  let protectedWeeksInWindow = 0
+  let nonProtectedSessionsInWindow = 0
   for (let i = 0; i < trackedWeeks; i++) {
     const start = shiftISO(today, -(i + 1) * 7 + 1)
     const end = shiftISO(today, -i * 7)
     const ws = workouts.filter((w) => w.workout_date >= start && w.workout_date <= end)
-    if (weekOverlapsDeload(start, end, workouts, deloadPeriods)) deloadWeeksInWindow++
-    else nonDeloadSessionsInWindow += ws.length
+    const isProtected =
+      weekOverlapsDeload(start, end, workouts, deloadPeriods) ||
+      (countPausedDaysInRange(start, end, deloadPeriods).hasTrainingPause && ws.length < target)
+    if (isProtected) protectedWeeksInWindow++
+    else nonProtectedSessionsInWindow += ws.length
   }
-  const activeTrackedWeeks = Math.max(0, trackedWeeks - deloadWeeksInWindow)
+  const activeTrackedWeeks = Math.max(0, trackedWeeks - protectedWeeksInWindow)
   const adherence =
     target > 0 && trackedWeeks > 0
       ? activeTrackedWeeks === 0
         ? 100
-        : Math.min(100, Math.round((nonDeloadSessionsInWindow / (target * activeTrackedWeeks)) * 100))
+        : Math.min(100, Math.round((nonProtectedSessionsInWindow / (target * activeTrackedWeeks)) * 100))
       : null
+  const periodCtx = getActivePeriodContext(today, deloadPeriods)
+  const streakProtectionLabel = periodCtx.active.find((p) => p.pause_streaks)?.label ?? null
 
   const deload = evaluateDeloadNeed({
     today,
@@ -146,6 +155,8 @@ export function analyzeTraining(input: {
     physique,
     today: plannedDay(tree ?? undefined, workouts, today),
     streak: streakWeeks(workouts, today, target || 3, deloadPeriods),
+    streakProtected: periodCtx.pauseStreaks,
+    streakProtectionLabel,
     adherence,
     deload,
     insights,

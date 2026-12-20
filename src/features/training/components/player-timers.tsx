@@ -1,6 +1,6 @@
 "use client"
 
-import { Minus, Plus, SkipForward } from "lucide-react"
+import { SkipForward } from "lucide-react"
 import { memo, useEffect, useRef, useState } from "react"
 
 import { playAlert } from "@/lib/sound"

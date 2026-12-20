@@ -8,9 +8,12 @@
  *   token, date (vuota = oggi), steps, active_kcal, resting_hr, hrv, sleep_hours, weight_kg
  */
 import { createClient } from "@supabase/supabase-js"
+import { after } from "next/server"
 
 import { sleepHours } from "@/features/health/engine/parse"
 import { env } from "@/lib/env"
+import { pushToOsBridge } from "@/lib/server/bridge-auth"
+import { checkRateLimit, clientKeyFromRequest, rateLimitResponse } from "@/lib/server/rate-limit"
 import type { Database } from "@/types/database.types"
 
 export const runtime = "nodejs"
@@ -50,6 +53,9 @@ async function readInput(request: Request): Promise<Partial<Record<Field, string
 }
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(clientKeyFromRequest(request, "api-health"), 60, 60_000)
+  if (!rl.ok) return rateLimitResponse(rl.retryAfterSec)
+
   const input = await readInput(request)
   if (!input.token) return Response.json({ ok: false, error: "Manca il codice personale (token)" }, { status: 400 })
 
@@ -68,6 +74,20 @@ export async function POST(request: Request) {
     const status = error.code === "28000" ? 401 : 400
     return Response.json({ ok: false, error: status === 401 ? "Codice non valido: generane uno nuovo in Impostazioni" : error.message }, { status })
   }
-  return Response.json(data ?? { ok: true })
+  const result = (data ?? { ok: true }) as Record<string, unknown>
+  if (result.ok && !result.empty) {
+    after(async () => {
+      await pushToOsBridge("health_ingest", {
+        day: result.day ?? null,
+        steps: result.steps ?? null,
+        active_calories: result.active_kcal ?? null,
+        resting_hr: result.resting_hr ?? null,
+        hrv_ms: result.hrv_ms ?? null,
+        sleep_total_min: result.sleep_min ?? null,
+        weight_kg: result.weight_kg ?? null,
+      })
+    })
+  }
+  return Response.json(result)
 }
 

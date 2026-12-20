@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useSessionUser } from "@/components/layout/session-user-context"
 import { queryKeys } from "@/lib/query-keys"
 import { createClient } from "@/lib/supabase/client"
-import type { TablesInsert } from "@/types/database.types"
+import type { TablesInsert, TablesUpdate } from "@/types/database.types"
 import type { CalendarPeriod, WellbeingCheckin } from "@/types/domain"
 
 const missingTable = (code?: string) => code === "42P01" || code === "PGRST205" || code === "42703"
@@ -85,6 +85,23 @@ export function useAddCalendarPeriod() {
       const { data, error } = await createClient()
         .from("calendar_periods")
         .insert({ ...input, user_id: user.id })
+        .select("*")
+        .single()
+      if (error) throw new Error(error.message)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.checkin.periods }),
+  })
+}
+
+export function useUpdateCalendarPeriod() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Omit<TablesUpdate<"calendar_periods">, "id" | "user_id"> }) => {
+      const { data, error } = await createClient()
+        .from("calendar_periods")
+        .update(patch)
+        .eq("id", id)
         .select("*")
         .single()
       if (error) throw new Error(error.message)

@@ -247,6 +247,17 @@ export function buildSnapshot(input: AdviceInput, diet: DayWithMeals[] | null, s
       out.push(`- In arrivo entro 3 giorni: ${input.periodContext.upcoming.map((x) => `${x.label} (${x.start_date})`).join(", ")}`)
     }
   }
+  if (input.latestMentalLog || input.cognitiveLoad) {
+    out.push("", "## BENESSERE MENTALE & CARICO COGNITIVO")
+    if (input.latestMentalLog) {
+      const m = input.latestMentalLog
+      out.push(`- Stato mentale odierno: umore ${m.mood_score ?? "—"}/5, ansia ${m.anxiety_score ?? "—"}/5, rimuginio ${m.rumination_score ?? "—"}/5, lucidità ${m.mental_clarity ?? "—"}/5, caffeina ${m.caffeine_mg ?? "—"} mg`)
+    }
+    if (input.cognitiveLoad) {
+      const c = input.cognitiveLoad
+      out.push(`- Studio (ArachnoForge): ${c.study_minutes ?? 0} min oggi${c.next_exam_label ? ` · esame "${c.next_exam_label}" fra ${c.next_exam_days ?? "?"} gg` : ""}${c.recovery_day_active ? " · Recovery Day attivo" : ""}`)
+    }
+  }
 
   return out.join("\n")
 }

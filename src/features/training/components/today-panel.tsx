@@ -1,20 +1,24 @@
 "use client"
 
-import { BedDouble, CheckCircle2, ChevronRight, Flame, Pencil, Play, Plus, Repeat2, Trophy } from "lucide-react"
+import { BedDouble, CheckCircle2, ChevronRight, Flame, Pencil, Play, Plus, Repeat2, ShieldCheck, Trophy } from "lucide-react"
+import { useState } from "react"
 
 import { MuscleFigure } from "@/components/body/muscle-figure"
-import { useProfile } from "@/features/profile/api/profile"
+import { Emoji } from "@/components/shared/emoji"
 import { GlassCard } from "@/components/shared/glass-card"
 import { InsightList } from "@/components/shared/insight-list"
 import { Button } from "@/components/ui/button"
-import { Emoji } from "@/components/shared/emoji"
+import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
+import { useProfile } from "@/features/profile/api/profile"
 import { formatDate, formatNumber, relativeDay, shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { CalendarPeriod } from "@/types/domain"
 
 import { estimateMinutes, exerciseEmoji, isoWeekday, lastPerformanceInPlan, resolveExercise, setsLabel } from "../engine/analysis"
 import type { TrainingReport } from "../engine/report"
 import { TECHNIQUES } from "../engine/techniques"
 import type { TrainingDay, Workout, WorkoutSummary } from "../types"
+import { StreakProtectionDialog } from "./streak-protection-dialog"
 
 const DOW_SHORT = ["L", "M", "M", "G", "V", "S", "D"]
 
@@ -23,6 +27,7 @@ type Report = TrainingReport
 export function TodayPanel({
   report,
   workouts,
+  periods = [],
   recent = [],
   draft,
   onStart,
@@ -33,6 +38,7 @@ export function TodayPanel({
 }: {
   report: Report
   workouts: WorkoutSummary[]
+  periods?: CalendarPeriod[]
   recent?: Workout[]
   draft: boolean
   onStart: (d: TrainingDay | null) => void
@@ -145,7 +151,7 @@ export function TodayPanel({
           )}
         </GlassCard>
 
-        <WeekCard report={report} workouts={workouts} />
+        <WeekCard report={report} workouts={workouts} periods={periods} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -206,10 +212,12 @@ export function TodayPanel({
 }
 
 /** Settimana in corso + numeri chiave + andamento delle ultime 12 settimane, in un'unica card. */
-function WeekCard({ report, workouts }: { report: Report; workouts: WorkoutSummary[] }) {
+function WeekCard({ report, workouts, periods }: { report: Report; workouts: WorkoutSummary[]; periods: CalendarPeriod[] }) {
+  const [protectOpen, setProtectOpen] = useState(false)
   const today = todayISO()
   const monday = shiftISO(today, -(isoWeekday(today) - 1))
   const sunday = shiftISO(monday, 6)
+  const pausedDates = getActivePeriodContext(sunday, periods).pausedDates
   const done = new Set(workouts.filter((w) => w.workout_date >= monday && w.workout_date <= sunday).map((w) => w.workout_date))
   const planned = new Set((report.tree?.days ?? []).map((d) => d.day_of_week).filter(Boolean) as number[])
   const plannedPerWeek = report.plan?.sessionsPerWeek ?? null
@@ -225,18 +233,37 @@ function WeekCard({ report, workouts }: { report: Report; workouts: WorkoutSumma
 
   return (
     <GlassCard className="flex flex-col p-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold">Questa settimana</h3>
-        <p className="text-xs text-muted-foreground tabular">
-          {weekDone}
-          {plannedPerWeek ? `/${plannedPerWeek}` : ""} sessioni
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h3 className="text-sm font-semibold">Questa settimana</h3>
+          <p className="text-xs text-muted-foreground tabular">
+            {weekDone}
+            {plannedPerWeek ? `/${plannedPerWeek}` : ""} sessioni
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setProtectOpen(true)}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+            report.streakProtected
+              ? "border-bia/40 bg-bia/15 text-bia hover:bg-bia/20"
+              : "border-border text-muted-foreground hover:border-bia/40 hover:text-foreground",
+          )}
+          title="Malattia, palestra chiusa o vacanza? Proteggi la streak senza perdere le settimane di fila"
+        >
+          <ShieldCheck className="size-3.5" />
+          <span className="max-w-[160px] truncate">
+            {report.streakProtected ? `Streak protetta · ${report.streakProtectionLabel ?? "Attiva"}` : "Proteggi streak"}
+          </span>
+        </button>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1.5">
         {DOW_SHORT.map((label, i) => {
           const date = shiftISO(monday, i)
           const isToday = date === today
           const isDone = done.has(date)
+          const isPaused = pausedDates.has(date)
           const isPlanned = planned.has(i + 1)
           return (
             <div key={date} className="flex flex-col items-center gap-1">
@@ -244,10 +271,18 @@ function WeekCard({ report, workouts }: { report: Report; workouts: WorkoutSumma
               <span
                 className={cn(
                   "grid size-8 place-items-center rounded-full text-[11px] tabular ring-1 ring-inset",
-                  isDone ? "bg-gain text-background ring-gain" : isPlanned ? (date < today ? "ring-warn/50 text-warn" : "ring-neon/40 text-foreground") : "ring-border text-muted-foreground",
+                  isDone
+                    ? "bg-gain text-background ring-gain"
+                    : isPaused
+                      ? "bg-bia/10 text-bia ring-bia/50"
+                      : isPlanned
+                        ? date < today
+                          ? "ring-warn/50 text-warn"
+                          : "ring-neon/40 text-foreground"
+                        : "ring-border text-muted-foreground",
                   isToday && !isDone && "ring-2 ring-neon",
                 )}
-                title={isDone ? "Allenamento fatto" : isPlanned ? "In programma" : "Riposo"}
+                title={isDone ? "Allenamento fatto" : isPaused ? "Giorno protetto (nessuna penalità)" : isPlanned ? "In programma" : "Riposo"}
               >
                 {isDone ? <CheckCircle2 className="size-4" /> : Number(date.slice(8))}
               </span>
@@ -291,6 +326,7 @@ function WeekCard({ report, workouts }: { report: Report; workouts: WorkoutSumma
         ))}
       </div>
       <p className="mt-1.5 text-[10px] text-muted-foreground">Ultime 12 settimane{plannedPerWeek ? ` · verde = obiettivo raggiunto` : ""}</p>
+      <StreakProtectionDialog open={protectOpen} onOpenChange={setProtectOpen} periods={periods} />
     </GlassCard>
   )
 }

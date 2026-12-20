@@ -54,4 +54,10 @@ export const queryKeys = {
     list: ["photos", "list"] as const,
     urls: (paths: string[]) => ["photos", "urls", ...paths] as const,
   },
+  mental: {
+    logs: ["mental", "logs"] as const,
+    thoughts: ["mental", "thoughts"] as const,
+    sessions: ["mental", "sessions"] as const,
+    cognitive: ["mental", "cognitive"] as const,
+  },
 } as const

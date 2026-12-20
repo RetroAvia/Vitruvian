@@ -13,7 +13,7 @@ import { formatDate, shiftISO, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import type { CalendarPeriod } from "@/types/domain"
 
-import { useAddCalendarPeriod, useDeleteCalendarPeriod } from "../api/checkin"
+import { useAddCalendarPeriod, useDeleteCalendarPeriod, useUpdateCalendarPeriod } from "../api/checkin"
 
 const KIND_LABELS: Record<CalendarPeriod["kind"], string> = {
   exams: "Esami",
@@ -28,6 +28,7 @@ const KIND_LABELS: Record<CalendarPeriod["kind"], string> = {
 
 export function PeriodsCard({ periods }: { periods: CalendarPeriod[] }) {
   const add = useAddCalendarPeriod()
+  const update = useUpdateCalendarPeriod()
   const del = useDeleteCalendarPeriod()
   const today = todayISO()
   const [label, setLabel] = useState("")
@@ -56,6 +57,23 @@ export function PeriodsCard({ periods }: { periods: CalendarPeriod[] }) {
       })
       playSound("success")
       toast.success(`Periodo "${preset.label}" attivato`, { description: "Streak e obiettivi adattati automaticamente." })
+    } catch (e) {
+      toast.error("Errore", { description: e instanceof Error ? e.message : undefined })
+    }
+  }
+
+  async function endToday(p: CalendarPeriod) {
+    try {
+      if (p.start_date < today) {
+        await update.mutateAsync({
+          id: p.id,
+          patch: { end_date: shiftISO(today, -1) },
+        })
+      } else {
+        await del.mutateAsync(p.id)
+      }
+      playSound("tap")
+      toast.success("Periodo terminato")
     } catch (e) {
       toast.error("Errore", { description: e instanceof Error ? e.message : undefined })
     }
@@ -118,10 +136,12 @@ export function PeriodsCard({ periods }: { periods: CalendarPeriod[] }) {
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Attivazione rapida da oggi</p>
         <div className="flex flex-wrap gap-1.5">
           {[
-            { label: "Sessione esami (14g)", kind: "exams" as const, days: 14, cal: "flexible" as const, tr: "reduced" as const },
-            { label: "Settimana intensa (7g)", kind: "high_stress" as const, days: 7, cal: "flexible" as const, tr: "reduced" as const },
-            { label: "Vacanza (7g)", kind: "vacation" as const, days: 7, cal: "pause" as const, tr: "pause" as const },
-            { label: "Scarico programmato (7g)", kind: "deload" as const, days: 7, cal: "maintenance" as const, tr: "deload" as const },
+            { label: "Malato / stop (3g)", kind: "illness" as const, days: 2, cal: "maintenance" as const, tr: "pause" as const },
+            { label: "Palestra chiusa (oggi)", kind: "holiday" as const, days: 0, cal: "normal" as const, tr: "pause" as const },
+            { label: "Sessione esami (14g)", kind: "exams" as const, days: 13, cal: "flexible" as const, tr: "reduced" as const },
+            { label: "Settimana intensa (7g)", kind: "high_stress" as const, days: 6, cal: "flexible" as const, tr: "reduced" as const },
+            { label: "Vacanza (7g)", kind: "vacation" as const, days: 6, cal: "pause" as const, tr: "pause" as const },
+            { label: "Scarico programmato (7g)", kind: "deload" as const, days: 6, cal: "maintenance" as const, tr: "deload" as const },
           ].map((p) => (
             <Button key={p.label} type="button" size="sm" variant="outline" className="h-8 rounded-xl text-xs" disabled={add.isPending} onClick={() => void quickAdd(p)}>
               <Plus className="size-3.5" /> {p.label}
@@ -160,27 +180,41 @@ export function PeriodsCard({ periods }: { periods: CalendarPeriod[] }) {
       {periods.length > 0 && (
         <ul className="space-y-2">
           {periods.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl bg-accent/30 px-3 py-2 text-xs">
-              <div className="min-w-0">
-                <p className="truncate font-semibold">
-                  {p.label} <span className="font-normal text-muted-foreground">· {KIND_LABELS[p.kind]}</span>
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {formatDate(p.start_date, "medium")} → {formatDate(p.end_date, "medium")}
-                  {p.pause_streaks ? " · streak protetta" : ""}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-8 shrink-0 text-muted-foreground hover:text-danger"
-                aria-label={`Elimina ${p.label}`}
-                onClick={() => void del.mutateAsync(p.id)}
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </li>
+                    <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl bg-accent/30 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">
+                          {p.label} <span className="font-normal text-muted-foreground">· {KIND_LABELS[p.kind]}</span>
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {formatDate(p.start_date, "medium")} → {formatDate(p.end_date, "medium")}
+                          {p.pause_streaks ? " · streak protetta" : ""}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {p.start_date <= today && p.end_date >= today && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 rounded-lg px-2 text-[11px]"
+                            disabled={add.isPending || del.isPending}
+                            onClick={() => void endToday(p)}
+                          >
+                            Termina oggi
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-8 shrink-0 text-muted-foreground hover:text-danger"
+                          aria-label={`Elimina ${p.label}`}
+                          onClick={() => void del.mutateAsync(p.id)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
+                    </li>
           ))}
         </ul>
       )}

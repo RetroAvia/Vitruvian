@@ -53,19 +53,26 @@ interface UiState {
   restoreAdvice: (userId: string) => void
 }
 
+export const DEFAULT_UI_STATE = {
+  sidebarCollapsed: false,
+  timeRange: "all" as TimeRange,
+  checkupColumns: ["bia", "circ"] as CheckupColumnGroup[],
+  showDeltas: true,
+  soundEnabled: true,
+  restSound: true,
+  idleLogoutMinutes: 0,
+  offlineCache: true,
+  autoLaunchAppleFitness: false,
+  availablePlates: [25, 20, 15, 10, 5, 2.5, 1.25],
+  dismissedAdvice: {} as Record<string, string>,
+}
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
-      sidebarCollapsed: false,
-      timeRange: "all",
-      checkupColumns: ["bia", "circ"],
-      showDeltas: true,
-      soundEnabled: true,
-      restSound: true,
-      idleLogoutMinutes: 0,
-      offlineCache: true,
-      autoLaunchAppleFitness: false,
-      availablePlates: [25, 20, 15, 10, 5, 2.5, 1.25],
+      ...DEFAULT_UI_STATE,
+      checkupColumns: [...DEFAULT_UI_STATE.checkupColumns],
+      availablePlates: [...DEFAULT_UI_STATE.availablePlates],
       dismissedAdvice: {},
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTimeRange: (timeRange) => set({ timeRange }),
