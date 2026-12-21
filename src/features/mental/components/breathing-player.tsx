@@ -1,14 +1,24 @@
 "use client"
 
-import { CheckCircle2, Info, Pause, Play, RotateCcw, TrendingDown, Volume2, VolumeX, Wind } from "lucide-react"
+import { AudioLines, CheckCircle2, Info, Pause, Play, RotateCcw, TrendingDown, Volume2, VolumeX, Wind } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { GlassCard } from "@/components/shared/glass-card"
 import { InfoTip } from "@/components/shared/info-tip"
 import { Button } from "@/components/ui/button"
+import {
+  BREATHING_CLIP_IDS,
+  DEFAULT_MEDITATION_VOICE,
+  playBreathingVoiceCue,
+  preloadMeditationVoiceClips,
+  stopSpeaking,
+  unlockMeditationAudio,
+  type MeditationVoiceId,
+} from "@/lib/meditation-audio"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
+import { useUiStore } from "@/stores/ui-store"
 
 import { type MindRegulationSession, useLogRegulationSession } from "../api/mental"
 import { GROUNDING_STEPS, REGULATION_PROTOCOLS, type RegulationProtocolId } from "../engine/protocols"
@@ -72,6 +82,19 @@ export function BreathingPlayer({
   sessions?: MindRegulationSession[]
 }) {
   const logSession = useLogRegulationSession()
+  const storedVoiceId = useUiStore((s) => s.meditationVoiceId)
+  const storedVoiceVolume = useUiStore((s) => s.meditationVoiceVolume)
+  const storedBreathingVoice = useUiStore((s) => s.breathingVoiceEnabled)
+  const setBreathingVoiceEnabled = useUiStore((s) => s.setBreathingVoiceEnabled)
+
+  const voiceId: MeditationVoiceId =
+    storedVoiceId === "aura" || storedVoiceId === "enea" ? storedVoiceId : DEFAULT_MEDITATION_VOICE
+  const voiceVolume =
+    typeof storedVoiceVolume === "number" && Number.isFinite(storedVoiceVolume)
+      ? Math.max(0.25, Math.min(1, storedVoiceVolume))
+      : 0.85
+  const voiceEnabled = Boolean(storedBreathingVoice)
+
   const [selectedId, setSelectedId] = useState<string>(defaultProtocol)
   const [preset, setPreset] = useState<CyclePreset>("standard")
   const [cueSound, setCueSound] = useState(true)
@@ -123,6 +146,7 @@ export function BreathingPlayer({
   )
 
   const reset = useCallback(() => {
+    stopSpeaking()
     setRunning(false)
     setDone(false)
     setCycle(1)
@@ -137,6 +161,12 @@ export function BreathingPlayer({
     cycleRef.current = 1
     phaseIdxRef.current = 0
     groundingStartedAtRef.current = null
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking()
+    }
   }, [])
 
   useEffect(() => {
@@ -163,6 +193,9 @@ export function BreathingPlayer({
             setDone(true)
             setElapsedInPhase(currentPhase.seconds)
             emitCue("success")
+            if (voiceEnabled) {
+              playBreathingVoiceCue("Completato", { voiceId, volume: voiceVolume })
+            }
             return
           }
           cycleRef.current += 1
@@ -170,10 +203,18 @@ export function BreathingPlayer({
           setCycle(cycleRef.current)
           setPhaseIdx(0)
           emitCue("tap")
+          if (voiceEnabled) {
+            const nextLabel = protocol.phases[0]?.label
+            if (nextLabel) playBreathingVoiceCue(nextLabel, { voiceId, volume: voiceVolume })
+          }
         } else {
           phaseIdxRef.current = nextPhaseIdx
           setPhaseIdx(nextPhaseIdx)
           emitCue("tap")
+          if (voiceEnabled) {
+            const nextLabel = protocol.phases[nextPhaseIdx]?.label
+            if (nextLabel) playBreathingVoiceCue(nextLabel, { voiceId, volume: voiceVolume })
+          }
         }
         phaseStartRef.current = current
         phaseOffsetMsRef.current = 0
@@ -189,7 +230,7 @@ export function BreathingPlayer({
       totalOffsetMsRef.current += stopNow - totalStartRef.current
       window.clearInterval(tick)
     }
-  }, [running, isGrounding, protocol, targetCycles, emitCue])
+  }, [running, isGrounding, protocol, targetCycles, emitCue, voiceEnabled, voiceId, voiceVolume])
 
   const handleSaveSession = async () => {
     const rawSec = isGrounding
@@ -247,6 +288,33 @@ export function BreathingPlayer({
               {effectiveness.count} sess.
               {effectiveness.avgDrop > 0 ? ` · -${effectiveness.avgDrop.toFixed(1)}` : ""}
             </span>
+          )}
+          {!isGrounding && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !voiceEnabled
+                setBreathingVoiceEnabled(next)
+                if (next) {
+                  unlockMeditationAudio()
+                  preloadMeditationVoiceClips(voiceId, [...BREATHING_CLIP_IDS])
+                } else {
+                  stopSpeaking()
+                }
+              }}
+              aria-pressed={voiceEnabled}
+              aria-label={voiceEnabled ? "Disattiva voce guida respiro" : "Attiva voce guida respiro"}
+              title={voiceEnabled ? "Disattiva voce guida respiro" : "Attiva voce guida respiro"}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition-colors",
+                voiceEnabled
+                  ? "border-gain/50 bg-gain/12 text-gain"
+                  : "border-border/70 bg-background/40 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <AudioLines className="size-3.5" />
+              <span>Voce</span>
+            </button>
           )}
           <button
             type="button"
@@ -433,7 +501,21 @@ export function BreathingPlayer({
               <Button
                 type="button"
                 variant={running ? "outline" : "default"}
-                onClick={() => setRunning((r) => !r)}
+                onClick={() => {
+                  if (running) {
+                    stopSpeaking()
+                    setRunning(false)
+                  } else {
+                    if (voiceEnabled) {
+                      unlockMeditationAudio()
+                      preloadMeditationVoiceClips(voiceId, [...BREATHING_CLIP_IDS])
+                      if (totalSec === 0) {
+                        playBreathingVoiceCue(phase.label, { voiceId, volume: voiceVolume })
+                      }
+                    }
+                    setRunning(true)
+                  }
+                }}
                 className="h-11 flex-1 gap-2 sm:h-10 sm:min-w-36 sm:flex-none"
               >
                 {running ? <Pause className="size-4" /> : <Play className="size-4" />}

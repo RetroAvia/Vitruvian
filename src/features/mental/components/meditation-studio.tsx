@@ -3,6 +3,7 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import {
   ArrowRight,
+  AudioLines,
   Bell,
   BellOff,
   CheckCircle2,
@@ -32,9 +33,15 @@ import { useWakeLock } from "@/features/training/components/player-timers"
 import { relativeDay } from "@/lib/format"
 import {
   createSoundscapeController,
+  DEFAULT_MEDITATION_VOICE,
+  getMeditationCueClipId,
+  MEDITATION_VOICES,
   playMeditationBell,
-  speakItalianCue,
+  playMeditationVoiceClip,
+  preloadMeditationVoiceClips,
   stopSpeaking,
+  unlockMeditationAudio,
+  type MeditationVoiceId,
   type SoundscapeController,
 } from "@/lib/meditation-audio"
 import { playSound } from "@/lib/sound"
@@ -116,7 +123,21 @@ const ACCENT_RING = {
 
 export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationSession[] }) {
   const experienceMode = useUiStore((s) => s.experienceMode)
+  const storedVoiceId = useUiStore((s) => s.meditationVoiceId)
+  const storedVoiceEnabled = useUiStore((s) => s.meditationVoiceEnabled)
+  const storedVoiceVolume = useUiStore((s) => s.meditationVoiceVolume)
+  const setMeditationVoiceId = useUiStore((s) => s.setMeditationVoiceId)
+  const setMeditationVoiceEnabled = useUiStore((s) => s.setMeditationVoiceEnabled)
+  const setMeditationVoiceVolume = useUiStore((s) => s.setMeditationVoiceVolume)
   const logMeditation = useLogMeditationSession()
+
+  const voiceId: MeditationVoiceId =
+    storedVoiceId === "aura" || storedVoiceId === "enea" ? storedVoiceId : DEFAULT_MEDITATION_VOICE
+  const voicePrefEnabled = typeof storedVoiceEnabled === "boolean" ? storedVoiceEnabled : true
+  const voiceVolume =
+    typeof storedVoiceVolume === "number" && Number.isFinite(storedVoiceVolume)
+      ? Math.max(0.25, Math.min(1, storedVoiceVolume))
+      : 0.85
 
   const [level, setLevel] = useState<MeditationLevel>(() => (experienceMode === "guided" ? "beginner" : "intermediate"))
   const levelPrograms = useMemo(() => MEDITATION_PROGRAMS.filter((p) => p.level === level), [level])
@@ -132,9 +153,9 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
   const [volume, setVolume] = useState<number>(0.45)
   const [intervalBell, setIntervalBell] = useState<MeditationIntervalBell>("halfway")
   const [bellsEnabled, setBellsEnabled] = useState(true)
-  const [voiceEnabled, setVoiceEnabled] = useState(false)
   const [prepEnabled, setPrepEnabled] = useState(true)
   const [tensionBefore, setTensionBefore] = useState(3)
+  const [previewingVoice, setPreviewingVoice] = useState(false)
 
   // Stato overlay santuario
   const [stage, setStage] = useState<"idle" | "prep" | "running" | "paused" | "reflect">("idle")
@@ -158,6 +179,17 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
   const offsetMsRef = useRef<number>(0)
   const firedBellsRef = useRef<Set<number>>(new Set())
   const lastSpokenIdxRef = useRef<number>(-1)
+  const voiceTimerRef = useRef<number | null>(null)
+  const prepVoicePlayedRef = useRef<boolean>(false)
+
+  const voiceEnabled = voicePrefEnabled && !program.isSilentTimer
+
+  const clearVoiceTimer = useCallback(() => {
+    if (voiceTimerRef.current != null) {
+      window.clearTimeout(voiceTimerRef.current)
+      voiceTimerRef.current = null
+    }
+  }, [])
 
   const selectLevel = (next: MeditationLevel) => {
     setLevel(next)
@@ -166,7 +198,6 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
       setSelectedId(first.id)
       setDurationMin(first.defaultDurationMin)
       setSoundscape(first.defaultSoundscape)
-      if (first.isSilentTimer) setVoiceEnabled(false)
     }
     playSound("tap")
   }
@@ -177,7 +208,6 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
     setSelectedId(found.id)
     setDurationMin(found.defaultDurationMin)
     setSoundscape(found.defaultSoundscape)
-    if (found.isSilentTimer) setVoiceEnabled(false)
     playSound("tap")
   }
 
@@ -187,9 +217,37 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
   }, [])
 
   const stopAllAudio = useCallback(() => {
+    clearVoiceTimer()
     soundCtrlRef.current?.stop()
     stopSpeaking()
-  }, [])
+    setPreviewingVoice(false)
+  }, [clearVoiceTimer])
+
+  const handleSelectVoice = (next: MeditationVoiceId) => {
+    if (previewingVoice) {
+      stopSpeaking()
+      setPreviewingVoice(false)
+    }
+    setMeditationVoiceId(next)
+    playSound("tap")
+  }
+
+  const toggleVoicePreview = () => {
+    unlockMeditationAudio()
+    if (previewingVoice) {
+      stopSpeaking()
+      setPreviewingVoice(false)
+      return
+    }
+    setPreviewingVoice(true)
+    void playMeditationVoiceClip({
+      clipId: "voice_preview",
+      voiceId,
+      volume: voiceVolume,
+      fallbackText: "Benvenuto nel tuo spazio di quiete. Fai un respiro lento e profondo, e lascia andare ogni tensione.",
+      onEnd: () => setPreviewingVoice(false),
+    })
+  }
 
   useEffect(() => {
     return () => {
@@ -270,22 +328,72 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
     }
   }, [stage, totalSec, bellsEnabled, bellTargets, stopAllAudio, tensionBefore])
 
-  // Guida vocale italiana opzionale al cambio fase
+  // Voce calma durante la preparazione (10s)
   useEffect(() => {
-    if (stage !== "running" || !voiceEnabled || program.isSilentTimer) return
+    if (stage !== "prep" || !voiceEnabled || prepVoicePlayedRef.current) return
+    prepVoicePlayedRef.current = true
+    const t = window.setTimeout(() => {
+      void playMeditationVoiceClip({
+        clipId: "prep_intro",
+        voiceId,
+        volume: voiceVolume,
+        fallbackText: "Trova una posizione comoda. Lascia scendere le spalle e chiudi dolcemente gli occhi.",
+      })
+    }, 450)
+    return () => window.clearTimeout(t)
+  }, [stage, voiceEnabled, voiceId, voiceVolume])
+
+  // Guida vocale italiana studio al cambio fase (con respiro iniziale dopo la campana)
+  useEffect(() => {
+    if (stage !== "running" || !voiceEnabled) return
     const step = activeStep.current
     if (!step || step.index === lastSpokenIdxRef.current) return
     lastSpokenIdxRef.current = step.index
-    speakItalianCue(`${step.title}. ${step.guidance}`)
-  }, [stage, voiceEnabled, program.isSilentTimer, activeStep.current])
+    clearVoiceTimer()
+
+    const clipId = getMeditationCueClipId(program.id, step.index)
+    const fallbackText = `${step.title}. ${step.guidance}`
+    const delayMs = step.index === 0 && bellsEnabled ? 1600 : 0
+
+    const trigger = () => {
+      void playMeditationVoiceClip({
+        clipId,
+        voiceId,
+        volume: voiceVolume,
+        fallbackText,
+      })
+    }
+
+    if (delayMs > 0) {
+      voiceTimerRef.current = window.setTimeout(() => {
+        voiceTimerRef.current = null
+        trigger()
+      }, delayMs)
+    } else {
+      trigger()
+    }
+
+    return () => clearVoiceTimer()
+  }, [stage, voiceEnabled, program.id, bellsEnabled, voiceId, voiceVolume, activeStep.current, clearVoiceTimer])
 
   const startSession = () => {
+    unlockMeditationAudio()
+    clearVoiceTimer()
+    stopSpeaking()
+    setPreviewingVoice(false)
     setReflectionNote("")
     setSoundMuted(false)
     setElapsedSec(0)
     offsetMsRef.current = 0
     firedBellsRef.current = new Set()
     lastSpokenIdxRef.current = -1
+    prepVoicePlayedRef.current = false
+    if (voiceEnabled) {
+      preloadMeditationVoiceClips(voiceId, [
+        "prep_intro",
+        ...timeline.map((_, i) => getMeditationCueClipId(program.id, i)),
+      ])
+    }
     if (prepEnabled) {
       setPrepLeft(10)
       setStage("prep")
@@ -530,14 +638,21 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
               {!program.isSilentTimer && (
                 <button
                   type="button"
-                  aria-pressed={voiceEnabled}
-                  onClick={() => setVoiceEnabled((v) => !v)}
+                  aria-pressed={voicePrefEnabled}
+                  onClick={() => {
+                    const next = !voicePrefEnabled
+                    setMeditationVoiceEnabled(next)
+                    if (!next && previewingVoice) {
+                      stopSpeaking()
+                      setPreviewingVoice(false)
+                    }
+                  }}
                   className={cn(
                     "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors",
-                    voiceEnabled ? "border-gain/45 bg-gain/12 text-foreground" : "border-border/60 text-muted-foreground",
+                    voicePrefEnabled ? "border-gain/45 bg-gain/12 text-foreground" : "border-border/60 text-muted-foreground",
                   )}
                 >
-                  <Volume2 className={cn("size-3.5", voiceEnabled && "text-gain")} />
+                  <AudioLines className={cn("size-3.5", voicePrefEnabled && "text-gain")} />
                   Voce guida IT
                 </button>
               )}
@@ -554,6 +669,73 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
                 Prep. 10s
               </button>
             </div>
+
+            {!program.isSilentTimer && (
+              <div className="surface-inset space-y-2.5 rounded-2xl p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <AudioLines className="size-3.5 text-gain" />
+                    Guida vocale calma
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleVoicePreview}
+                    aria-pressed={previewingVoice}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors active:scale-95",
+                      previewingVoice
+                        ? "border-gain/50 bg-gain/15 text-gain"
+                        : "border-border/70 bg-background/50 text-foreground hover:border-gain/40 hover:text-gain",
+                    )}
+                  >
+                    {previewingVoice ? <Square className="size-2.5 fill-current" /> : <Play className="size-2.5 fill-current" />}
+                    {previewingVoice ? "Stop" : "Ascolta"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {MEDITATION_VOICES.map((v) => {
+                    const active = voiceId === v.id
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleSelectVoice(v.id)}
+                        className={cn(
+                          "rounded-xl border px-2.5 py-2 text-left transition-colors active:scale-[0.99]",
+                          active
+                            ? "border-gain/50 bg-gain/12 text-foreground"
+                            : "border-border/60 bg-background/40 text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <p className="text-xs font-semibold text-foreground">{v.label}</p>
+                        <p className="text-[10px] text-muted-foreground">{v.subtitle}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {voicePrefEnabled && (
+                  <div className="flex items-center gap-2.5 pt-0.5">
+                    <VolumeX className="size-3.5 shrink-0 text-muted-foreground" />
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={1}
+                      step={0.05}
+                      value={voiceVolume}
+                      onChange={(e) => setMeditationVoiceVolume(Number(e.target.value))}
+                      aria-label="Volume voce guida"
+                      className="h-1.5 flex-1 cursor-pointer accent-primary"
+                    />
+                    <span className="w-8 text-right font-mono text-[10px] tabular text-muted-foreground">
+                      {Math.round(voiceVolume * 100)}%
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Soundscape + Volume + Tensione prima */}
@@ -807,18 +989,55 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
                       type="button"
                       onClick={() => setSoundMuted((m) => !m)}
                       aria-label={soundMuted ? "Riattiva ambiente sonoro" : "Silenzia ambiente sonoro"}
+                      title={soundMuted ? "Riattiva ambiente sonoro" : "Silenzia ambiente sonoro"}
                       className="grid size-12 place-items-center rounded-2xl border border-border/70 bg-card/60 text-muted-foreground hover:text-foreground"
                     >
                       {soundMuted ? <VolumeX className="size-5" /> : <Volume2 className="size-5 text-neon" />}
+                    </button>
+                  )}
+                  {!program.isSilentTimer && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !voicePrefEnabled
+                        setMeditationVoiceEnabled(next)
+                        if (!next) {
+                          clearVoiceTimer()
+                          stopSpeaking()
+                        } else if (stage === "running") {
+                          const step = activeStep.current
+                          if (step) {
+                            lastSpokenIdxRef.current = step.index
+                            void playMeditationVoiceClip({
+                              clipId: getMeditationCueClipId(program.id, step.index),
+                              voiceId,
+                              volume: voiceVolume,
+                              fallbackText: `${step.title}. ${step.guidance}`,
+                            })
+                          }
+                        }
+                      }}
+                      aria-label={voicePrefEnabled ? "Disattiva voce guida" : "Attiva voce guida"}
+                      title={voicePrefEnabled ? "Disattiva voce guida" : "Attiva voce guida"}
+                      className={cn(
+                        "grid size-12 place-items-center rounded-2xl border bg-card/60 transition-colors",
+                        voicePrefEnabled
+                          ? "border-gain/45 text-gain hover:border-gain/70"
+                          : "border-border/70 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {voicePrefEnabled ? <AudioLines className="size-5" /> : <AudioLines className="size-5 opacity-40" />}
                     </button>
                   )}
                   <Button
                     size="lg"
                     onClick={() => {
                       if (stage === "running") {
+                        clearVoiceTimer()
                         stopSpeaking()
                         setStage("paused")
                       } else {
+                        unlockMeditationAudio()
                         setStage("running")
                       }
                     }}
@@ -840,6 +1059,9 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
               )}
               {stage === "prep" && (
                 <Button variant="outline" onClick={() => {
+                  unlockMeditationAudio()
+                  clearVoiceTimer()
+                  stopSpeaking()
                   offsetMsRef.current = 0
                   runStartMsRef.current = performance.now()
                   firedBellsRef.current = new Set()

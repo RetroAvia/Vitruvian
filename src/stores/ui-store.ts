@@ -6,6 +6,8 @@
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
+import type { MeditationVoiceId } from "@/lib/meditation-audio"
+
 export type TimeRange = "3m" | "6m" | "1y" | "all"
 
 export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
@@ -84,6 +86,14 @@ interface UiState {
   soundEnabled: boolean
   /** Bip a fine recupero (e negli ultimi 3 secondi) */
   restSound: boolean
+  /** Voce guida preferita per Meditazione & Respiro */
+  meditationVoiceId: MeditationVoiceId
+  /** Attiva la voce guida durante le meditazioni guidate */
+  meditationVoiceEnabled: boolean
+  /** Volume voce guida (0.25–1) */
+  meditationVoiceVolume: number
+  /** Attiva i cue vocali calmi durante il reset respiratorio */
+  breathingVoiceEnabled: boolean
   /** Disconnessione automatica dopo N minuti di inattività (0 = mai) */
   idleLogoutMinutes: number
   /** Copia locale dei dati per l'avvio istantaneo */
@@ -104,6 +114,10 @@ interface UiState {
   setShowDeltas: (value: boolean) => void
   setSoundEnabled: (value: boolean) => void
   setRestSound: (value: boolean) => void
+  setMeditationVoiceId: (voiceId: MeditationVoiceId) => void
+  setMeditationVoiceEnabled: (enabled: boolean) => void
+  setMeditationVoiceVolume: (volume: number) => void
+  setBreathingVoiceEnabled: (enabled: boolean) => void
   setIdleLogoutMinutes: (value: number) => void
   setOfflineCache: (value: boolean) => void
   setAutoLaunchAppleFitness: (value: boolean) => void
@@ -124,6 +138,10 @@ export const DEFAULT_UI_STATE = {
   showDeltas: true,
   soundEnabled: true,
   restSound: true,
+  meditationVoiceId: "aura" as MeditationVoiceId,
+  meditationVoiceEnabled: true,
+  meditationVoiceVolume: 0.85,
+  breathingVoiceEnabled: false,
   idleLogoutMinutes: 0,
   offlineCache: true,
   autoLaunchAppleFitness: false,
@@ -153,6 +171,11 @@ export const useUiStore = create<UiState>()(
       setShowDeltas: (showDeltas) => set({ showDeltas }),
       setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
       setRestSound: (restSound) => set({ restSound }),
+      setMeditationVoiceId: (meditationVoiceId) => set({ meditationVoiceId }),
+      setMeditationVoiceEnabled: (meditationVoiceEnabled) => set({ meditationVoiceEnabled }),
+      setMeditationVoiceVolume: (meditationVoiceVolume) =>
+        set({ meditationVoiceVolume: Math.max(0.25, Math.min(1, meditationVoiceVolume)) }),
+      setBreathingVoiceEnabled: (breathingVoiceEnabled) => set({ breathingVoiceEnabled }),
       setIdleLogoutMinutes: (idleLogoutMinutes) => set({ idleLogoutMinutes }),
       setOfflineCache: (offlineCache) => set({ offlineCache }),
       setAutoLaunchAppleFitness: (autoLaunchAppleFitness) => set({ autoLaunchAppleFitness }),

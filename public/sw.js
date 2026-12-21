@@ -11,7 +11,7 @@
  *  - Notifiche del recupero: "push" dal server a fine recupero, "rest-show" dalla
  *    pagina quando blocchi il telefono (esercizio, serie, ora di fine).
  */
-const VERSION = "v6"
+const VERSION = "v7"
 const STATIC = `vt-static-${VERSION}`
 const PAGES = `vt-pages-${VERSION}`
 const ASSETS = `vt-assets-${VERSION}`
@@ -164,6 +164,10 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request, STATIC))
+    return
+  }
+  if (url.pathname.startsWith("/audio/") || /\.mp3$/.test(url.pathname)) {
+    event.respondWith(cacheFirst(request, ASSETS))
     return
   }
   if (url.pathname.startsWith("/icons/") || /\.(?:png|svg|ico|webp|woff2?)$/.test(url.pathname) || url.pathname === "/manifest.webmanifest") {

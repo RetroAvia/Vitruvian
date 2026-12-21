@@ -1,4 +1,14 @@
+import fs from "node:fs"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
+
+import {
+  BREATHING_CLIP_IDS,
+  getBreathingClipId,
+  getMeditationClipUrl,
+  getMeditationCueClipId,
+  MEDITATION_VOICES,
+} from "@/lib/meditation-audio"
 
 import {
   computeIntervalBellSeconds,
@@ -9,6 +19,7 @@ import {
   parseMeditationSession,
   resolveMeditationTimeline,
 } from "../meditation"
+import { REGULATION_PROTOCOLS } from "../protocols"
 
 describe("meditation engine", () => {
   it("ships 12 complete programs across beginner, intermediate, and advanced levels", () => {
@@ -111,5 +122,36 @@ describe("meditation engine", () => {
     expect(stats.totalMinutes).toBe(25)
     expect(stats.streakDays).toBe(2)
     expect(stats.avgTensionDrop).toBeCloseTo(2.5, 2)
+  })
+
+  it("maps every breathing phase label and meditation cue to valid audio clip paths", () => {
+    for (const protocol of REGULATION_PROTOCOLS) {
+      for (const phase of protocol.phases) {
+        const clipId = getBreathingClipId(phase.label)
+        expect(clipId, `Missing breathing clip mapping for phase "${phase.label}"`).not.toBeNull()
+        expect(BREATHING_CLIP_IDS).toContain(clipId)
+      }
+    }
+    expect(getBreathingClipId("Completato")).toBe("breath_done")
+    expect(getMeditationCueClipId("breath_anchor", 2)).toBe("breath_anchor_2")
+    expect(getMeditationClipUrl("aura", "breath_anchor_2")).toBe("/audio/meditation/aura/breath_anchor_2.mp3")
+  })
+
+  it("ships all 66 studio-mastered MP3 clips for every registered meditation voice", () => {
+    const guidedCueIds = MEDITATION_PROGRAMS.filter((p) => !p.isSilentTimer).flatMap((p) =>
+      p.cues.map((_, idx) => getMeditationCueClipId(p.id, idx)),
+    )
+    const expectedClipIds = ["prep_intro", "voice_preview", ...BREATHING_CLIP_IDS, ...guidedCueIds]
+    expect(expectedClipIds).toHaveLength(66)
+
+    for (const voice of MEDITATION_VOICES) {
+      const voiceDir = path.resolve(process.cwd(), "public", "audio", "meditation", voice.id)
+      for (const clipId of expectedClipIds) {
+        const filePath = path.join(voiceDir, `${clipId}.mp3`)
+        expect(fs.existsSync(filePath), `Missing audio asset: ${filePath}`).toBe(true)
+        const stat = fs.statSync(filePath)
+        expect(stat.size, `Audio asset too small: ${filePath} (${stat.size}B)`).toBeGreaterThan(1000)
+      }
+    }
   })
 })

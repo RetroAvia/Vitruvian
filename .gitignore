@@ -12,3 +12,5 @@ supabase/.temp/
 .sync/
 .sync-hashes.txt
 Claude outputs/
+scripts/.voice-cache.json
+*.tmp.wav
