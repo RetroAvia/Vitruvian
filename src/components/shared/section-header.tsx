@@ -18,7 +18,7 @@ export function SectionHeader({ title, description, icon: Icon, actions, classNa
     <div className={cn("mb-3.5 flex flex-col gap-2 sm:mb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-3", className)}>
       <div className="flex items-start gap-3">
         {Icon && (
-          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-accent/55 text-neon ring-1 ring-inset ring-border/80">
+          <span className="mt-0.5 grid size-8.5 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-neon/15 via-accent/60 to-transparent text-neon ring-1 ring-inset ring-neon/22 shadow-[0_8px_18px_-12px_var(--neon)]">
             <Icon className="size-4" />
           </span>
         )}

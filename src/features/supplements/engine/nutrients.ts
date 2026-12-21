@@ -24,6 +24,7 @@ export interface NutrientDef {
   aliases?: string[]
   note?: string
   group: "vitamin" | "mineral" | "fatty_acid" | "performance" | "other"
+  isCustom?: boolean
 }
 
 export const NUTRIENTS: NutrientDef[] = [
@@ -54,46 +55,80 @@ export const NUTRIENTS: NutrientDef[] = [
   { code: "sodium", name: "Sodio", unit: "mg", basis: "day", group: "mineral", aliases: ["sodio"] },
   { code: "chromium", name: "Cromo", unit: "µg", ri: 40, basis: "avg", group: "mineral", aliases: ["cromo"] },
   { code: "manganese", name: "Manganese", unit: "mg", ri: 3, basis: "avg", group: "mineral" },
+  { code: "boron", name: "Boro", unit: "mg", ul: 10, basis: "avg", group: "mineral", aliases: ["boro"] },
   // Acidi grassi
   { code: "omega3", name: "Omega-3 (EPA + DHA)", unit: "mg", ri: 250, ul: 5000, basis: "day", group: "fatty_acid", aliases: ["epa_dha", "omega_3", "fish_oil", "olio_di_pesce"], note: "Fino a 5 g/giorno di EPA+DHA considerati sicuri dall'EFSA." },
   { code: "epa", name: "EPA", unit: "mg", basis: "day", group: "fatty_acid" },
   { code: "dha", name: "DHA", unit: "mg", basis: "day", group: "fatty_acid" },
-  // Prestazione
+  // Prestazione & Aminoacidi
   { code: "creatine", name: "Creatina monoidrato", unit: "g", ri: 3, basis: "day", group: "performance", aliases: ["creatina", "creatine_monohydrate"], note: "3–5 g/giorno; aumenta la creatinina nel sangue senza indicare danno renale." },
   { code: "caffeine", name: "Caffeina", unit: "mg", ul: 400, basis: "day", group: "performance", aliases: ["caffeina", "caffeine_anhydrous"], note: "EFSA: fino a 400 mg/giorno (200 mg per singola dose) da tutte le fonti, caffè compreso." },
+  { code: "l_theanine", name: "L-Teanina", unit: "mg", basis: "day", group: "performance", aliases: ["l_teanina", "theanine", "teanina", "l_theanine_100"], note: "Sinergica con la caffeina (rapporto ideale 1:1–2:1) per focus calmo senza nervosismo." },
+  { code: "histidine", name: "L-Istidina", unit: "mg", basis: "day", group: "performance", aliases: ["l_istidina", "istidina", "l_histidine"], note: "Aminoacido essenziale che favorisce l'assorbimento dello zinco." },
   { code: "beta_alanine", name: "Beta-alanina", unit: "g", basis: "day", group: "performance", aliases: ["beta_alanina"], note: "Il formicolio è innocuo; dosi frazionate lo riducono." },
   { code: "citrulline", name: "Citrullina", unit: "g", basis: "day", group: "performance", aliases: ["l_citrulline", "citrulline_malate", "citrullina"] },
   { code: "protein", name: "Proteine", unit: "g", basis: "day", group: "performance", aliases: ["whey", "whey_protein", "proteine", "protein_powder", "isolate"] },
   { code: "eaa", name: "Aminoacidi essenziali / BCAA", unit: "g", basis: "day", group: "performance", aliases: ["bcaa", "essential_amino_acids", "aminoacidi"] },
   { code: "electrolytes", name: "Elettroliti", unit: "g", basis: "day", group: "performance" },
   { code: "carbohydrates", name: "Carboidrati", unit: "g", basis: "day", group: "performance", aliases: ["carbs", "maltodextrin", "maltodestrine", "carboidrati"] },
-  // Altro
+  { code: "taurine", name: "Taurina", unit: "g", basis: "day", group: "performance", aliases: ["taurina"] },
+  { code: "l_tyrosine", name: "L-Tirosina", unit: "mg", basis: "day", group: "performance", aliases: ["l_tirosina", "tyrosine", "tirosina"] },
+  { code: "l_arginine", name: "L-Arginina", unit: "g", basis: "day", group: "performance", aliases: ["l_arginina", "arginine", "arginina"] },
+  { code: "hmb", name: "HMB", unit: "g", basis: "day", group: "performance", aliases: ["beta_hydroxy_beta_methylbutyrate"] },
+  { code: "betaine", name: "Betaina (TMG)", unit: "g", basis: "day", group: "performance", aliases: ["tmg", "betaina", "trimethylglycine"] },
+  { code: "glycine", name: "Glicina", unit: "g", basis: "day", group: "performance", aliases: ["glicina"] },
+  { code: "glutamine", name: "Glutammina", unit: "g", basis: "day", group: "performance", aliases: ["glutammina", "l_glutamine"] },
+  { code: "l_carnitine", name: "L-carnitina", unit: "g", basis: "day", group: "performance", aliases: ["carnitine", "carnitina"] },
+  // Adattogeni, Bellezza & Altro
   { code: "melatonin", name: "Melatonina", unit: "mg", ul: 1, ulSupplementOnly: true, basis: "day", group: "other", aliases: ["melatonina"], note: "In Italia gli integratori possono contenere al massimo 1 mg al giorno." },
-  { code: "ashwagandha", name: "Ashwagandha", unit: "mg", basis: "day", group: "other", aliases: ["withania"], note: "Segnalati rari casi di danno epatico e interazioni con farmaci per la tiroide: evita l'uso continuativo senza parere medico." },
+  { code: "ashwagandha", name: "Ashwagandha", unit: "mg", basis: "day", group: "other", aliases: ["withania", "ksm_66", "ashwagandha_ksm_66"], note: "Segnalati rari casi di danno epatico e interazioni con farmaci per la tiroide: evita l'uso continuativo senza parere medico." },
+  { code: "hydrolyzed_keratin", name: "Cheratina idrolizzata", unit: "mg", basis: "day", group: "other", aliases: ["cheratina_idrolizzata", "cheratina", "keratin", "keratin_hydrolysate"], note: "Supporto strutturale per capelli e unghie." },
   { code: "collagen", name: "Collagene", unit: "g", basis: "day", group: "other", aliases: ["collagene", "collagen_peptides"] },
+  { code: "hyaluronic_acid", name: "Acido ialuronico", unit: "mg", basis: "day", group: "other", aliases: ["acido_ialuronico", "hyaluronate"] },
   { code: "fiber", name: "Fibre (psillio, inulina…)", unit: "g", basis: "day", group: "other", aliases: ["psyllium", "psillio", "inulin", "inulina", "fibre"] },
   { code: "probiotics", name: "Probiotici", unit: "g", basis: "day", group: "other", aliases: ["probiotici"] },
   { code: "coq10", name: "Coenzima Q10", unit: "mg", basis: "day", group: "other", aliases: ["coenzyme_q10", "ubiquinol", "ubiquinone"] },
-  { code: "glutamine", name: "Glutammina", unit: "g", basis: "day", group: "other", aliases: ["glutammina", "l_glutamine"] },
-  { code: "l_carnitine", name: "L-carnitina", unit: "g", basis: "day", group: "other", aliases: ["carnitine", "carnitina"] },
+  { code: "nac", name: "N-Acetilcisteina (NAC)", unit: "mg", basis: "day", group: "other", aliases: ["n_acetylcysteine", "n_acetilcisteina"] },
+  { code: "curcumin", name: "Curcumina", unit: "mg", basis: "day", group: "other", aliases: ["curcuma", "turmeric", "curcuminoids"] },
+  { code: "piperine", name: "Piperina", unit: "mg", basis: "day", group: "other", aliases: ["piperina", "black_pepper", "bioperine"] },
+  { code: "rhodiola", name: "Rodiola", unit: "mg", basis: "day", group: "other", aliases: ["rodiola", "rhodiola_rosea"] },
+  { code: "lions_mane", name: "Lion's Mane (Hericium)", unit: "mg", basis: "day", group: "other", aliases: ["hericium", "hericium_erinaceus", "criniera_di_leone"] },
+  { code: "ginseng", name: "Ginseng", unit: "mg", basis: "day", group: "other", aliases: ["panax_ginseng"] },
+  { code: "maca", name: "Maca", unit: "mg", basis: "day", group: "other", aliases: ["maca_peruviana"] },
+  { code: "alpha_gpc", name: "Alpha-GPC", unit: "mg", basis: "day", group: "other", aliases: ["alfa_gpc", "alpha_glycerophosphocholine"] },
+  { code: "phosphatidylserine", name: "Fosfatidilserina", unit: "mg", basis: "day", group: "other", aliases: ["fosfatidilserina"] },
+  { code: "inositol", name: "Inositolo", unit: "g", basis: "day", group: "other", aliases: ["inositolo", "myo_inositol"] },
+  { code: "gaba", name: "GABA", unit: "mg", basis: "day", group: "other", aliases: ["acido_gamma_amminobutirrico"] },
+  { code: "apigenin", name: "Apigenina", unit: "mg", basis: "day", group: "other", aliases: ["apigenina"] },
+  { code: "berberine", name: "Berberina", unit: "mg", basis: "day", group: "other", aliases: ["berberina"] },
+  { code: "quercetin", name: "Quercetina", unit: "mg", basis: "day", group: "other", aliases: ["quercetina"] },
+  { code: "resveratrol", name: "Resveratrolo", unit: "mg", basis: "day", group: "other", aliases: ["resveratrolo"] },
+  { code: "astaxanthin", name: "Astaxantina", unit: "mg", basis: "day", group: "other", aliases: ["astaxantina"] },
+  { code: "msm", name: "MSM", unit: "g", basis: "day", group: "other", aliases: ["metilsulfonilmetano", "methylsulfonylmethane"] },
+  { code: "glucosamine", name: "Glucosamina", unit: "mg", basis: "day", group: "other", aliases: ["glucosamina"] },
+  { code: "chondroitin", name: "Condroitina", unit: "mg", basis: "day", group: "other", aliases: ["condroitina"] },
 ]
 
-const BY_CODE = new Map<string, NutrientDef>()
-for (const n of NUTRIENTS) {
-  BY_CODE.set(n.code, n)
-  for (const a of n.aliases ?? []) BY_CODE.set(a, n)
-}
-
-/** Normalizza un codice (snake_case) e lo risolve nel catalogo, se possibile. */
-export function resolveNutrient(code: string): NutrientDef | undefined {
-  const c = code
+export function normalizeNutrientKey(code: string): string {
+  return code
     .trim()
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
-  return BY_CODE.get(c)
+}
+
+const BY_CODE = new Map<string, NutrientDef>()
+for (const n of NUTRIENTS) {
+  BY_CODE.set(normalizeNutrientKey(n.code), n)
+  BY_CODE.set(normalizeNutrientKey(n.name), n)
+  for (const a of n.aliases ?? []) BY_CODE.set(normalizeNutrientKey(a), n)
+}
+
+/** Normalizza un codice/nome (snake_case) e lo risolve nel catalogo, se possibile. */
+export function resolveNutrient(code: string): NutrientDef | undefined {
+  return BY_CODE.get(normalizeNutrientKey(code))
 }
 
 const UNIT_FACTOR: Record<string, { base: "mass"; toMg: number }> = {

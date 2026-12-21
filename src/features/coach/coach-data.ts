@@ -178,7 +178,7 @@ export function buildSnapshot(input: AdviceInput, diet: DayWithMeals[] | null, s
     if (inRange.length) out.push(`- Nella norma: ${inRange.slice(0, 40).map((s) => `${s.name} ${n(s.latest.value, s.digits)}`).join(", ")}`)
   }
 
-  if (sections.medical && input.medical && input.medical.reports.length) {
+  if (sections.medical && input.medical?.reports.length) {
     out.push("", "## REFERTI MEDICI")
     for (const r of input.medical.reports.slice(0, 6)) {
       out.push(`- ${formatDate(r.report_date, "medium")} · ${MEDICAL_KIND_LABELS[r.kind]}: ${MEDICAL_OUTCOME_LABELS[r.outcome].toLowerCase()}${r.conclusion ? ` — ${r.conclusion}` : ""}`)
@@ -204,7 +204,7 @@ export function buildSnapshot(input: AdviceInput, diet: DayWithMeals[] | null, s
     health: hs,
     today: input.today,
   })
-  if (sections.training && tr && tr.hasData) {
+  if (sections.training && tr?.hasData) {
     out.push("", "## ALLENAMENTO ATTUALE")
     out.push(`- Fase rilevata dall'app: ${phase.label} (${phase.source === "manual" ? "manuale" : "automatica"}) — stato recupero: ${phase.recoveryStatus === "fatigued" ? "affaticato" : phase.recoveryStatus === "caution" ? "attenzione" : "ottimale"}`)
     if (phase.fatigueSignals.length) out.push(`- Segnali di fatica: ${phase.fatigueSignals.join("; ")}`)
@@ -221,7 +221,7 @@ export function buildSnapshot(input: AdviceInput, diet: DayWithMeals[] | null, s
     if (weak.length) out.push(`- Distretti carenti / da potenziare: ${weak.map((w) => MUSCLES[w.muscle]).join(", ")}`)
   }
 
-  if (sections.diet && diet && diet.length) {
+  if (sections.diet && diet?.length) {
     out.push("", `## DIETA ATTUALE${input.planName ? ` (${input.planName})` : ""}`)
     for (const d of diet.slice(0, 7)) {
       out.push(`- ${d.label}:`)

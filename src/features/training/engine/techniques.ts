@@ -141,7 +141,7 @@ export function planSets(
   const w = (pct: number) =>
     isNum(work) ? (exName || exPattern ? roundLoadForEquipment(work * pct, exName, exPattern) : roundLoad(work * pct)) : null
   const out: PlannedSet[] = []
-  const scheme: SchemeStep[] | null = ex.set_scheme && ex.set_scheme.length ? ex.set_scheme : null
+  const scheme: SchemeStep[] | null = ex.set_scheme?.length ? ex.set_scheme : null
 
   if (scheme) {
     scheme.forEach((s, i) => {

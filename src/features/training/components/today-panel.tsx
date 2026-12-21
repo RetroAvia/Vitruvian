@@ -125,7 +125,7 @@ export function TodayPanel({
                         })
                   const top = last?.sets[0]
                   return (
-                    <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5">
+                    <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/30">
                       <span className="w-4 shrink-0 text-center text-[11px] text-muted-foreground tabular">{i + 1}</span>
                       <span className="h-8 w-4 shrink-0">
                         <MuscleFigure primary={r.primary} secondary={r.secondary} figure={figure} />

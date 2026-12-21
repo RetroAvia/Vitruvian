@@ -124,16 +124,32 @@ export function LabsView() {
       <div className="space-y-6">
         {/* Riepilogo */}
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          {[
-            { l: "Ultimo referto", v: formatDate(summary.latestDate, "medium") },
-            { l: "Esami monitorati", v: String(summary.series.length) },
-            { l: "Fuori range (ultimo)", v: String(summary.outOfRange) },
-          ].map((t) => (
-            <GlassCard key={t.l} className="p-2.5 sm:p-4">
-              <p className="truncate text-[10px] uppercase tracking-[0.1em] text-muted-foreground sm:text-xs sm:tracking-[0.12em]">{t.l}</p>
-              <p className="mt-1 truncate font-display text-sm font-semibold tabular sm:mt-1.5 sm:text-2xl">{t.v}</p>
-            </GlassCard>
-          ))}
+          <GlassCard accent="neon" className="p-2.5 sm:p-4">
+            <p className="truncate text-[10px] uppercase tracking-[0.1em] text-muted-foreground sm:text-xs sm:tracking-[0.12em]">Ultimo referto</p>
+            <p className="mt-1 truncate font-display text-sm font-semibold tabular sm:mt-1.5 sm:text-2xl">{formatDate(summary.latestDate, "medium")}</p>
+          </GlassCard>
+          <GlassCard accent="gain" className="p-2.5 sm:p-4">
+            <p className="truncate text-[10px] uppercase tracking-[0.1em] text-muted-foreground sm:text-xs sm:tracking-[0.12em]">Esami monitorati</p>
+            <p className="mt-1 truncate font-display text-sm font-semibold tabular sm:mt-1.5 sm:text-2xl">{summary.series.length}</p>
+            {summary.series.length > 0 && (
+              <div className="mt-2 hidden h-1.5 overflow-hidden rounded-full bg-muted sm:flex" aria-hidden>
+                <div
+                  className="h-full bg-gain transition-all"
+                  style={{ width: `${Math.max(0, ((summary.series.length - summary.outOfRange) / summary.series.length) * 100)}%` }}
+                />
+                <div
+                  className="h-full bg-warn transition-all"
+                  style={{ width: `${(summary.outOfRange / summary.series.length) * 100}%` }}
+                />
+              </div>
+            )}
+          </GlassCard>
+          <GlassCard accent={summary.outOfRange > 0 ? "warn" : "gain"} className="p-2.5 sm:p-4">
+            <p className="truncate text-[10px] uppercase tracking-[0.1em] text-muted-foreground sm:text-xs sm:tracking-[0.12em]">Fuori range (ultimo)</p>
+            <p className={cn("mt-1 truncate font-display text-sm font-semibold tabular sm:mt-1.5 sm:text-2xl", summary.outOfRange > 0 ? "text-warn" : "text-gain")}>
+              {summary.outOfRange}
+            </p>
+          </GlassCard>
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">

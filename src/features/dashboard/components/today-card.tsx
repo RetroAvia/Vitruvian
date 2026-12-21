@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, CalendarCheck, Dumbbell, FlaskConical, HeartPulse, Lightbulb, Pill, Salad, ScanLine } from "lucide-react"
+import { ArrowRight, Brain, CalendarCheck, Dumbbell, FlaskConical, HeartPulse, Lightbulb, Pill, Salad, ScanLine, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo } from "react"
 import { toast } from "sonner"
@@ -12,10 +12,12 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AdviceCard, useVisibleAdvice } from "@/features/advice/components/advice-view"
 import { useHealthContext } from "@/features/advice/hooks/use-health-context"
+import { useMentalDailyLogs } from "@/features/mental/api/mental"
 import { useDietPlans, useMealLogs, usePlanTree } from "@/features/nutrition/api/nutrition"
 import { dayForDate } from "@/features/nutrition/engine/totals"
+import { useSkincareLogs, useSkincareProducts, useSkincareRoutines } from "@/features/skincare/api/skincare"
 import { useSupplementLogs } from "@/features/supplements/api/supplements"
-import { isScheduled } from "@/features/supplements/engine/analysis"
+import { isActiveOn, isScheduled } from "@/features/supplements/engine/analysis"
 import { daysBetween, formatDate, shiftISO, todayISO } from "@/lib/format"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
@@ -46,6 +48,10 @@ export function TodayCard() {
   const from = useMemo(() => shiftISO(todayISO(), -30), [])
   const supLogsQ = useSupplementLogs(from)
   const mealLogsQ = useMealLogs(from)
+  const mentalLogsQ = useMentalDailyLogs(7)
+  const skinProdQ = useSkincareProducts()
+  const skinRoutQ = useSkincareRoutines()
+  const skinLogsQ = useSkincareLogs(7)
   const plansQ = useDietPlans()
   const activePlan = (plansQ.data ?? []).find((p) => p.is_active) ?? null
   const treeQ = usePlanTree(activePlan?.id ?? null)
@@ -67,18 +73,57 @@ export function TodayCard() {
       }
     }
 
-    const scheduled = input.supplements.filter((s) => isScheduled(s, today, trainingDay, supLogsQ.data ?? []))
-    if (scheduled.length > 0) {
-      const taken = new Set((supLogsQ.data ?? []).filter((l) => l.log_date === today && l.taken).map((l) => l.supplement_id))
+    const activeSups = input.supplements.filter((s) => isActiveOn(s, today))
+    const scheduled = activeSups.filter((s) => isScheduled(s, today, trainingDay, supLogsQ.data ?? []))
+    const taken = new Set((supLogsQ.data ?? []).filter((l) => l.log_date === today && l.taken).map((l) => l.supplement_id))
+    const schedIds = new Set(scheduled.map((s) => s.id))
+    const extraTaken = activeSups.filter((s) => !schedIds.has(s.id) && taken.has(s.id)).length
+    if (activeSups.length > 0) {
       const done = scheduled.filter((s) => taken.has(s.id)).length
+      const hasSched = scheduled.length > 0
+      const allSchedDone = hasSched && done === scheduled.length
       items.push({
         id: "sup",
         icon: Pill,
-        title: done === scheduled.length ? "Integratori di oggi completati" : `Integratori: ${scheduled.length - done} da prendere`,
-        detail: scheduled.filter((s) => !taken.has(s.id)).map((s) => s.name).slice(0, 3).join(", ") || "Ottimo lavoro",
+        title: !hasSched
+          ? extraTaken > 0
+            ? `Integratori: ${extraTaken} presi oggi`
+            : `Integratori: ${activeSups.length} disponibili`
+          : allSchedDone
+            ? `Integratori completati (${done}/${scheduled.length})${extraTaken > 0 ? ` +${extraTaken}` : ""}`
+            : `Integratori: ${scheduled.length - done} da prendere${extraTaken > 0 ? ` (+${extraTaken} extra)` : ""}`,
+        detail: !hasSched
+          ? activeSups.map((s) => s.name).slice(0, 3).join(", ")
+          : scheduled.filter((s) => !taken.has(s.id)).map((s) => s.name).slice(0, 3).join(", ") || "Ottimo lavoro · tocca per extra/allenamento",
         href: "/supplements",
-        tone: done === scheduled.length ? "gain" : "neon",
-        progress: done / scheduled.length,
+        tone: allSchedDone || (!hasSched && extraTaken > 0) ? "gain" : "neon",
+        progress: hasSched ? done / scheduled.length : undefined,
+      })
+    }
+
+    const todayMental = (mentalLogsQ.data?.rows ?? []).find((l) => l.log_date === today)
+    items.push({
+      id: "mind",
+      icon: Brain,
+      title: todayMental ? "Check-in mentale fatto" : "Check-in mentale (15s)",
+      detail: todayMental ? `Umore ${todayMental.mood_score ?? "—"}/5 · Lucidità ${todayMental.mental_clarity ?? "—"}/5` : "Misura umore, lucidità e stress di oggi",
+      href: todayMental ? "/mind" : "/mind?tab=checkin",
+      tone: todayMental ? "gain" : "muted",
+      progress: todayMental ? 1 : 0,
+    })
+
+    const hasSkincare = (skinProdQ.data ?? []).some((p) => p.is_active) || (skinRoutQ.data ?? []).some((r) => r.is_active)
+    if (hasSkincare) {
+      const skinToday = (skinLogsQ.data ?? []).find((l) => l.log_date === today)
+      const skinDoneCount = (skinToday?.am_done ? 1 : 0) + (skinToday?.pm_done ? 1 : 0)
+      items.push({
+        id: "skincare",
+        icon: Sparkles,
+        title: skinDoneCount === 2 ? "Skincare AM/PM completata" : `Skincare: ${skinDoneCount}/2 routine`,
+        detail: skinDoneCount === 2 ? "Mattina e sera registrate" : !skinToday?.am_done && !skinToday?.pm_done ? "Mattina e sera da segnare" : skinToday?.am_done ? "Manca solo la routine sera (PM)" : "Manca solo la routine mattina (AM)",
+        href: "/skincare",
+        tone: skinDoneCount === 2 ? "gain" : "neon",
+        progress: skinDoneCount / 2,
       })
     }
 
@@ -138,7 +183,7 @@ export function TodayCard() {
       }
     }
     return items
-  }, [input, today, supLogsQ.data, mealLogsQ.data, treeQ.data])
+  }, [input, today, supLogsQ.data, mealLogsQ.data, treeQ.data, mentalLogsQ.data, skinProdQ.data, skinRoutQ.data, skinLogsQ.data])
 
   // Festeggia (una sola volta) ogni obiettivo raggiunto
   useEffect(() => {

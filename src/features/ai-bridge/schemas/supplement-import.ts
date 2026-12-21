@@ -10,7 +10,7 @@ const text = z
   .string()
   .nullable()
   .optional()
-  .transform((v) => (v && v.trim() ? v.trim() : null))
+  .transform((v) => (v?.trim() ? v.trim() : null))
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "formato data atteso YYYY-MM-DD")
 

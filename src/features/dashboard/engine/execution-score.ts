@@ -137,8 +137,9 @@ export function computeExecutionScore(input: ExecutionScoreInput): ExecutionScor
 
   // 4. Skincare & Integratori (attivo se routine/prodotti skincare attivi o integratori attivi)
   const hasSkin = input.skincareProducts.some((p) => p.is_active) || input.skincareRoutines.some((r) => r.is_active)
-  const activeDailySups = input.supplements.filter((s) => s.is_active && s.frequency === "daily")
-  if (hasSkin || activeDailySups.length > 0) {
+  const activeScheduledSups = input.supplements.filter((s) => s.is_active && (s.frequency === "daily" || s.frequency === "cycle"))
+  const activePeriodicSups = input.supplements.filter((s) => s.is_active && (s.frequency === "training_days" || s.frequency === "weekly"))
+  if (hasSkin || activeScheduledSups.length > 0 || activePeriodicSups.length > 0) {
     const parts: number[] = []
     if (hasSkin) {
       const logs7 = input.skincareLogs.filter((l) => l.log_date >= from7 && l.log_date <= input.today)
@@ -148,15 +149,26 @@ export function computeExecutionScore(input: ExecutionScoreInput): ExecutionScor
           : (logs7.reduce((s, l) => s + (l.am_done ? 0.5 : 0) + (l.pm_done ? 0.5 : 0), 0) / 7) * 100
       parts.push(skinScore)
     }
-    if (activeDailySups.length > 0) {
-      const logs7 = input.supplementLogs.filter((l) => l.log_date >= from7 && l.log_date <= input.today && l.taken)
-      const target = activeDailySups.length * 7
+    if (activeScheduledSups.length > 0) {
+      const schedIds = new Set(activeScheduledSups.map((s) => s.id))
+      const logs7 = input.supplementLogs.filter(
+        (l) => l.log_date >= from7 && l.log_date <= input.today && l.taken && schedIds.has(l.supplement_id),
+      )
+      const target = activeScheduledSups.length * 7
+      parts.push(Math.min(100, (logs7.length / Math.max(1, target)) * 100))
+    } else if (activePeriodicSups.length > 0) {
+      const periodicIds = new Set(activePeriodicSups.map((s) => s.id))
+      const logs7 = input.supplementLogs.filter(
+        (l) => l.log_date >= from7 && l.log_date <= input.today && l.taken && periodicIds.has(l.supplement_id),
+      )
+      const target = activePeriodicSups.reduce((sum, s) => sum + (s.days_per_week ?? (s.frequency === "weekly" ? 1 : 3)), 0)
       parts.push(Math.min(100, (logs7.length / Math.max(1, target)) * 100))
     }
     const pct = clamp(parts.reduce((a, b) => a + b, 0) / parts.length)
+    const hasSups = activeScheduledSups.length > 0 || activePeriodicSups.length > 0
     pillars.push({
       id: "care",
-      label: hasSkin && activeDailySups.length > 0 ? "Cura & Integratori" : hasSkin ? "Skincare" : "Integratori",
+      label: hasSkin && hasSups ? "Cura & Integratori" : hasSkin ? "Skincare" : "Integratori",
       score: pct,
       weight: 12,
       detail: `${pct}% aderenza ultimi 7 giorni`,

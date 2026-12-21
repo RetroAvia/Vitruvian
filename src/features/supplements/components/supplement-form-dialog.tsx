@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 import type { Supplement, SupplementForm, SupplementFrequency } from "@/types/domain"
 
 import { useSaveSupplement } from "../api/supplements"
-import { NUTRIENTS, resolveNutrient } from "../engine/nutrients"
+import { NUTRIENTS, normalizeNutrientKey, resolveNutrient } from "../engine/nutrients"
 
 interface FormValues {
   name: string
@@ -65,14 +65,7 @@ function toValues(s: Supplement | null): FormValues {
 }
 
 function slug(s: string) {
-  return (
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "") || "ingrediente"
-  )
+  return normalizeNutrientKey(s) || "ingrediente"
 }
 
 export function SupplementFormDialog({
@@ -238,7 +231,21 @@ export function SupplementFormDialog({
             )}
             {ingredients.fields.map((f, i) => (
               <div key={f.id} className="grid grid-cols-[1fr_90px_80px_auto] gap-2">
-                <Input aria-label="Ingrediente" list="nutrient-names" placeholder="Es. Vitamina D" className="h-10 rounded-lg" {...register(`ingredients.${i}.name`)} />
+                <Input
+                  aria-label="Ingrediente"
+                  list="nutrient-names"
+                  placeholder="Es. Vitamina D"
+                  className="h-10 rounded-lg"
+                  {...register(`ingredients.${i}.name`, {
+                    onChange: (e) => {
+                      const val = String(e.target?.value ?? "")
+                      const def = resolveNutrient(val)
+                      if (def) {
+                        setValue(`ingredients.${i}.unit`, def.unit, { shouldDirty: true })
+                      }
+                    },
+                  })}
+                />
                 <NumberInput aria-label="Quantità" placeholder="0" {...register(`ingredients.${i}.amount`)} />
                 <NativeSelect aria-label="Unità" {...register(`ingredients.${i}.unit`)}>
                   {UNITS.map((u) => (

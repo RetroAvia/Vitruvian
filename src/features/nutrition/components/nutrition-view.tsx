@@ -36,6 +36,7 @@ import { useDietRecipes } from "../api/recipes"
 import { adherenceScore, adherenceSeries } from "../engine/adherence"
 import { energyBalance, perKg } from "../engine/balance"
 import { buildNutritionInsights } from "../engine/insights"
+import { effectiveMealTotals } from "../engine/meal-log-details"
 import { dayForDate, dayShortLabel, dayTotals } from "../engine/totals"
 import { AdherenceCard } from "./adherence-card"
 import { EnergyBalanceCard, MacroCard } from "./energy-macro-cards"
@@ -116,6 +117,29 @@ export function NutritionView() {
       source: plan.target_kcal ? ("target" as const) : ("sum" as const),
     }
   }, [tree, day, report, logsQ.data, periodsQ.data])
+
+  const dayConsumed = useMemo(() => {
+    if (!day) return undefined
+    const logsForDate = new Map((logsQ.data ?? []).filter((l) => l.log_date === date).map((l) => [l.meal_id, l]))
+    let kcal = 0
+    let protein_g = 0
+    let carbs_g = 0
+    let fat_g = 0
+    let fiber_g = 0
+    let mealsLogged = 0
+    for (const m of day.meals) {
+      const log = logsForDate.get(m.id)
+      if (!log || (log.status !== "done" && log.status !== "swapped")) continue
+      mealsLogged += 1
+      const eff = effectiveMealTotals(m, log)
+      kcal += eff.macros.kcal
+      protein_g += eff.macros.protein_g
+      carbs_g += eff.macros.carbs_g
+      fat_g += eff.macros.fat_g
+      fiber_g += eff.macros.fiber_g
+    }
+    return { kcal, protein_g, carbs_g, fat_g, fiber_g, mealsLogged }
+  }, [day, logsQ.data, date])
 
   const nutritionCoach = useMemo(() => {
     if (!day || !analysis || !autoCoachEnabled) return null
@@ -234,8 +258,8 @@ export function NutritionView() {
       <div className="space-y-5 sm:space-y-6">
         <GuidedIntro
           title="La tua checklist alimentare quotidiana"
-          description="Non serve pesare ossessivamente ogni grammo a mente: segna i pasti man mano che li completi, oppure usa 'Sostituito' se cambi menu."
-          steps={["Scegli il giorno in alto se vuoi controllare un altro menu", "Tocca la spunta su ogni pasto completato", "Segui i consigli del Coach qui sotto"]}
+          description="Segna i pasti man mano che li completi, modifica grammi o togli un alimento che non hai mangiato, oppure usa 'Sostituito' per scegliere ciò che hai mangiato davvero con calcolo automatico delle calorie."
+          steps={["Scegli il giorno in alto se vuoi controllare un altro menu", "Segna Fatto (e regola porzioni/omissioni se serve) oppure Sostituito", "Confronta piano e consumato reale nei macro a fianco"]}
         />
 
         {nutritionCoach && (
@@ -404,10 +428,10 @@ export function NutritionView() {
               setDayChoice(null)
             }}
             logs={logsQ.data ?? []}
-            onSet={(mealId, status) => {
+            onSet={(mealId, status, notes) => {
               playSound(status === "done" ? "check" : status ? "tap" : "uncheck")
               setLog.mutate(
-                { mealId, date, status },
+                { mealId, date, status, notes },
                 { onError: (e) => toast.error("Non salvato", { description: e.message }) },
               )
             }}
@@ -417,6 +441,7 @@ export function NutritionView() {
             <MacroCard
               day={analysis.totals}
               weight={analysis.weight}
+              consumed={dayConsumed}
               targets={{
                 protein_g: plan.target_protein_g,
                 carbs_g: plan.target_carbs_g,

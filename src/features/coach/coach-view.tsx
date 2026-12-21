@@ -104,7 +104,7 @@ export function CoachView() {
 
   // prima volta: obiettivo della dieta dedotto dagli obiettivi del profilo
   useEffect(() => {
-    if (!setFromProfile.current || !input) return
+    if (!loaded || !setFromProfile.current || !input) return
     setFromProfile.current = false
     const w = input.bio?.latest?.weight_kg
     const t = input.profile?.target_weight_kg

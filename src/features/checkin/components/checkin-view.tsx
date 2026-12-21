@@ -1,9 +1,11 @@
 "use client"
 
 import { CalendarHeart, Droplets, Trash2, TriangleAlert } from "lucide-react"
+import { useState } from "react"
 import { toast } from "sonner"
 
 import { useSessionUser } from "@/components/layout/session-user-context"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
@@ -13,7 +15,8 @@ import { analyzeCyclePhase } from "@/features/biometrics/engine/cycle"
 import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
 import { useProfile, useUpdateProfile } from "@/features/profile/api/profile"
 import { formatDate, todayISO } from "@/lib/format"
-import type { Profile } from "@/types/domain"
+import { cn } from "@/lib/utils"
+import type { Profile, WellbeingCheckin } from "@/types/domain"
 
 import { useCalendarPeriods, useCheckins, useDeleteCheckin } from "../api/checkin"
 import { MOOD_TREND_LABELS } from "../engine/recalibration-prompt"
@@ -28,6 +31,7 @@ export function CheckinView() {
   const profileQ = useProfile()
   const updateProfile = useUpdateProfile()
   const del = useDeleteCheckin()
+  const [confirmCheckin, setConfirmCheckin] = useState<WellbeingCheckin | null>(null)
   const today = todayISO()
   const checkins = checkinsQ.data ?? []
   const periods = periodsQ.data ?? []
@@ -135,9 +139,35 @@ export function CheckinView() {
                     <p className="font-semibold">
                       {formatDate(c.checkin_date, "long")} · <span className="text-neon">{MOOD_TREND_LABELS[c.mood_trend]}</span>
                     </p>
-                    <p className="text-muted-foreground">
-                      Dieta {c.diet_score ?? "—"}/5 · Palestra {c.training_score ?? "—"}/5 · Energia {c.energy_score ?? "—"}/5 · Sonno {c.sleep_score ?? "—"}/5 · Stress {c.stress_score ?? "—"}/5
-                    </p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { label: "Dieta", val: c.diet_score, invert: false },
+                          { label: "Palestra", val: c.training_score, invert: false },
+                          { label: "Energia", val: c.energy_score, invert: false },
+                          { label: "Sonno", val: c.sleep_score, invert: false },
+                          { label: "Stress", val: c.stress_score, invert: true },
+                        ] as const
+                      ).map((m) => {
+                        const good = m.val != null && (m.invert ? m.val <= 2 : m.val >= 4)
+                        const bad = m.val != null && (m.invert ? m.val >= 4 : m.val <= 2)
+                        return (
+                          <span
+                            key={m.label}
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10.5px] font-medium tabular ring-1 ring-inset",
+                              good
+                                ? "bg-gain/12 text-gain ring-gain/25"
+                                : bad
+                                  ? "bg-warn/12 text-warn ring-warn/25"
+                                  : "bg-muted/70 text-muted-foreground ring-border",
+                            )}
+                          >
+                            {m.label} {m.val ?? "—"}/5
+                          </span>
+                        )
+                      })}
+                    </div>
                     {c.context_tags.length > 0 && (
                       <p className="text-[11px] text-bia">{c.context_tags.join(" · ")}</p>
                     )}
@@ -150,14 +180,7 @@ export function CheckinView() {
                     className="size-9 shrink-0 text-muted-foreground hover:text-danger"
                     aria-label="Elimina check-in"
                     disabled={del.isPending}
-                    onClick={async () => {
-                      try {
-                        await del.mutateAsync(c.id)
-                        toast.success("Check-in eliminato")
-                      } catch (err) {
-                        toast.error("Eliminazione non riuscita", { description: err instanceof Error ? err.message : undefined })
-                      }
-                    }}
+                    onClick={() => setConfirmCheckin(c)}
                   >
                     <Trash2 className="size-3.5" />
                   </Button>
@@ -167,6 +190,30 @@ export function CheckinView() {
           </GlassCard>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmCheckin)}
+        onOpenChange={(o) => {
+          if (!o) setConfirmCheckin(null)
+        }}
+        title="Eliminare questo check-in?"
+        description={
+          confirmCheckin
+            ? `Il check-in del ${formatDate(confirmCheckin.checkin_date, "long")} verrà eliminato definitivamente.`
+            : ""
+        }
+        pending={del.isPending}
+        onConfirm={async () => {
+          if (!confirmCheckin) return
+          try {
+            await del.mutateAsync(confirmCheckin.id)
+            setConfirmCheckin(null)
+            toast.success("Check-in eliminato")
+          } catch (err) {
+            toast.error("Eliminazione non riuscita", { description: err instanceof Error ? err.message : undefined })
+          }
+        }}
+      />
     </>
   )
 }

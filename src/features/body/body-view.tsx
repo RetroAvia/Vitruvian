@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { computeDelta } from "@/features/biometrics/engine/deltas"
 import { METRICS, type MetricKey } from "@/features/biometrics/engine/metrics"
 import { bodyFatBand, whtrBand } from "@/features/biometrics/engine/reference"
-import { isScheduled } from "@/features/supplements/engine/analysis"
+import { isActiveOn } from "@/features/supplements/engine/analysis"
 import { EXERCISES, MUSCLES, VOLUME_ZONES, type Muscle } from "@/features/training/engine/catalog"
 import { formatDate, formatNumber, isNum, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -106,7 +106,7 @@ export function BodyView() {
   const tr = input.training
   const weakness = selected ? tr?.physique.weaknesses.find((w) => w.muscle === selected) : null
   const today = todayISO()
-  const supToday = input.supplements.filter((s) => isScheduled(s, today)).length
+  const supToday = input.supplements.filter((s) => isActiveOn(s, today)).length
   const labsOut = input.labs?.latestDate ? input.labs.series.filter((s) => s.latest.date === input.labs?.latestDate && (s.latest.flag === "high" || s.latest.flag === "low")) : []
   const muscleSite: Partial<Record<Muscle, string>> = { biceps: "arm", triceps: "arm", forearms: "forearm", chest: "chest", lats: "chest", side_delts: "shoulders", front_delts: "shoulders", rear_delts: "shoulders", quads: "thigh", hamstrings: "thigh", adductors: "thigh", glutes: "hips", calves: "calf", abs: "waist", upper_back: "neck" }
   const site = selected ? muscleSite[selected] : undefined

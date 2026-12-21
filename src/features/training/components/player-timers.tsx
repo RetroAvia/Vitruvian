@@ -33,12 +33,16 @@ export interface RestState {
 export const RestTimer = memo(function RestTimer({ rest, onChange, onDone }: { rest: RestState; onChange: (r: RestState | null) => void; onDone?: () => void }) {
   const [now, setNow] = useState(() => Date.now())
   const fired = useRef(false)
+  const prevUntilRef = useRef(rest.until)
+  if (prevUntilRef.current !== rest.until) {
+    prevUntilRef.current = rest.until
+    fired.current = false
+  }
 
   useEffect(() => {
-    fired.current = false
     const id = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(id)
-  }, [rest.until])
+  }, [])
 
   const left = Math.max(0, Math.ceil((rest.until - now) / 1000))
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)

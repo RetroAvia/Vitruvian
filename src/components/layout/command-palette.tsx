@@ -83,6 +83,7 @@ export function CommandPalette() {
     return [
       ...ALL_NAV_ITEMS.map((n) => ({ id: n.href, label: n.label, hint: n.description, group: "Vai a" as const, icon: n.icon, run: go(n.href) })),
       { id: "new-visit", label: "Nuova visita", hint: "Inserisci peso, BIA e circonferenze", group: "Azioni", icon: Plus, keywords: "aggiungi misura bia", run: go("/checkups?new=1") },
+      { id: "supplements-today", label: "Segna integratori di oggi", hint: "Checklist completa, allenamento e al bisogno con dosi reali", group: "Azioni", icon: Pill, keywords: "integratori creatina vitamine caffeina checklist oggi", run: go("/supplements") },
       { id: "mind-checkin", label: "Check-in mentale 15s", hint: "Registra umore, lucidità, ansia e rimuginio", group: "Azioni", icon: Brain, keywords: "mente ansia stress umore check-in", run: go("/mind?tab=checkin") },
       { id: "mind-meditation", label: "Meditazione guidata", hint: "Principiante, Intermedio ed Esperto con campane e ambienti sonori", group: "Azioni", icon: Flower2, keywords: "meditazione zen nsdr vipassana metta calma", run: go("/mind?tab=meditation") },
       { id: "mind-reset", label: "Reset respiro 90s", hint: "Sospiro fisiologico, Box Breathing o 4-7-8", group: "Azioni", icon: Wind, keywords: "respiro calma ansia breathing grounding", run: go("/mind?tab=reset") },

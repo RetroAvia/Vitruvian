@@ -420,7 +420,7 @@ export function buildAdvice(input: AdviceInput): Advice[] {
   if (hb && hb.latest.flag === "low") {
     add({ id: "hb", category: "labs", priority: "high", title: `Emoglobina bassa (${n1(hb.latest.value)} g/dL)`, why: "Riduce l'ossigeno disponibile per i muscoli: affaticamento e calo di prestazione.", action: "Va indagata con il medico (ferro, B12, folati)." })
   }
-  if (labs && labs.latestDate) {
+  if (labs?.latestDate) {
     const age = daysBetween(labs.latestDate, today)
     if (age > 365) add({ id: "labs-due", category: "checkups", priority: "medium", title: `Ultime analisi ${Math.round(age / 30)} mesi fa`, why: "Per chi si allena e usa integratori è utile un controllo annuale.", action: `Pannello consigliato: emocromo, glicemia, profilo lipidico, ALT/AST/GGT, creatinina con eGFR, ferritina, vitamina D, TSH${biotin ? ". Sospendi la biotina 3 giorni prima" : ""}.`, link: { href: "/bridge?tab=labs", label: "Importa analisi" } })
   } else if (bio?.latest) {

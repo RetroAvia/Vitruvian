@@ -74,5 +74,5 @@ export function segmentOf(segments: Segment[], checkupId: string): Segment | und
 
 export function sameSegment(segments: Segment[], aId: string, bId: string): boolean {
   const s = segmentOf(segments, aId)
-  return Boolean(s && s.checkups.some((c) => c.id === bId))
+  return Boolean(s?.checkups.some((c) => c.id === bId))
 }

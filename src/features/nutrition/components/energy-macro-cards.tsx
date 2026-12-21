@@ -1,6 +1,7 @@
 "use client"
 
 import { Flame, PieChart } from "lucide-react"
+import { useState } from "react"
 
 import { LegendItem } from "@/components/charts/chart-card"
 import { GlassCard } from "@/components/shared/glass-card"
@@ -82,27 +83,72 @@ export function MacroCard({
   day,
   targets,
   weight,
+  consumed,
 }: {
   day: Macros
   targets: { protein_g: number | null; carbs_g: number | null; fat_g: number | null; fiber_g: number | null }
   weight: number | null
+  consumed?: { kcal: number; protein_g: number; carbs_g: number; fat_g: number; fiber_g?: number; mealsLogged: number }
 }) {
-  const split = macroSplit(day)
+  const [mode, setMode] = useState<"plan" | "consumed">("plan")
+  const hasConsumed = Boolean(consumed && consumed.mealsLogged > 0)
+  const showingConsumed = hasConsumed && mode === "consumed" && consumed
+  const active: Macros = showingConsumed
+    ? {
+        kcal: showingConsumed.kcal,
+        protein_g: showingConsumed.protein_g,
+        carbs_g: showingConsumed.carbs_g,
+        fat_g: showingConsumed.fat_g,
+        fiber_g: showingConsumed.fiber_g ?? 0,
+        missing: 0,
+      }
+    : day
+  const split = macroSplit(active)
   const rows = [
-    { key: "protein", label: "Proteine", g: day.protein_g, t: targets.protein_g, pct: split.protein, color: P },
-    { key: "carbs", label: "Carboidrati", g: day.carbs_g, t: targets.carbs_g, pct: split.carbs, color: C },
-    { key: "fat", label: "Grassi", g: day.fat_g, t: targets.fat_g, pct: split.fat, color: F },
+    { key: "protein", label: "Proteine", g: active.protein_g, t: targets.protein_g ?? (showingConsumed ? day.protein_g : null), pct: split.protein, color: P },
+    { key: "carbs", label: "Carboidrati", g: active.carbs_g, t: targets.carbs_g ?? (showingConsumed ? day.carbs_g : null), pct: split.carbs, color: C },
+    { key: "fat", label: "Grassi", g: active.fat_g, t: targets.fat_g ?? (showingConsumed ? day.fat_g : null), pct: split.fat, color: F },
   ]
   return (
     <GlassCard className="p-4 sm:p-5">
-      <div className="flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-xl bg-neon/10 text-neon ring-1 ring-inset ring-neon/25">
-          <PieChart className="size-4" />
-        </span>
-        <div>
-          <h2 className="text-sm font-semibold">Macronutrienti</h2>
-          <p className="text-xs text-muted-foreground">{formatNumber(day.kcal, 0)} kcal nel giorno selezionato</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 place-items-center rounded-xl bg-neon/10 text-neon ring-1 ring-inset ring-neon/25">
+            <PieChart className="size-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold">Macronutrienti</h2>
+            <p className="text-xs text-muted-foreground">
+              {formatNumber(active.kcal, 0)} kcal {showingConsumed ? `(${showingConsumed.mealsLogged} pasti segnati)` : "nel giorno selezionato"}
+            </p>
+          </div>
         </div>
+        {hasConsumed && (
+          <div className="surface-inset flex rounded-lg p-0.5 text-[11px] font-medium" role="group" aria-label="Vista macronutrienti">
+            <button
+              type="button"
+              aria-pressed={!showingConsumed}
+              onClick={() => setMode("plan")}
+              className={cn(
+                "rounded-md px-2 py-1 transition-colors",
+                !showingConsumed ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Piano
+            </button>
+            <button
+              type="button"
+              aria-pressed={Boolean(showingConsumed)}
+              onClick={() => setMode("consumed")}
+              className={cn(
+                "rounded-md px-2 py-1 transition-colors",
+                showingConsumed ? "bg-gain/15 text-gain shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Consumato
+            </button>
+          </div>
+        )}
       </div>
 
       <div
@@ -140,8 +186,8 @@ export function MacroCard({
           ))}
           <tr className="border-t">
             <td className="py-2">Fibre</td>
-            <td className="py-2 text-right">{formatNumber(day.fiber_g, 0)}</td>
-            <td className="py-2 text-right text-muted-foreground">{formatNumber(targets.fiber_g, 0)}</td>
+            <td className="py-2 text-right">{formatNumber(active.fiber_g, 0)}</td>
+            <td className="py-2 text-right text-muted-foreground">{formatNumber(targets.fiber_g ?? (showingConsumed ? day.fiber_g : null), 0)}</td>
             <td className="py-2 text-right">—</td>
           </tr>
         </tbody>

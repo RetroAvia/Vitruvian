@@ -11,7 +11,7 @@ const text = z
   .string()
   .nullable()
   .optional()
-  .transform((v) => (v && v.trim() ? v.trim() : null))
+  .transform((v) => (v?.trim() ? v.trim() : null))
 
 export const labResultImportSchema = z
   .object({

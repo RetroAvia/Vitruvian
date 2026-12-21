@@ -29,6 +29,7 @@ import { energyBalance, perKg } from "@/features/nutrition/engine/balance"
 import { dayForDate, dayTotals } from "@/features/nutrition/engine/totals"
 import { useSkincareProducts, useSkincareRoutines } from "@/features/skincare/api/skincare"
 import { useSupplements } from "@/features/supplements/api/supplements"
+import { computeTotals } from "@/features/supplements/engine/analysis"
 import { MUSCLES } from "@/features/training/engine/catalog"
 import { useTraining } from "@/features/training/hooks/use-training"
 import { GOAL_LABELS } from "@/features/training/types"
@@ -69,6 +70,10 @@ export function ReportView() {
   const activeSupplements = useMemo(
     () => (supplementsQ.data ?? []).filter((s) => s.is_active),
     [supplementsQ.data],
+  )
+  const supTotals = useMemo(
+    () => computeTotals(supplementsQ.data ?? [], profile?.sex ?? null, todayISO()).totals,
+    [supplementsQ.data, profile?.sex],
   )
   const recentMedical = useMemo(
     () => [...(medicalQ.data ?? [])].sort((a, b) => b.report_date.localeCompare(a.report_date)).slice(0, 3),
@@ -455,7 +460,7 @@ export function ReportView() {
           </Section>
         )}
 
-        {labs && labs.latestDate && (
+        {labs?.latestDate && (
           <Section title={`Analisi del sangue · ${formatDate(labs.latestDate, "long")}`}>
             {labs.series.filter((s) => s.latest.date === labs.latestDate && (s.latest.flag === "high" || s.latest.flag === "low")).length === 0 ? (
               <p>Tutti gli esami con range di riferimento sono nella norma.</p>
@@ -491,6 +496,15 @@ export function ReportView() {
                 </li>
               ))}
             </ul>
+            {supTotals.length > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Totali giornalieri (piano attivo):{" "}
+                {supTotals
+                  .slice(0, 12)
+                  .map((t) => `${t.def.name} ${formatNumber(t.def.basis === "avg" ? t.avg : t.perDay, t.def.unit === "g" ? 1 : 0)} ${t.def.unit}`)
+                  .join(" · ")}
+              </p>
+            )}
           </Section>
         )}
 

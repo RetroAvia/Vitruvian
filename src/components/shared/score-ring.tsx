@@ -44,8 +44,8 @@ export function ScoreRing({
             <stop offset="100%" stopColor="var(--neon)" />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={outerR} fill="none" stroke="var(--border)" strokeWidth="1" opacity="0.5" />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--muted)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={outerR} fill="none" stroke="var(--border)" strokeWidth="1" opacity="0.65" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--muted)" strokeWidth={stroke} opacity="0.8" />
         <circle
           cx={size / 2}
           cy={size / 2}

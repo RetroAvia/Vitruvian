@@ -7,6 +7,8 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCopy,
   Droplets,
   Moon,
@@ -19,6 +21,7 @@ import {
 import { toast } from "sonner"
 
 import { useSessionUser } from "@/components/layout/session-user-context"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
@@ -30,7 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { extractJson } from "@/features/ai-bridge/lib/extract-json"
 import { useBridgeSnapshot } from "@/features/ai-bridge/lib/use-bridge-snapshot"
-import { todayISO } from "@/lib/format"
+import { formatDate, shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { SkincareProduct } from "@/types/domain"
 
@@ -93,7 +96,22 @@ export function SkincareView() {
     [products, routines, logs, today],
   )
 
-  const todayLog = useMemo(() => logs.find((l) => l.log_date === today) ?? null, [logs, today])
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [confirmDeleteProd, setConfirmDeleteProd] = useState<SkincareProduct | null>(null)
+  const earliestDate = useMemo(() => shiftISO(today, -30), [today])
+
+  const selectedLog = useMemo(() => logs.find((l) => l.log_date === selectedDate) ?? null, [logs, selectedDate])
+
+  const last14 = useMemo(() => {
+    const logMap = new Map(logs.map((l) => [l.log_date, l]))
+    const out: Array<{ date: string; am: boolean; pm: boolean }> = []
+    for (let i = 13; i >= 0; i--) {
+      const d = shiftISO(today, -i)
+      const l = logMap.get(d)
+      out.push({ date: d, am: Boolean(l?.am_done), pm: Boolean(l?.pm_done) })
+    }
+    return out
+  }, [logs, today])
 
   const [amDone, setAmDone] = useState(false)
   const [pmDone, setPmDone] = useState(false)
@@ -103,14 +121,13 @@ export function SkincareView() {
   const [logNotes, setLogNotes] = useState("")
 
   useEffect(() => {
-    if (!todayLog) return
-    setAmDone(todayLog.am_done)
-    setPmDone(todayLog.pm_done)
-    setSkinFeel(todayLog.skin_feel ?? 4)
-    setIrritation(todayLog.irritation)
-    setBreakout(todayLog.breakout)
-    setLogNotes(todayLog.notes ?? "")
-  }, [todayLog])
+    setAmDone(selectedLog?.am_done ?? false)
+    setPmDone(selectedLog?.pm_done ?? false)
+    setSkinFeel(selectedLog?.skin_feel ?? 4)
+    setIrritation(selectedLog?.irritation ?? false)
+    setBreakout(selectedLog?.breakout ?? false)
+    setLogNotes(selectedLog?.notes ?? "")
+  }, [selectedLog])
 
   const [name, setName] = useState("")
   const [brand, setBrand] = useState("")
@@ -161,7 +178,7 @@ export function SkincareView() {
   const handleSaveToday = async (next?: Partial<{ am_done: boolean; pm_done: boolean; irritation: boolean; breakout: boolean }>) => {
     try {
       await upsertLog.mutateAsync({
-        log_date: today,
+        log_date: selectedDate,
         am_done: next?.am_done ?? amDone,
         pm_done: next?.pm_done ?? pmDone,
         skin_feel: skinFeel,
@@ -169,7 +186,7 @@ export function SkincareView() {
         breakout: next?.breakout ?? breakout,
         notes: logNotes.trim() || null,
       })
-      toast.success("Check skincare di oggi salvato")
+      toast.success(selectedDate === today ? "Check skincare di oggi salvato" : `Check skincare del ${formatDate(selectedDate, "short")} salvato`)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Errore salvataggio check")
     }
@@ -250,17 +267,50 @@ export function SkincareView() {
     <>
       {header}
       <div className="space-y-6">
-        <GlassCard className="p-4 sm:p-5">
+        <GlassCard accent={amDone && pmDone ? "gain" : "neon"} className="p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-semibold">Check di oggi</h2>
+              <h2 className="font-display text-lg font-semibold">
+                {selectedDate === today ? "Check di oggi" : `Check · ${formatDate(selectedDate, "medium")}`}
+              </h2>
               <p className="text-xs text-muted-foreground">Segna aderenza mattina/sera e risposta della pelle.</p>
             </div>
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <div className="surface-inset flex items-center gap-0.5 rounded-xl p-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 rounded-lg"
+                  aria-label="Giorno precedente"
+                  disabled={selectedDate <= earliestDate}
+                  onClick={() => setSelectedDate(shiftISO(selectedDate, -1))}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(today)}
+                  className="min-w-[68px] px-1.5 text-center text-xs font-medium hover:text-neon"
+                >
+                  {selectedDate === today ? "Oggi" : formatDate(selectedDate, "short")}
+                </button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 rounded-lg"
+                  aria-label="Giorno successivo"
+                  disabled={selectedDate >= today}
+                  onClick={() => setSelectedDate(shiftISO(selectedDate, 1))}
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
               <Button
                 type="button"
                 size="sm"
-                className="h-10 rounded-xl sm:h-8 sm:rounded-md"
+                className="h-9 flex-1 rounded-xl sm:h-8 sm:flex-none"
                 variant={amDone ? "default" : "outline"}
                 onClick={() => {
                   const next = !amDone
@@ -274,7 +324,7 @@ export function SkincareView() {
               <Button
                 type="button"
                 size="sm"
-                className="h-10 rounded-xl sm:h-8 sm:rounded-md"
+                className="h-9 flex-1 rounded-xl sm:h-8 sm:flex-none"
                 variant={pmDone ? "default" : "outline"}
                 onClick={() => {
                   const next = !pmDone
@@ -286,6 +336,29 @@ export function SkincareView() {
                 {pmDone ? "Sera OK" : "Sera"}
               </Button>
             </div>
+          </div>
+
+          <div className="mt-3 flex h-8 items-end gap-1" aria-label="Costanza skincare ultimi 14 giorni">
+            {last14.map((d) => {
+              const score = (d.am ? 0.5 : 0) + (d.pm ? 0.5 : 0)
+              return (
+                <button
+                  key={d.date}
+                  type="button"
+                  onClick={() => setSelectedDate(d.date)}
+                  title={`${formatDate(d.date, "short")}: AM ${d.am ? "✓" : "—"} · PM ${d.pm ? "✓" : "—"}`}
+                  className={cn(
+                    "flex h-full flex-1 flex-col justify-end rounded-sm bg-muted/50 transition-all",
+                    d.date === selectedDate && "ring-1 ring-neon",
+                  )}
+                >
+                  <span
+                    className={cn("block rounded-sm transition-[height] duration-300", score === 1 ? "bg-gain" : score > 0 ? "bg-warn" : "bg-transparent")}
+                    style={{ height: `${score * 100}%` }}
+                  />
+                </button>
+              )
+            })}
           </div>
 
           <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -352,7 +425,7 @@ export function SkincareView() {
             <h2 className="font-display text-lg font-semibold">Analisi Attivi, SPF & Scadenze PAO</h2>
           </div>
           {analysis.alerts.length === 0 ? (
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-gain/30 bg-gain/[0.08] p-3 text-sm text-gain">
               <CheckCircle2 className="size-4 shrink-0" />
               <span>Nessun conflitto tra principi attivi o scadenza critica rilevata nelle routine attive.</span>
             </div>
@@ -364,10 +437,10 @@ export function SkincareView() {
                   className={cn(
                     "rounded-xl border p-3 text-sm",
                     a.tone === "danger"
-                      ? "border-destructive/35 bg-destructive/10 text-destructive"
+                      ? "border-danger/35 bg-danger/10 text-danger"
                       : a.tone === "warn"
-                        ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-                        : "border-primary/25 bg-primary/5 text-foreground",
+                        ? "border-warn/35 bg-warn/10 text-warn"
+                        : "border-neon/25 bg-neon/[0.06] text-foreground",
                   )}
                 >
                   <p className="font-medium">{a.title}</p>
@@ -493,9 +566,9 @@ export function SkincareView() {
                             className={cn(
                               "rounded-full px-2 py-0.5 text-[10px] font-medium",
                               pao.state === "expired"
-                                ? "bg-destructive/15 text-destructive"
+                                ? "bg-danger/15 text-danger"
                                 : pao.state === "expiring"
-                                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                  ? "bg-warn/15 text-warn"
                                   : "border border-border/70 text-muted-foreground",
                             )}
                           >
@@ -521,9 +594,9 @@ export function SkincareView() {
                         size="icon"
                         variant="ghost"
                         aria-label={`Elimina ${p.name}`}
-                        onClick={() => deleteProduct.mutate(p.id)}
+                        onClick={() => setConfirmDeleteProd(p)}
                       >
-                        <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
+                        <Trash2 className="size-4 text-muted-foreground hover:text-danger" />
                       </Button>
                     </div>
                   </div>
@@ -567,6 +640,26 @@ export function SkincareView() {
           </div>
         </GlassCard>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteProd)}
+        onOpenChange={(o) => {
+          if (!o) setConfirmDeleteProd(null)
+        }}
+        title={`Eliminare ${confirmDeleteProd?.name ?? "prodotto"}?`}
+        description="Verrà rimosso dall'elenco prodotti. Se lo stai solo interrompendo temporaneamente, usa “Sospendi”."
+        pending={deleteProduct.isPending}
+        onConfirm={async () => {
+          if (!confirmDeleteProd) return
+          try {
+            await deleteProduct.mutateAsync(confirmDeleteProd.id)
+            setConfirmDeleteProd(null)
+            toast.success("Prodotto eliminato")
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Errore eliminazione")
+          }
+        }}
+      />
     </>
   )
 }

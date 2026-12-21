@@ -526,7 +526,7 @@ export function evaluateExerciseProgression(opts: {
       return {
         status: "stall_plateau",
         statusLabel: `Stallo (${PHASE_SHORT_LABELS[phaseInfo.phase]})`,
-        suggestedWeight: microW > topWeight ? microW : topWeight,
+        suggestedWeight: Math.max(microW, topWeight),
         suggestedReps: rmax ? `${rmax} rip.` : repTarget,
         actionLabel: microW > topWeight ? `Micro-carico ${kgTxt(microW)} kg` : "Cambia stimolo tecnico",
         reason:

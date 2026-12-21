@@ -1,6 +1,6 @@
 "use client"
 
-import { CalendarClock, ChevronDown, HeartPulse, Sparkles, Stethoscope, Trash2 } from "lucide-react"
+import { CalendarClock, ChevronDown, HeartPulse, Search, Sparkles, Stethoscope, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -12,6 +12,7 @@ import { InsightList } from "@/components/shared/insight-list"
 import { PageHeader } from "@/components/shared/page-header"
 import { SectionHeader } from "@/components/shared/section-header"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MEDICAL_KIND_LABELS } from "@/config/constants"
 import { LabStatusBadge } from "@/features/labs/components/lab-status"
@@ -32,6 +33,7 @@ export function ReportsView() {
   const profileQ = useProfile()
   const sex = profileQ.data?.sex ?? null
   const [kind, setKind] = useState<MedicalReportKind | "all">("all")
+  const [search, setSearch] = useState("")
 
   const analysis = useMemo(
     () => (reportsQ.data ? analyzeMedical(reportsQ.data, sex, todayISO()) : null),
@@ -91,7 +93,15 @@ export function ReportsView() {
   }
 
   const kinds = [...new Set(analysis.reports.map((r) => r.kind))]
-  const visible = kind === "all" ? analysis.reports : analysis.reports.filter((r) => r.kind === kind)
+  const q = search.trim().toLowerCase()
+  const visible = analysis.reports.filter(
+    (r) =>
+      (kind === "all" || r.kind === kind) &&
+      (!q ||
+        (r.title ?? "").toLowerCase().includes(q) ||
+        MEDICAL_KIND_LABELS[r.kind].toLowerCase().includes(q) ||
+        (r.summary ?? "").toLowerCase().includes(q)),
+  )
   const nextDue = analysis.upcoming.find((u) => u.status !== "overdue") ?? analysis.upcoming[0]
   const trendSeries = analysis.series.filter((s) => s.points.length >= 2)
 
@@ -162,18 +172,29 @@ export function ReportsView() {
           title="Archivio"
           description="Tocca un referto per vedere misure, reperti e indicazioni"
           actions={
-            kinds.length > 1 && (
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtra per tipo">
-                <FilterChip active={kind === "all"} onClick={() => setKind("all")}>
-                  Tutti
-                </FilterChip>
-                {kinds.map((k) => (
-                  <FilterChip key={k} active={kind === k} onClick={() => setKind(k)}>
-                    {MEDICAL_KIND_LABELS[k]}
-                  </FilterChip>
-                ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cerca referto…"
+                  className="h-8 w-44 rounded-xl pl-8 text-xs sm:w-52"
+                />
               </div>
-            )
+              {kinds.length > 1 && (
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtra per tipo">
+                  <FilterChip active={kind === "all"} onClick={() => setKind("all")}>
+                    Tutti
+                  </FilterChip>
+                  {kinds.map((k) => (
+                    <FilterChip key={k} active={kind === k} onClick={() => setKind(k)}>
+                      {MEDICAL_KIND_LABELS[k]}
+                    </FilterChip>
+                  ))}
+                </div>
+              )}
+            </div>
           }
         />
         <div className="space-y-3">
@@ -192,7 +213,7 @@ export function ReportsView() {
 
 function StatTile({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: "warn" }) {
   return (
-    <GlassCard className="p-5">
+    <GlassCard accent={tone === "warn" ? "warn" : "neon"} className="p-5">
       <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
       <p className={cn("mt-3 font-display text-2xl font-semibold tabular", tone === "warn" && "text-warn")}>{value}</p>
       <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>

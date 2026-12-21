@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useProfile } from "@/features/profile/api/profile"
-import { formatDate, shiftISO, todayISO } from "@/lib/format"
+import { formatDate, formatNumber, isNum, shiftISO, todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useUiStore, type CheckupColumnGroup } from "@/stores/ui-store"
 import type { Checkup } from "@/types/domain"
@@ -141,7 +141,32 @@ export function CheckupsView() {
           }
         />
       ) : (
-        <GlassCard className="overflow-hidden">
+        <div className="space-y-4">
+          <div className="stagger grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+            <GlassCard accent="neon" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Visite totali</p>
+              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">{checkups.length}</p>
+            </GlassCard>
+            <GlassCard accent="gain" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Ultimo peso</p>
+              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">
+                {isNum(checkups[0]?.weight_kg) ? `${formatNumber(checkups[0].weight_kg, 1)} kg` : "—"}
+              </p>
+            </GlassCard>
+            <GlassCard accent="bia" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Massa grassa</p>
+              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">
+                {isNum(checkups[0]?.fat_mass_pct) ? `${formatNumber(checkups[0].fat_mass_pct, 1)}%` : "—"}
+              </p>
+            </GlassCard>
+            <GlassCard accent="none" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Ultimo controllo</p>
+              <p className="mt-1 truncate font-display text-base font-semibold tabular sm:text-xl">
+                {checkups[0] ? formatDate(checkups[0].checkup_date, "medium") : "—"}
+              </p>
+            </GlassCard>
+          </div>
+          <GlassCard className="overflow-hidden">
           {/* Toolbar */}
           <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
@@ -249,6 +274,7 @@ export function CheckupsView() {
             <span className="hidden sm:inline">Variazioni BIA calcolate solo tra visite con lo stesso strumento</span>
           </div>
         </GlassCard>
+        </div>
       )}
 
       <CheckupFormDialog

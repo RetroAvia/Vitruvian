@@ -255,6 +255,11 @@ export function WorkoutPlayer({
     }
   }, [editId, repeatId, detailQ.data, day, tree, planId, planDayIds, deloadPeriods, phaseInfo, recent, summaries])
 
+  const buildRef = useRef(build)
+  buildRef.current = build
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+
   // apertura: bozza in corso (solo nuove sessioni) o costruzione dalla scheda
   useEffect(() => {
     if (!open) {
@@ -262,7 +267,8 @@ export function WorkoutPlayer({
       setDraft(null)
       return
     }
-    if (draft && (draft.id === editId || (!editId && !draft.id))) return
+    const cur = draftRef.current
+    if (cur && (cur.id === editId || (!editId && !cur.id))) return
     const saved = readDraft(userId, Boolean(editId))
     if (saved && (editId ? saved.id === editId : !saved.id)) {
       setDraft(saved)
@@ -270,13 +276,12 @@ export function WorkoutPlayer({
       return
     }
     if (!ready) return
-    const d = build()
+    const d = buildRef.current()
     if (d) {
       setDraft(d)
       setRestored(false)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo all'apertura / al caricamento della sessione
-  }, [open, editId, repeatId, ready, detailQ.data])
+  }, [open, editId, ready, userId])
 
   // salvataggio continuo della bozza (anche timer di recupero e posizione), modifiche comprese
   const warnedQuota = useRef(false)

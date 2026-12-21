@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeftRight, Camera, Eye, EyeOff, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert, X } from "lucide-react"
 import { toast } from "sonner"
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
@@ -62,6 +63,7 @@ export function PhotosView() {
   const [blurred, setBlurred] = useState(true)
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [lightboxPhoto, setLightboxPhoto] = useState<ProgressPhoto | null>(null)
+  const [confirmPhoto, setConfirmPhoto] = useState<ProgressPhoto | null>(null)
 
   const [file, setFile] = useState<File | null>(null)
   const [photoDate, setPhotoDate] = useState(todayISO())
@@ -348,9 +350,9 @@ export function PhotosView() {
                         size="icon"
                         variant="ghost"
                         aria-label="Elimina foto"
-                        onClick={() => del.mutate(p)}
+                        onClick={() => setConfirmPhoto(p)}
                       >
-                        <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
+                        <Trash2 className="size-3.5 text-muted-foreground hover:text-danger" />
                       </Button>
                     </div>
                   </div>
@@ -389,6 +391,30 @@ export function PhotosView() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmPhoto)}
+        onOpenChange={(o) => {
+          if (!o) setConfirmPhoto(null)
+        }}
+        title="Eliminare questa foto?"
+        description={
+          confirmPhoto
+            ? `La foto del ${formatDate(confirmPhoto.photo_date)} verrà rimossa definitivamente dall'archivio privato.`
+            : ""
+        }
+        pending={del.isPending}
+        onConfirm={async () => {
+          if (!confirmPhoto) return
+          try {
+            await del.mutateAsync(confirmPhoto)
+            setConfirmPhoto(null)
+            toast.success("Foto eliminata")
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Errore eliminazione foto")
+          }
+        }}
+      />
     </>
   )
 }

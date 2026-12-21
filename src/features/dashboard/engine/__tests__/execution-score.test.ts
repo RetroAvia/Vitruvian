@@ -69,4 +69,40 @@ describe("computeExecutionScore", () => {
     expect(res.score).toBeGreaterThanOrEqual(85)
     expect(res.activePillars[0]?.detail).toContain("scarico")
   })
+
+  it("non gonfia lo score integratori con log al bisogno", () => {
+    const supDaily = {
+      id: "d1",
+      user_id: "u1",
+      name: "Creatina",
+      brand: null,
+      form: "powder" as const,
+      dose_label: "3 g",
+      servings_per_day: 1,
+      timing: ["post_workout"],
+      frequency: "daily" as const,
+      days_per_week: null,
+      ingredients: [],
+      purpose: null,
+      notes: null,
+      start_date: null,
+      end_date: null,
+      is_active: true,
+      sort_order: 1,
+      source: "manual" as const,
+      raw_payload: null,
+      created_at: "",
+      updated_at: "",
+    }
+    const supAsNeeded = { ...supDaily, id: "n1", name: "Melatonina", frequency: "as_needed" as const }
+    const res = computeExecutionScore({
+      ...base,
+      supplements: [supDaily, supAsNeeded],
+      supplementLogs: [
+        { id: "l1", user_id: "u1", supplement_id: "n1", log_date: "2026-10-20", taken: true, created_at: "", updated_at: "" },
+      ],
+    })
+    expect(res.activePillars[0]?.id).toBe("care")
+    expect(res.activePillars[0]?.score).toBe(0)
+  })
 })

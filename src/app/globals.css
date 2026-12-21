@@ -316,26 +316,42 @@ html.dark[data-palette="cyber_cyan"] {
 
 /* Card in vetro: gradiente direzionale, sfocatura, bordo sottile, riflesso superiore */
 @utility glass {
-  background-image: linear-gradient(165deg, color-mix(in oklab, var(--card) 86%, var(--surface-sheen)), color-mix(in oklab, var(--card) 72%, transparent));
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
-  backdrop-filter: blur(20px) saturate(145%);
-  border: 1px solid var(--border);
+  background-image: linear-gradient(165deg, color-mix(in oklab, var(--card) 89%, var(--surface-sheen)), color-mix(in oklab, var(--card) 74%, transparent));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid color-mix(in oklab, var(--border) 105%, transparent);
   box-shadow: var(--shadow-card);
 }
 
 /* Card in evidenza (riepilogo, elementi principali) */
 @utility glass-raised {
-  background-image: linear-gradient(160deg, color-mix(in oklab, var(--card) 94%, var(--surface-sheen)), color-mix(in oklab, var(--card) 82%, transparent));
-  -webkit-backdrop-filter: blur(24px) saturate(155%);
-  backdrop-filter: blur(24px) saturate(155%);
-  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  background-image: linear-gradient(160deg, color-mix(in oklab, var(--card) 96%, var(--surface-sheen)), color-mix(in oklab, var(--card) 84%, transparent));
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 13%, transparent);
   box-shadow: var(--shadow-raised);
 }
 
 /* Riquadro interno a una card */
 @utility surface-inset {
   background-color: var(--surface-inset);
-  border: 1px solid color-mix(in oklab, var(--border) 95%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 98%, transparent);
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.03);
+}
+
+/* Variante interattiva per card cliccabili */
+@utility card-interactive {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+  @media (hover: hover) {
+    &:hover {
+      border-color: color-mix(in oklab, var(--neon) 38%, var(--border));
+      box-shadow: var(--shadow-raised);
+      transform: translateY(-1px);
+    }
+  }
+  &:active {
+    transform: scale(0.992);
+  }
 }
 
 /* Variante più densa per barre di navigazione */

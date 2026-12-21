@@ -80,33 +80,57 @@ export function useMealLogs(fromISO: string) {
   })
 }
 
-/** Segna un pasto (fatto/saltato/sostituito) o lo azzera; aggiornamento ottimistico. */
+/** Segna un pasto (fatto/saltato/sostituito), eventuali porzioni/sostituzioni o lo azzera; aggiornamento ottimistico. */
 export function useSetMealLog(fromISO: string) {
   const qc = useQueryClient()
   const key = queryKeys.diet.logs(fromISO)
   return useMutation({
-    mutationFn: async ({ mealId, date, status }: { mealId: string; date: string; status: MealLogStatus | null }) => {
+    mutationFn: async ({
+      mealId,
+      date,
+      status,
+      notes,
+    }: {
+      mealId: string
+      date: string
+      status: MealLogStatus | null
+      notes?: string | null
+    }) => {
       const supabase = createClient()
       if (status === null) {
         const { error } = await supabase.from("meal_logs").delete().eq("meal_id", mealId).eq("log_date", date)
         if (error) throw new Error(error.message)
         return
       }
-      const { error } = await supabase
-        .from("meal_logs")
-        .upsert({ meal_id: mealId, log_date: date, status }, { onConflict: "user_id,meal_id,log_date" })
+      const payload: { meal_id: string; log_date: string; status: MealLogStatus; notes?: string | null } = {
+        meal_id: mealId,
+        log_date: date,
+        status,
+        ...(notes !== undefined ? { notes } : {}),
+      }
+      const { error } = await supabase.from("meal_logs").upsert(payload, { onConflict: "user_id,meal_id,log_date" })
       if (error) throw new Error(error.message)
     },
-    onMutate: async ({ mealId, date, status }) => {
+    onMutate: async ({ mealId, date, status, notes }) => {
       await qc.cancelQueries({ queryKey: key })
       const prev = qc.getQueryData<MealLog[]>(key)
       qc.setQueryData<MealLog[]>(key, (old = []) => {
+        const existing = old.find((l) => l.meal_id === mealId && l.log_date === date)
         const rest = old.filter((l) => !(l.meal_id === mealId && l.log_date === date))
         if (status === null) return rest
         const now = new Date().toISOString()
         return [
           ...rest,
-          { id: `tmp-${mealId}-${date}`, user_id: "", meal_id: mealId, log_date: date, status, notes: null, created_at: now, updated_at: now },
+          {
+            id: existing?.id ?? `tmp-${mealId}-${date}`,
+            user_id: existing?.user_id ?? "",
+            meal_id: mealId,
+            log_date: date,
+            status,
+            notes: notes !== undefined ? notes : (existing?.notes ?? null),
+            created_at: existing?.created_at ?? now,
+            updated_at: now,
+          },
         ]
       })
       return { prev }

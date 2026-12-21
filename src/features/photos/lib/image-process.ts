@@ -57,7 +57,7 @@ export async function processProgressImage(file: File): Promise<ProcessedProgres
     let contentType: "image/webp" | "image/jpeg" = "image/webp"
     let ext: "webp" | "jpg" = "webp"
     let fullBlob = await encodeScaled(img, 1600, 0.84, "image/webp")
-    if (!fullBlob || fullBlob.type !== "image/webp") {
+    if (fullBlob?.type !== "image/webp") {
       contentType = "image/jpeg"
       ext = "jpg"
       fullBlob = await encodeScaled(img, 1600, 0.86, "image/jpeg")

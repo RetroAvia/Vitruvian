@@ -1,6 +1,6 @@
 "use client"
 
-import { Brain, CalendarHeart, Camera, ChevronRight, Dumbbell, Flower2, Plus, Search, Sparkles, Wind } from "lucide-react"
+import { Brain, CalendarHeart, Camera, ChevronRight, Dumbbell, Flower2, Pill, Plus, Search, Sparkles, Wind } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 
@@ -75,6 +75,10 @@ export function Topbar() {
               >
                 <Dumbbell className="size-4 text-neon" />
                 Avvia allenamento di oggi
+              </DropdownMenuItem>
+              <DropdownMenuItem className="rounded-xl py-2.5 sm:py-2" onSelect={() => router.push("/supplements")}>
+                <Pill className="size-4 text-gain" />
+                Segna integratori di oggi
               </DropdownMenuItem>
               <DropdownMenuItem className="rounded-xl py-2.5 sm:py-2" onSelect={() => router.push("/mind?tab=checkin")}>
                 <Brain className="size-4 text-bia" />

@@ -57,11 +57,26 @@ export function TimelineView() {
       prs: training.report?.progress ?? [],
       checkins: checkinsQ.data ?? [],
     })
-    if (filter === "all") return all
     return all
+  }, [checkupsQ.data, photos, training.report, checkinsQ.data])
+
+  const counts = useMemo(() => {
+    const map: Record<"all" | TimelineEventKind, number> = { all: 0, checkup: 0, photo: 0, pr: 0, checkin: 0 }
+    for (const g of groups) {
+      for (const e of g.events) {
+        map.all++
+        map[e.kind]++
+      }
+    }
+    return map
+  }, [groups])
+
+  const visibleGroups = useMemo(() => {
+    if (filter === "all") return groups
+    return groups
       .map((g) => ({ ...g, events: g.events.filter((e) => e.kind === filter) }))
       .filter((g) => g.events.length > 0)
-  }, [checkupsQ.data, photos, training.report, checkinsQ.data, filter])
+  }, [groups, filter])
 
   const header = (
     <PageHeader
@@ -107,15 +122,16 @@ export function TimelineView() {
               key={f.id}
               type="button"
               size="sm"
+              className="rounded-xl"
               variant={filter === f.id ? "default" : "outline"}
               onClick={() => setFilter(f.id)}
             >
-              {f.label}
+              {f.label} <span className="ml-1 opacity-70 tabular">({counts[f.id]})</span>
             </Button>
           ))}
         </div>
 
-        {groups.length === 0 ? (
+        {visibleGroups.length === 0 ? (
           <GlassCard className="p-6">
             <EmptyState
               icon={History}
@@ -125,20 +141,26 @@ export function TimelineView() {
           </GlassCard>
         ) : (
           <div className="space-y-6">
-            {groups.map((g) => (
+            {visibleGroups.map((g) => (
               <section key={g.monthKey} className="space-y-3">
                 <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{g.label}</h2>
-                <div className="space-y-2.5 border-l border-border/80 pl-4">
+                <div className="relative space-y-2.5 border-l border-border/80 pl-5">
                   {g.events.map((ev) => {
                     const meta = KIND_META[ev.kind]
                     const Icon = meta.icon
                     const thumb = ev.photo ? signedUrls[ev.photo.thumb_path ?? ev.photo.storage_path] : undefined
+                    const dotCls =
+                      ev.kind === "checkup" ? "bg-neon" : ev.kind === "photo" ? "bg-bia" : ev.kind === "pr" ? "bg-gain" : "bg-warn"
                     return (
                       <Link
                         key={ev.id}
                         href={ev.href}
-                        className="glass hover-lift flex items-center justify-between gap-3 rounded-2xl p-3.5 transition-colors hover:border-neon/35"
+                        className="glass hover-lift relative flex items-center justify-between gap-3 rounded-2xl p-3.5 transition-colors hover:border-neon/35"
                       >
+                        <span
+                          aria-hidden
+                          className={cn("absolute -left-[25px] top-1/2 size-2.5 -translate-y-1/2 rounded-full ring-4 ring-background", dotCls)}
+                        />
                         <div className="flex min-w-0 items-center gap-3">
                           <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", meta.cls)}>
                             <Icon className="size-4" />

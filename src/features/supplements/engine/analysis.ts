@@ -9,7 +9,7 @@ import { formatNumber, isNum, localDateISO, parseISODate, shiftISO, todayISO } f
 import type { Json } from "@/types/database.types"
 import type { Sex, Supplement, SupplementIngredient, SupplementLog } from "@/types/domain"
 
-import { NUTRIENTS, resolveNutrient, toCanonical, type NutrientDef } from "./nutrients"
+import { NUTRIENTS, normalizeNutrientKey, resolveNutrient, toCanonical, type NutrientDef, type NutrientUnit } from "./nutrients"
 
 /* ------------------------------ Normalizzazione ----------------------------- */
 
@@ -117,21 +117,44 @@ export interface UnknownIngredient {
   unit: string | null
 }
 
-export function computeTotals(supplements: Supplement[], sex: Sex | null, today = todayISO()) {
-  // conta solo ciò che stai assumendo davvero oggi (date di inizio/fine comprese)
-  const active = supplements.filter((s) => isActiveOn(s, today))
+function normalizeCustomUnit(unit: string | null | undefined): NutrientUnit {
+  const u = (unit ?? "mg").trim().toLowerCase().replace("μ", "µ")
+  if (u === "g") return "g"
+  if (u === "µg" || u === "ug" || u === "mcg") return "µg"
+  return "mg"
+}
+
+function makeCustomDef(name: string, unit: string | null | undefined): NutrientDef {
+  return {
+    code: `custom_${normalizeNutrientKey(name) || "ingrediente"}`,
+    name: name.trim(),
+    unit: normalizeCustomUnit(unit),
+    basis: "day",
+    group: "other",
+    isCustom: true,
+  }
+}
+
+function buildTotalsFromList(items: Supplement[], sex: Sex | null, mode: "plan" | "logged") {
   const map = new Map<string, NutrientTotal>()
   const unknown: UnknownIngredient[] = []
 
-  for (const s of active) {
-    const f = frequencyFactor(s)
+  for (const s of items) {
+    const f = mode === "logged" ? 1 : frequencyFactor(s)
     for (const ing of s.ingredients) {
-      const def = resolveNutrient(ing.code) ?? resolveNutrient(ing.name)
-      if (!def || !isNum(ing.amount)) {
+      if (!isNum(ing.amount)) {
         unknown.push({ supplementName: s.name, name: ing.name, amount: ing.amount, unit: ing.unit })
         continue
       }
-      const canon = toCanonical(ing.amount, ing.unit, def)
+      const resolved = resolveNutrient(ing.code) ?? resolveNutrient(ing.name)
+      const def = resolved ?? makeCustomDef(ing.name, ing.unit)
+      let canon: number | null
+      if (resolved) {
+        canon = toCanonical(ing.amount, ing.unit, resolved)
+      } else {
+        const rawUnit = (ing.unit ?? "mg").trim().toLowerCase().replace("μ", "µ")
+        canon = rawUnit === "g" || rawUnit === "mg" || rawUnit === "µg" || rawUnit === "ug" || rawUnit === "mcg" || !ing.unit ? ing.amount : null
+      }
       if (!isNum(canon)) {
         unknown.push({ supplementName: s.name, name: ing.name, amount: ing.amount, unit: ing.unit })
         continue
@@ -166,15 +189,48 @@ export function computeTotals(supplements: Supplement[], sex: Sex | null, today 
 
   const totals = [...map.values()].map((t) => {
     const ri = sex === "female" ? (t.def.riF ?? t.def.ri) : t.def.ri
-    const compare = t.def.basis === "avg" ? t.avg : t.perDay
-    const pctRi = isNum(ri) && ri > 0 ? (t.avg / ri) * 100 : null
+    const compare = mode === "logged" ? t.perDay : t.def.basis === "avg" ? t.avg : t.perDay
+    const basisVal = mode === "logged" ? t.perDay : t.avg
+    const pctRi = isNum(ri) && ri > 0 ? (basisVal / ri) * 100 : null
     const pctUl = isNum(t.def.ul) && t.def.ul > 0 ? (compare / t.def.ul) * 100 : null
     const status: NutrientTotal["status"] = !isNum(pctUl) ? "none" : pctUl > 100 ? "over" : pctUl >= 80 ? "near" : "ok"
     return { ...t, compare, pctRi, pctUl, status }
   })
 
-  totals.sort((a, b) => (b.pctUl ?? -1) - (a.pctUl ?? -1) || a.def.name.localeCompare(b.def.name))
+  totals.sort((a, b) => (b.pctUl ?? -1) - (a.pctUl ?? -1) || Number(Boolean(a.def.isCustom)) - Number(Boolean(b.def.isCustom)) || a.def.name.localeCompare(b.def.name))
+  return { totals, unknown }
+}
+
+export function computeTotals(supplements: Supplement[], sex: Sex | null, today = todayISO()) {
+  // conta solo ciò che stai assumendo davvero oggi (date di inizio/fine comprese)
+  const active = supplements.filter((s) => isActiveOn(s, today))
+  const { totals, unknown } = buildTotalsFromList(active, sex, "plan")
   return { totals, unknown, active }
+}
+
+export interface LoggedNutrientHighlights {
+  caffeineMg: number
+  proteinG: number
+  creatineG: number
+  carbsG: number
+  zincMg: number
+  vitaminDUg: number
+}
+
+export function computeLoggedTotals(supplements: Supplement[], logs: SupplementLog[], iso: string, sex: Sex | null) {
+  const takenIds = new Set(logs.filter((l) => l.log_date === iso && l.taken).map((l) => l.supplement_id))
+  const takenSupplements = supplements.filter((s) => takenIds.has(s.id))
+  const { totals, unknown } = buildTotalsFromList(takenSupplements, sex, "logged")
+  const get = (code: string) => totals.find((t) => t.def.code === code)?.perDay ?? 0
+  const highlights: LoggedNutrientHighlights = {
+    caffeineMg: get("caffeine"),
+    proteinG: get("protein"),
+    creatineG: get("creatine"),
+    carbsG: get("carbohydrates"),
+    zincMg: get("zinc"),
+    vitaminDUg: get("vitamin_d"),
+  }
+  return { totals, unknown, takenCount: takenSupplements.length, takenIds, highlights }
 }
 
 export function totalOf(totals: NutrientTotal[], code: string): NutrientTotal | undefined {
@@ -188,8 +244,9 @@ export interface SupplementAdherence {
   pct: number | null
   scheduled: number
   taken: number
+  extraTaken: number
   streak: number
-  days: Array<{ date: string; scheduled: number; taken: number }>
+  days: Array<{ date: string; scheduled: number; taken: number; extraTaken: number }>
 }
 
 export function supplementAdherence(
@@ -213,16 +270,20 @@ export function supplementAdherence(
   const days: SupplementAdherence["days"] = []
   for (let i = span - 1; i >= 0; i--) {
     const date = shiftISO(today, -i)
+    const dailyLogs = logs.filter((l) => l.taken && l.log_date === date)
     // prima del primo utilizzo della checklist non contiamo i giorni come "saltati"
     if (!firstLog || date < firstLog) {
-      days.push({ date, scheduled: 0, taken: 0 })
+      days.push({ date, scheduled: 0, taken: 0, extraTaken: 0 })
       continue
     }
     const sched = supplements.filter((s) => (s.frequency === "daily" || s.frequency === "cycle") && date >= since(s)).filter((s) => isScheduled(s, date))
-    days.push({ date, scheduled: sched.length, taken: sched.filter((s) => taken.has(`${s.id}|${date}`)).length })
+    const schedIds = new Set(sched.map((s) => s.id))
+    const extraCount = dailyLogs.filter((l) => !schedIds.has(l.supplement_id)).length
+    days.push({ date, scheduled: sched.length, taken: sched.filter((s) => taken.has(`${s.id}|${date}`)).length, extraTaken: extraCount })
   }
   const scheduled = days.reduce((n, d) => n + (pausedDates?.has(d.date) ? Math.min(d.scheduled, d.taken) : d.scheduled), 0)
   const tk = days.reduce((n, d) => n + d.taken, 0)
+  const extraTaken = days.reduce((n, d) => n + d.extraTaken, 0)
   let streak = 0
   for (let i = days.length - 1; i >= 0; i--) {
     const d = days[i] as (typeof days)[number]
@@ -231,7 +292,7 @@ export function supplementAdherence(
     if (d.scheduled > 0 && d.taken >= d.scheduled) streak++
     else if (d.scheduled > 0) break
   }
-  return { pct: scheduled > 0 ? Math.round((tk / scheduled) * 100) : null, scheduled, taken: tk, streak, days }
+  return { pct: scheduled > 0 ? Math.round((tk / scheduled) * 100) : null, scheduled, taken: tk, extraTaken, streak, days }
 }
 
 /* ------------------------- Interazioni e regole d'uso ------------------------ */
@@ -336,6 +397,47 @@ export function supplementInsights(supplements: Supplement[], totals: NutrientTo
     })
   }
 
+  // Sinergie positive rilevate nello stack attivo
+  const caf = active.filter((s) => hasNutrient(s, "caffeine"))
+  const theanine = active.filter((s) => hasNutrient(s, "l_theanine"))
+  if (caf.length > 0 && theanine.length > 0) {
+    const sameTiming = caf.some((c) => theanine.some((th) => c.timing.some((t) => th.timing.includes(t))))
+    if (sameTiming) {
+      const cafMg = totalOf(totals, "caffeine")?.perDay ?? 0
+      const thMg = totalOf(totals, "l_theanine")?.perDay ?? 0
+      const ratio = cafMg > 0 ? thMg / cafMg : null
+      out.push({
+        id: "syn-caf-theanine",
+        kind: "strength",
+        title: "Sinergia attiva: Caffeina + L-Teanina",
+        detail: `${cafMg > 0 && thMg > 0 ? `Rapporto ${formatNumber(thMg, 0)} mg L-Teanina / ${formatNumber(cafMg, 0)} mg Caffeina (${ratio ? `1:${formatNumber(1 / ratio, 1)}` : ""}). ` : ""}Ottima combinazione per energia lucida e concentrazione riducendo jitter e nervosismo.`,
+      })
+    }
+  }
+
+  const hasVitD = active.some((s) => hasNutrient(s, "vitamin_d"))
+  const hasVitK = active.some((s) => hasNutrient(s, "vitamin_k"))
+  if (hasVitD && hasVitK) {
+    out.push({
+      id: "syn-d-k2",
+      kind: "strength",
+      title: "Sinergia attiva: Vitamina D + K2",
+      detail: "La vitamina K2 aiuta a indirizzare il calcio assorbito grazie alla vitamina D verso le ossa invece dei tessuti molli.",
+    })
+  }
+
+  const hasZinc = active.some((s) => hasNutrient(s, "zinc"))
+  const hasHist = active.some((s) => hasNutrient(s, "histidine"))
+  const hasVitC = active.some((s) => hasNutrient(s, "vitamin_c"))
+  if (hasZinc && (hasHist || hasVitC)) {
+    out.push({
+      id: "syn-zinc-imm",
+      kind: "strength",
+      title: `Sinergia attiva: Zinco + ${hasHist && hasVitC ? "Vitamina C & L-Istidina" : hasHist ? "L-Istidina" : "Vitamina C"}`,
+      detail: `${hasHist ? "L'istidina facilita il trasporto e l'assorbimento dello zinco" : ""}${hasHist && hasVitC ? ", mentre " : ""}${hasVitC ? "la vitamina C completa il supporto immunitario e antiossidante" : ""}.`,
+    })
+  }
+
   // Prodotti senza composizione: esclusi dai controlli di dose
   const empty = active.filter((s) => s.ingredients.length === 0)
   if (empty.length > 0) {
@@ -349,6 +451,19 @@ export function supplementInsights(supplements: Supplement[], totals: NutrientTo
 
   const order = { alert: 0, watch: 1, strength: 2, info: 3 } as const
   return out.sort((a, b) => order[a.kind] - order[b.kind])
+}
+
+export type OptionalReason = "training_days" | "as_needed" | "weekly_done"
+
+export interface ChecklistGroup<T = Supplement> {
+  timing: string
+  label: string
+  items: T[]
+}
+
+export interface OptionalSupplementItem {
+  supplement: Supplement
+  reason: OptionalReason
 }
 
 /** Raggruppa gli integratori di oggi per momento di assunzione. */
@@ -366,4 +481,53 @@ export function todaySchedule(supplements: Supplement[], iso: string, trainingDa
       label: timing in SUPPLEMENT_TIMINGS ? SUPPLEMENT_TIMINGS[timing as SupplementTiming] : "In qualsiasi momento",
       items: items.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
     }))
+}
+
+/**
+ * Checklist completa del giorno: restituisce TUTTI gli integratori attivi alla data `iso`,
+ * separati tra `scheduledGroups` (previsti oggi) e `optionalGroups` (allenamento, al bisogno
+ * o quota settimanale già raggiunta), sempre ordinati per fascia oraria e selezionabili.
+ */
+export function dayChecklist(supplements: Supplement[], iso: string, trainingDay?: boolean | null, logs?: SupplementLog[]) {
+  const active = supplements.filter((s) => isActiveOn(s, iso))
+  const scheduledMap = new Map<string, Supplement[]>()
+  const optionalMap = new Map<string, OptionalSupplementItem[]>()
+
+  for (const s of active) {
+    const t = primaryTiming(s)
+    if (isScheduled(s, iso, trainingDay, logs)) {
+      scheduledMap.set(t, [...(scheduledMap.get(t) ?? []), s])
+    } else {
+      const reason: OptionalReason =
+        s.frequency === "training_days" ? "training_days" : s.frequency === "weekly" ? "weekly_done" : "as_needed"
+      optionalMap.set(t, [...(optionalMap.get(t) ?? []), { supplement: s, reason }])
+    }
+  }
+
+  const formatLabel = (timing: string) =>
+    timing in SUPPLEMENT_TIMINGS ? SUPPLEMENT_TIMINGS[timing as SupplementTiming] : "In qualsiasi momento"
+
+  const scheduledGroups: ChecklistGroup<Supplement>[] = [...scheduledMap.entries()]
+    .sort(([a], [b]) => timingOrder(a) - timingOrder(b))
+    .map(([timing, items]) => ({
+      timing,
+      label: formatLabel(timing),
+      items: items.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+    }))
+
+  const optionalGroups: ChecklistGroup<OptionalSupplementItem>[] = [...optionalMap.entries()]
+    .sort(([a], [b]) => timingOrder(a) - timingOrder(b))
+    .map(([timing, items]) => ({
+      timing,
+      label: formatLabel(timing),
+      items: items.sort((a, b) => a.supplement.sort_order - b.supplement.sort_order || a.supplement.name.localeCompare(b.supplement.name)),
+    }))
+
+  return {
+    scheduledGroups,
+    optionalGroups,
+    scheduledCount: scheduledGroups.reduce((n, g) => n + g.items.length, 0),
+    optionalCount: optionalGroups.reduce((n, g) => n + g.items.length, 0),
+    totalActive: active.length,
+  }
 }

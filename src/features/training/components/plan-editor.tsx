@@ -171,7 +171,7 @@ export function PlanEditor({
   async function onSave() {
     for (const d of plan.days) {
       for (const e of d.exercises) {
-        if (e.setScheme && e.setScheme.some((st) => {
+        if (e.setScheme?.some((st) => {
           const r = n(st.reps)
           return !isNum(r) || r <= 0
         })) {
@@ -442,7 +442,7 @@ export function PlanEditor({
                                     onClick={() => {
                                       const nextOpen = !pctOpen
                                       setShowLoadPct((p0) => ({ ...p0, [e.key]: nextOpen }))
-                                      if (nextOpen && e.setScheme && e.setScheme.every((st) => !st.loadPct.trim()) && (e.technique === "pyramid" || e.technique === "reverse_pyramid")) {
+                                      if (nextOpen && e.setScheme?.every((st) => !st.loadPct.trim()) && (e.technique === "pyramid" || e.technique === "reverse_pyramid")) {
                                         const len = e.setScheme.length
                                         setEx(e.key, {
                                           setScheme: e.setScheme.map((st, idx) => ({ ...st, loadPct: defaultPctFor(e.technique, len, idx) })),

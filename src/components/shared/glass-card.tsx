@@ -16,15 +16,17 @@ const ACCENT_LINE: Record<Exclude<CardAccent, "none">, string> = {
 export function GlassCard({
   className,
   raised,
+  interactive,
   accent = "none",
   children,
   ...props
-}: ComponentProps<"div"> & { raised?: boolean; accent?: CardAccent }) {
+}: ComponentProps<"div"> & { raised?: boolean; interactive?: boolean; accent?: CardAccent }) {
   return (
     <div
       className={cn(
         raised ? "glass-raised" : "glass",
-        "relative rounded-2xl sm:rounded-[20px]",
+        interactive && "card-interactive",
+        "relative rounded-2xl sm:rounded-[22px]",
         accent !== "none" && "overflow-hidden",
         className,
       )}
@@ -33,7 +35,7 @@ export function GlassCard({
       {accent !== "none" && (
         <span
           aria-hidden
-          className={cn("pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", ACCENT_LINE[accent])}
+          className={cn("pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent opacity-90", ACCENT_LINE[accent])}
         />
       )}
       {children}

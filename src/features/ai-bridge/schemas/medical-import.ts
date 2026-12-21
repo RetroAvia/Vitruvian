@@ -11,7 +11,7 @@ const text = z
   .string()
   .nullable()
   .optional()
-  .transform((v) => (v && v.trim() ? v.trim() : null))
+  .transform((v) => (v?.trim() ? v.trim() : null))
 
 const textList = z
   .preprocess((v) => (typeof v === "string" ? [v] : v == null ? [] : v), z.array(z.string()))

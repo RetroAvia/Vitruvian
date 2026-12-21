@@ -115,6 +115,7 @@ export function getActivePeriodContext(todayISO: string, userPeriods: CalendarPe
   const from30 = shiftISO(todayISO, -35)
   for (const p of all) {
     if (!p.pause_streaks || p.end_date < from30 || p.start_date > shiftISO(todayISO, 1)) continue
+    // biome-ignore lint/complexity/useMathMinMax: ISO date strings must be compared lexicographically
     let cur = p.start_date < from30 ? from30 : p.start_date
     const lim = p.end_date > todayISO ? todayISO : p.end_date
     while (cur <= lim) {

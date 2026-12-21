@@ -189,13 +189,17 @@ export function AdviceView() {
           actions={
             <div className="flex flex-wrap items-center gap-1.5">
               <Chip active={cat === "all"} onClick={() => setCat("all")}>
-                Tutti
+                Tutti ({visible.filter((a) => showPositive || !a.positive).length})
               </Chip>
-              {cats.map((c) => (
-                <Chip key={c} active={cat === c} onClick={() => setCat(c)}>
-                  {ADVICE_CATEGORY_LABELS[c]}
-                </Chip>
-              ))}
+              {cats.map((c) => {
+                const count = visible.filter((a) => a.category === c && (showPositive || !a.positive)).length
+                if (count === 0) return null
+                return (
+                  <Chip key={c} active={cat === c} onClick={() => setCat(c)}>
+                    {ADVICE_CATEGORY_LABELS[c]} ({count})
+                  </Chip>
+                )
+              })}
               <Chip active={showPositive} onClick={() => setShowPositive((v) => !v)}>
                 <CircleCheck className="size-3.5" /> Conferme
               </Chip>

@@ -84,6 +84,47 @@ export function useToggleSupplementLog(fromISO: string) {
   })
 }
 
+/** Segna più integratori come presi in un'unica operazione ottimistica. */
+export function useBatchMarkSupplementsTaken(fromISO: string) {
+  const qc = useQueryClient()
+  const key = queryKeys.supplements.logs(fromISO)
+  return useMutation({
+    mutationFn: async ({ supplementIds, date }: { supplementIds: string[]; date: string }) => {
+      if (supplementIds.length === 0) return
+      const client = createClient()
+      const rows = supplementIds.map((supplement_id) => ({ supplement_id, log_date: date, taken: true }))
+      const { error } = await client.from("supplement_logs").upsert(rows, { onConflict: "user_id,supplement_id,log_date" })
+      if (error) throw new Error(error.message)
+    },
+    onMutate: async ({ supplementIds, date }) => {
+      await qc.cancelQueries({ queryKey: key })
+      const prev = qc.getQueryData<SupplementLog[]>(key)
+      const now = new Date().toISOString()
+      qc.setQueryData<SupplementLog[]>(key, (old = []) => {
+        const set = new Set(supplementIds)
+        const rest = old.filter((l) => !(l.log_date === date && set.has(l.supplement_id)))
+        return [
+          ...rest,
+          ...supplementIds.map((id) => ({
+            id: `tmp-${id}-${date}`,
+            user_id: "",
+            supplement_id: id,
+            log_date: date,
+            taken: true,
+            created_at: now,
+            updated_at: now,
+          })),
+        ]
+      })
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev)
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.supplements.allLogs }),
+  })
+}
+
 export function useImportSupplements() {
   const qc = useQueryClient()
   return useMutation({
