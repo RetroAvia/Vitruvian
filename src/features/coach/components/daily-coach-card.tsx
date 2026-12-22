@@ -200,7 +200,7 @@ export function DailyCoachCard({ className }: { className?: string }) {
       <div className="space-y-1">
         <h2 className="font-display text-lg font-semibold leading-snug tracking-tight sm:text-xl">{brief.headline}</h2>
         <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{brief.message}</p>
-        <p className="pt-0.5 text-[11.5px] font-medium italic text-foreground/75">&ldquo;{brief.mantra}&rdquo;</p>
+        <p className="mt-1 border-l-2 border-neon/45 pl-3 text-[11.5px] font-medium italic text-foreground/80">&ldquo;{brief.mantra}&rdquo;</p>
       </div>
 
       {brief.tips.length > 0 && (
@@ -208,7 +208,7 @@ export function DailyCoachCard({ className }: { className?: string }) {
           {brief.tips.map((tip) => {
             const Icon = AREA_ICON[tip.area]
             return (
-              <div key={tip.id} className="surface-inset flex flex-col justify-between gap-2.5 rounded-2xl p-3">
+              <div key={tip.id} className="surface-inset card-interactive flex flex-col justify-between gap-2.5 rounded-2xl p-3">
                 <div className="space-y-1">
                   <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     <Icon className="size-3.5 text-neon" />

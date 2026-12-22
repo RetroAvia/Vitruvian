@@ -85,8 +85,8 @@ export function Sidebar() {
         )}
         <NavLink item={SETTINGS_ITEM} active={isActivePath(pathname, SETTINGS_ITEM.href)} collapsed={collapsed} />
         {!collapsed && (
-          <div className="surface-inset mt-2 flex items-center gap-3 rounded-xl p-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-neon/80 to-bia/80 text-[11px] font-bold text-primary-foreground">
+          <div className="surface-inset mt-2 flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:border-neon/25">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-neon/85 to-bia/85 text-[11px] font-bold text-primary-foreground ring-1 ring-inset ring-white/20 shadow-[0_6px_16px_-6px_var(--neon)]">
               {initials(user.displayName) || "?"}
             </span>
             <div className="min-w-0">

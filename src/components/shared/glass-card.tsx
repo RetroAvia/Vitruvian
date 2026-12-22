@@ -5,11 +5,19 @@ import { cn } from "@/lib/utils"
 export type CardAccent = "none" | "neon" | "gain" | "warn" | "bia" | "danger"
 
 const ACCENT_LINE: Record<Exclude<CardAccent, "none">, string> = {
-  neon: "via-neon/55",
-  gain: "via-gain/55",
-  warn: "via-warn/55",
-  bia: "via-bia/55",
-  danger: "via-danger/55",
+  neon: "via-neon/65",
+  gain: "via-gain/65",
+  warn: "via-warn/65",
+  bia: "via-bia/65",
+  danger: "via-danger/65",
+}
+
+const ACCENT_WASH: Record<Exclude<CardAccent, "none">, string> = {
+  neon: "from-neon/[0.075]",
+  gain: "from-gain/[0.075]",
+  warn: "from-warn/[0.075]",
+  bia: "from-bia/[0.075]",
+  danger: "from-danger/[0.075]",
 }
 
 /** Superficie base dell'interfaccia: vetro con gradiente direzionale, bordo sottile e riflesso superiore. */
@@ -33,10 +41,16 @@ export function GlassCard({
       {...props}
     >
       {accent !== "none" && (
-        <span
-          aria-hidden
-          className={cn("pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent opacity-90", ACCENT_LINE[accent])}
-        />
+        <>
+          <span
+            aria-hidden
+            className={cn("pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b to-transparent opacity-90", ACCENT_WASH[accent])}
+          />
+          <span
+            aria-hidden
+            className={cn("pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent opacity-95", ACCENT_LINE[accent])}
+          />
+        </>
       )}
       {children}
     </div>

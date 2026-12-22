@@ -735,6 +735,27 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
   const isBreathInhaleVisual = cyclePos < 4
   const breathProgressLabel = isBreathInhaleVisual ? "Inspira morbido (4s)" : "Espira lento (6s)"
 
+  // Scorciatoia da tastiera Space nel santuario per pausa/riprendi senza usare il mouse
+  useEffect(() => {
+    if (!sanctuaryOpen || (stage !== "running" && stage !== "paused")) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return
+      e.preventDefault()
+      if (stage === "running") {
+        clearVoiceTimer()
+        stopSpeaking()
+        setStage("paused")
+      } else {
+        unlockMeditationAudio()
+        setStage("running")
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [sanctuaryOpen, stage, clearVoiceTimer])
+
   return (
     <div className="space-y-5">
       {/* Non-punitive Consistency Strip */}
@@ -1362,6 +1383,17 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
                 <div className="relative flex size-[236px] items-center justify-center">
                   {/* Aura respiratoria lenta 4s inspira / 6s espira */}
                   <div
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset transition-all ease-in-out",
+                      stage === "running" ? "ring-neon/25 opacity-80" : "ring-border/30 opacity-40",
+                    )}
+                    style={{
+                      transform: stage === "running" ? `scale(${isBreathInhaleVisual ? 1.07 : 0.93})` : "scale(0.96)",
+                      transitionDuration: isBreathInhaleVisual ? "3800ms" : "5800ms",
+                    }}
+                  />
+                  <div
                     className={cn(
                       "absolute inset-4 rounded-full blur-2xl transition-all ease-in-out",
                       stage === "running" ? "opacity-65" : "opacity-25",
@@ -1575,6 +1607,11 @@ export function MeditationStudio({ sessions = [] }: { sessions?: MindRegulationS
                 </Button>
               )}
             </div>
+            {(stage === "running" || stage === "paused") && (
+              <p className="mt-2 hidden text-center text-[10.5px] text-muted-foreground/70 sm:block">
+                <kbd className="rounded border border-border/70 bg-card/50 px-1.5 py-0.5 font-mono text-[10px]">Spazio</kbd> pausa / riprendi
+              </p>
+            )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

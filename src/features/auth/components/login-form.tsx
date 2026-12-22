@@ -93,11 +93,11 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
   if (step === "mfa") {
     return (
       <div className="animate-page-in w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Logo />
+        <div className="relative mb-8 flex justify-center">
+          <div aria-hidden className="pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-full [background:radial-gradient(closest-side,color-mix(in_oklab,var(--neon)_18%,transparent),transparent_72%)]" />
+          <Logo className="relative" />
         </div>
-        <GlassCard className="relative overflow-hidden p-6 sm:p-7">
-          <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-neon/70 to-transparent" />
+        <GlassCard raised accent="neon" className="relative overflow-hidden p-6 sm:p-7">
           <span className="mb-4 grid size-11 place-items-center rounded-xl bg-neon/10 text-neon ring-1 ring-inset ring-neon/25">
             <Smartphone className="size-5" />
           </span>
@@ -136,12 +136,12 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
 
   return (
     <div className="animate-page-in w-full max-w-sm">
-      <div className="mb-8 flex justify-center">
-        <Logo />
+      <div className="relative mb-8 flex justify-center">
+        <div aria-hidden className="pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-full [background:radial-gradient(closest-side,color-mix(in_oklab,var(--neon)_18%,transparent),transparent_72%)]" />
+        <Logo className="relative" />
       </div>
 
-      <GlassCard className="relative overflow-hidden p-6 sm:p-7">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-neon/70 to-transparent" />
+      <GlassCard raised accent="neon" className="relative overflow-hidden p-6 sm:p-7">
 
         <h1 className="text-xl font-semibold">Accedi a Vitruvian</h1>
         <p className="mt-1 text-sm text-muted-foreground">Ogni account vede solo i propri dati.</p>

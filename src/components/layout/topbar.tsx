@@ -27,7 +27,8 @@ export function Topbar() {
   const today = formatDate(todayISO())
 
   return (
-    <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/70 bg-background/72 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-10">
+    <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/70 bg-background/75 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-10">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px card-hairline opacity-45" />
       <div className="flex h-14 items-center justify-between gap-2 sm:h-16 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <Link href="/dashboard" className="lg:hidden" aria-label="Dashboard">
@@ -44,7 +45,10 @@ export function Topbar() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <span className="hidden rounded-full border border-border/60 bg-card/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground xl:inline">{today}</span>
+          <span className="hidden items-center gap-1.5 rounded-full border border-border/65 bg-card/55 px-2.5 py-1 text-[11px] font-medium text-muted-foreground xl:inline-flex">
+            <span aria-hidden className="size-1.5 rounded-full bg-neon/80 shadow-[0_0_6px_var(--neon)]" />
+            {today}
+          </span>
 
           <Button
             type="button"

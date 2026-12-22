@@ -48,7 +48,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 top-auto z-50 grid max-h-[90dvh] w-full translate-x-0 translate-y-0 gap-4 overflow-y-auto overscroll-contain rounded-t-3xl rounded-b-none border-t bg-popover p-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-5 text-popover-foreground shadow-2xl outline-none",
+          "glass-popover fixed inset-x-0 bottom-0 top-auto z-50 grid max-h-[90dvh] w-full translate-x-0 translate-y-0 gap-4 overflow-y-auto overscroll-contain rounded-t-3xl rounded-b-none border-b-0 border-x-0 p-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-5 text-popover-foreground outline-none",
           "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:p-6",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-6 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=open]:zoom-in-95",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-6 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=closed]:zoom-out-95",
@@ -56,6 +56,7 @@ function DialogContent({
         )}
         {...props}
       >
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 hidden h-px card-hairline opacity-75 sm:block" />
         <span aria-hidden className="pointer-events-none absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30 sm:hidden" />
         {children}
         {showCloseButton && (

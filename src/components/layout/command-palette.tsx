@@ -14,6 +14,8 @@ import {
   Plus,
   Salad,
   Search,
+  SlidersHorizontal,
+  Sun,
   Volume2,
   VolumeX,
   Wind,
@@ -57,6 +59,8 @@ export function CommandPalette() {
   const { resolvedTheme, setTheme } = useTheme()
   const soundEnabled = useUiStore((s) => s.soundEnabled)
   const setSoundEnabled = useUiStore((s) => s.setSoundEnabled)
+  const experienceMode = useUiStore((s) => s.experienceMode)
+  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [index, setIndex] = useState(0)
@@ -94,7 +98,16 @@ export function CommandPalette() {
       { id: "imp-sup", label: "Importa integratori", group: "Azioni", icon: Pill, keywords: "ai etichetta", run: go("/bridge?tab=supplements") },
       { id: "imp-diet", label: "Importa dieta", group: "Azioni", icon: Salad, keywords: "ai piano alimentare nutrizionista", run: go("/bridge?tab=diet") },
       { id: "backup", label: "Scarica backup completo", group: "Azioni", icon: FileDown, keywords: "esporta salva json sicurezza", run: go("/settings#backup") },
-      { id: "theme", label: resolvedTheme === "dark" ? "Tema chiaro" : "Tema scuro", group: "Preferenze", icon: Moon, keywords: "tema dark light", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
+      { id: "theme", label: resolvedTheme === "dark" ? "Tema chiaro" : "Tema scuro", group: "Preferenze", icon: resolvedTheme === "dark" ? Sun : Moon, keywords: "tema dark light", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
+      {
+        id: "experience-mode",
+        label: experienceMode === "guided" ? "Passa a modalità Esperta" : "Passa a modalità Guidata",
+        hint: experienceMode === "guided" ? "Mostra tutti i pannelli e metriche tecniche" : "Attiva guide passo passo e layout essenziale",
+        group: "Preferenze",
+        icon: SlidersHorizontal,
+        keywords: "modalita guidata esperta pro principiante interfaccia",
+        run: () => setExperienceMode(experienceMode === "guided" ? "pro" : "guided"),
+      },
       {
         id: "sound",
         label: soundEnabled ? "Disattiva suoni" : "Attiva suoni",
@@ -107,7 +120,7 @@ export function CommandPalette() {
         },
       },
     ]
-  }, [router, resolvedTheme, setTheme, soundEnabled, setSoundEnabled])
+  }, [router, resolvedTheme, setTheme, soundEnabled, setSoundEnabled, experienceMode, setExperienceMode])
 
   const results = useMemo(() => {
     const q = norm(query.trim())
@@ -125,6 +138,8 @@ export function CommandPalette() {
       .map((x) => x.c)
   }, [commands, query])
 
+  const safeIndex = Math.min(index, Math.max(0, results.length - 1))
+
   useEffect(() => {
     if (!open) {
       setQuery("")
@@ -132,8 +147,8 @@ export function CommandPalette() {
     }
   }, [open])
   useEffect(() => {
-    listRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" })
-  }, [index])
+    listRef.current?.querySelector(`[data-index="${safeIndex}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [safeIndex])
 
   function run(c: Command | undefined) {
     if (!c) return
@@ -149,7 +164,7 @@ export function CommandPalette() {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:top-[12vh]"
+          className="glass-raised fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl text-popover-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:top-[12vh]"
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault()
@@ -159,14 +174,15 @@ export function CommandPalette() {
               if (results.length > 0) setIndex((i) => Math.max(i - 1, 0))
             } else if (e.key === "Enter") {
               e.preventDefault()
-              run(results[index])
+              run(results[safeIndex])
             }
           }}
         >
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px card-hairline opacity-90" />
           <DialogPrimitive.Title className="sr-only">Cerca sezioni e azioni</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">Digita per filtrare, frecce per scegliere, Invio per aprire</DialogPrimitive.Description>
-          <div className="flex items-center gap-3 border-b px-4">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
+          <div className="flex items-center gap-3 border-b border-border/70 px-4">
+            <Search className="size-4 shrink-0 text-neon/80" />
             <input
               autoFocus
               role="combobox"
@@ -179,10 +195,10 @@ export function CommandPalette() {
               placeholder="Cerca sezioni e azioni…"
               aria-label="Cerca"
               aria-controls="palette-list"
-              aria-activedescendant={results[index] ? `palette-${results[index].id}` : undefined}
+              aria-activedescendant={results[safeIndex] ? `palette-${results[safeIndex].id}` : undefined}
               className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
             />
-            <kbd className="hidden rounded-md border px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">Esc</kbd>
+            <kbd className="hidden rounded-md border border-border/70 bg-background/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">Esc</kbd>
           </div>
           <ul id="palette-list" ref={listRef} role="listbox" className="max-h-[min(56dvh,420px)] overflow-y-auto p-2">
             {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted-foreground">Nessun risultato</li>}
@@ -190,6 +206,7 @@ export function CommandPalette() {
               const header = c.group !== lastGroup ? c.group : null
               lastGroup = c.group
               const Icon = c.icon
+              const isSelected = i === safeIndex
               return (
                 <li key={c.id} role="presentation">
                   {header && <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">{header}</p>}
@@ -197,28 +214,37 @@ export function CommandPalette() {
                     type="button"
                     id={`palette-${c.id}`}
                     role="option"
-                    aria-selected={i === index}
+                    aria-selected={isSelected}
                     data-index={i}
                     onMouseMove={() => setIndex(i)}
                     onClick={() => run(c)}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors",
-                      i === index ? "bg-neon/10 text-foreground" : "text-foreground/90",
+                      "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors",
+                      isSelected ? "bg-neon/10 text-foreground" : "text-foreground/90",
                     )}
                   >
-                    <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", i === index ? "bg-neon/15 text-neon ring-neon/30" : "bg-muted ring-border text-muted-foreground")}>
+                    {isSelected && <span aria-hidden className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-neon" />}
+                    <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset transition-colors", isSelected ? "bg-neon/15 text-neon ring-neon/35" : "bg-muted/80 ring-border text-muted-foreground")}>
                       <Icon className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{c.label}</span>
                       {c.hint && <span className="block truncate text-xs text-muted-foreground">{c.hint}</span>}
                     </span>
-                    {i === index && <CornerDownLeft className="size-3.5 text-muted-foreground" />}
+                    {isSelected && <CornerDownLeft className="size-3.5 text-neon/75" />}
                   </button>
                 </li>
               )
             })}
           </ul>
+          <div className="hidden items-center justify-between border-t border-border/60 bg-background/35 px-4 py-2 text-[10.5px] text-muted-foreground sm:flex">
+            <span className="flex items-center gap-3">
+              <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">↑↓</kbd> naviga</span>
+              <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">↵</kbd> apri</span>
+              <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">Esc</kbd> chiudi</span>
+            </span>
+            <span className="font-mono text-[10px] opacity-75">{results.length} comandi</span>
+          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

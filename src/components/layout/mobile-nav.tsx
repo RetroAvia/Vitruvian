@@ -47,9 +47,9 @@ export function MobileNav() {
               <li key={item.href} className="min-w-0">
                 <Link href={item.href} aria-current={active ? "page" : undefined} className={cn(tab, active ? "text-neon" : "text-muted-foreground")}>
                   <span aria-hidden className={cn(pill, active ? "scale-100 opacity-100" : "scale-90 opacity-0")} />
-                  <Icon className="relative size-[19px]" strokeWidth={active ? 2.25 : 1.8} />
+                  <Icon className={cn("relative size-[19px] transition-transform duration-200", active && "-translate-y-0.5")} strokeWidth={active ? 2.25 : 1.8} />
                   <span className="relative max-w-full truncate">{item.short}</span>
-                  {active && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-neon" />}
+                  {active && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-neon shadow-[0_0_8px_var(--neon)]" />}
                 </Link>
               </li>
             )
@@ -65,9 +65,9 @@ export function MobileNav() {
               className={cn(tab, "w-full", inMore ? "text-neon" : "text-muted-foreground")}
             >
               <span aria-hidden className={cn(pill, inMore ? "scale-100 opacity-100" : "scale-90 opacity-0")} />
-              <LayoutGrid className="relative size-[19px]" strokeWidth={inMore ? 2.25 : 1.8} />
+              <LayoutGrid className={cn("relative size-[19px] transition-transform duration-200", inMore && "-translate-y-0.5")} strokeWidth={inMore ? 2.25 : 1.8} />
               <span className="relative max-w-full truncate">Altro</span>
-              {inMore && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-neon" />}
+              {inMore && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-neon shadow-[0_0_8px_var(--neon)]" />}
             </button>
           </li>
         </ul>

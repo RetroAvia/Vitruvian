@@ -25,7 +25,8 @@ interface ChartTooltipProps {
 export function ChartTooltip({ active, date, subtitle, items, footer }: ChartTooltipProps) {
   if (!active || items.length === 0) return null
   return (
-    <div className="glass min-w-48 rounded-xl px-3.5 py-3 text-xs shadow-xl">
+    <div className="glass-raised relative min-w-48 overflow-hidden rounded-xl px-3.5 py-3 text-xs">
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px card-hairline opacity-80" />
       {date && <p className="font-semibold text-foreground">{formatDate(date, "long")}</p>}
       {subtitle && <p className="mt-0.5 text-[11px] text-muted-foreground">{subtitle}</p>}
       <dl className="mt-2.5 space-y-1.5">

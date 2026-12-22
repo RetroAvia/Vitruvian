@@ -14,12 +14,12 @@ import { InfoTip } from "./info-tip"
 
 export type Accent = "neon" | "gain" | "warn" | "bia" | "danger"
 
-const ACCENT_CLASSES: Record<Accent, { icon: string; glow: string }> = {
-  neon: { icon: "text-neon bg-neon/10 ring-neon/25", glow: "bg-neon/25" },
-  gain: { icon: "text-gain bg-gain/10 ring-gain/25", glow: "bg-gain/25" },
-  warn: { icon: "text-warn bg-warn/10 ring-warn/25", glow: "bg-warn/25" },
-  bia: { icon: "text-bia bg-bia/10 ring-bia/25", glow: "bg-bia/25" },
-  danger: { icon: "text-danger bg-danger/10 ring-danger/25", glow: "bg-danger/25" },
+const ACCENT_CLASSES: Record<Accent, { icon: string; glow: string; radial: string }> = {
+  neon: { icon: "text-neon bg-neon/12 ring-neon/30", glow: "bg-neon/25", radial: "[background:radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--neon)_14%,transparent),transparent_68%)]" },
+  gain: { icon: "text-gain bg-gain/12 ring-gain/30", glow: "bg-gain/25", radial: "[background:radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--gain)_14%,transparent),transparent_68%)]" },
+  warn: { icon: "text-warn bg-warn/12 ring-warn/30", glow: "bg-warn/25", radial: "[background:radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--warn)_14%,transparent),transparent_68%)]" },
+  bia: { icon: "text-bia bg-bia/12 ring-bia/30", glow: "bg-bia/25", radial: "[background:radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--bia)_14%,transparent),transparent_68%)]" },
+  danger: { icon: "text-danger bg-danger/12 ring-danger/30", glow: "bg-danger/25", radial: "[background:radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--danger)_14%,transparent),transparent_68%)]" },
 }
 
 interface KpiCardProps {
@@ -57,6 +57,7 @@ export function KpiCard({
 
   return (
     <GlassCard accent={accent} className={cn("hover-lift group relative overflow-hidden p-3.5 sm:p-5", className)}>
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0 opacity-75 transition-opacity group-hover:opacity-100", a.radial)} />
       <div
         aria-hidden
         className={cn(
