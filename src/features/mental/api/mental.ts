@@ -7,7 +7,12 @@ import { queryKeys } from "@/lib/query-keys"
 import { createClient } from "@/lib/supabase/client"
 import type { Tables, TablesInsert } from "@/types/database.types"
 
-import { encodeMeditationNote, type MeditationLevel } from "../engine/meditation"
+import {
+  encodeMeditationNote,
+  mapStress10To5,
+  type MeditationEyeMode,
+  type MeditationLevel,
+} from "../engine/meditation"
 
 export type MentalDailyLog = Tables<"mental_daily_logs">
 export type ThoughtJournalEntry = Tables<"thought_journal_entries">
@@ -175,18 +180,41 @@ export function useLogMeditationSession() {
       duration_sec: number
       anxiety_before: number | null
       anxiety_after: number | null
+      stress_before_10?: number | null
+      stress_after_10?: number | null
+      focus_before_10?: number | null
+      focus_after_10?: number | null
+      sleep_before_10?: number | null
+      sleep_after_10?: number | null
+      eye_mode?: MeditationEyeMode | null
       userNote?: string | null
     }) => {
       const client = createClient()
       const notes = encodeMeditationNote(
-        { level: input.level, programId: input.programId, title: input.title },
+        {
+          level: input.level,
+          programId: input.programId,
+          title: input.title,
+          metrics: {
+            stressBefore10: input.stress_before_10 ?? null,
+            stressAfter10: input.stress_after_10 ?? null,
+            focusBefore10: input.focus_before_10 ?? null,
+            focusAfter10: input.focus_after_10 ?? null,
+            sleepBefore10: input.sleep_before_10 ?? null,
+            sleepAfter10: input.sleep_after_10 ?? null,
+            eyeMode: input.eye_mode ?? null,
+          },
+        },
         input.userNote,
       )
+      // Rispetta il vincolo Postgres CHECK (1..5) mappando in sicurezza la scala 1–10 dello stress
+      const dbBefore = input.stress_before_10 != null ? mapStress10To5(input.stress_before_10) : input.anxiety_before
+      const dbAfter = input.stress_after_10 != null ? mapStress10To5(input.stress_after_10) : input.anxiety_after
       const baseRow = {
         user_id: user.id,
         duration_sec: Math.min(7200, Math.max(10, Math.round(input.duration_sec))),
-        anxiety_before: input.anxiety_before,
-        anxiety_after: input.anxiety_after,
+        anxiety_before: dbBefore,
+        anxiety_after: dbAfter,
         notes,
         source_app: "vitruvian",
       }

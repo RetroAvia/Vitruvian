@@ -16,10 +16,10 @@ import type { RecompType } from "@/features/biometrics/engine/recomposition"
 import { formatNumber, isNum, shiftISO } from "@/lib/format"
 import type { CalendarPeriod, Checkup, Profile } from "@/types/domain"
 
-import type { CompactSet, Workout, WorkoutSummary } from "../types"
+import type { CompactSet, SchemeStep, Workout, WorkoutSummary } from "../types"
 import { e1rm, resolveExercise, workoutBelongsToPlan } from "./analysis"
 import { activeDeloadPeriod, DELOAD_PRESETS, deloadWeight, extractDeloadPreset, isDeloadWorkout, type DeloadPreset } from "./deload"
-import { roundLoadForEquipment } from "./techniques"
+import { formatSetScheme, roundLoadForEquipment } from "./techniques"
 
 export type TrainingPhase = "bulk" | "cut" | "recomp" | "maintenance" | "deload"
 export type TrainingPhasePref = "auto" | TrainingPhase
@@ -355,15 +355,24 @@ export function evaluateExerciseProgression(opts: {
   pattern?: string
   repsMin: number | null
   repsMax: number | null
+  setScheme?: SchemeStep[] | null
   loadKg?: number | null
   historyInPlan: ExerciseSessionSample[]
   phaseInfo: TrainingPhaseInfo
   deloadPreset?: DeloadPreset
 }): ExerciseProgressionAdvice {
-  const { name, strength, pattern = "", repsMin, repsMax, loadKg, historyInPlan, phaseInfo, deloadPreset = "standard" } = opts
+  const { name, strength, pattern = "", repsMin, repsMax, setScheme, loadKg, historyInPlan, phaseInfo, deloadPreset = "standard" } = opts
+  const activeScheme = setScheme && setScheme.length > 0 ? setScheme : null
+  const schemeLabel = formatSetScheme(activeScheme)
   const rmin = repsMin ?? repsMax
   const rmax = repsMax ?? repsMin
-  const repTarget = rmin && rmax ? (rmin === rmax ? `${rmin} rip.` : `${rmin}–${rmax} rip.`) : null
+  const repTarget = schemeLabel
+    ? `${schemeLabel} rip.`
+    : rmin && rmax
+      ? rmin === rmax
+        ? `${rmin} rip.`
+        : `${rmin}–${rmax} rip.`
+      : null
   const n = historyInPlan.length
 
   if (n === 0) {
@@ -447,7 +456,15 @@ export function evaluateExerciseProgression(opts: {
 
   const step = topWeight < 12 ? 1 : /manubr|dumbbell|\bdb\b|alzat|croci/i.test(name) ? 2 : topWeight < 30 && !strength ? 1.5 : 2.5
   const nextUp = roundLoadForEquipment(topWeight + step, name, pattern)
-  const hitTopReps = rmax ? atTop.every((s) => s[0] >= rmax) && atTop.every((s) => !isNum(s[2]) || (s[2] as number) <= 9.2) : false
+  const hitTopReps = activeScheme
+    ? working.length >= activeScheme.length &&
+      activeScheme.every((step, idx) => {
+        const s = working[idx]
+        return s != null && s[0] >= step.reps && (!isNum(s[2]) || (s[2] as number) <= 9.2)
+      })
+    : rmax
+      ? atTop.every((s) => s[0] >= rmax) && atTop.every((s) => !isNum(s[2]) || (s[2] as number) <= 9.2)
+      : false
 
   // Doppia progressione soddisfatta nell'ultima sessione
   if (hitTopReps) {
@@ -466,9 +483,11 @@ export function evaluateExerciseProgression(opts: {
       status: "ready_to_increase",
       statusLabel: "Pronto per salire",
       suggestedWeight: nextUp,
-      suggestedReps: rmin ? `${rmin} rip.` : repTarget,
+      suggestedReps: rmin ? (schemeLabel ? `${schemeLabel} rip.` : `${rmin} rip.`) : repTarget,
       actionLabel: `Sali a ${kgTxt(nextUp)} kg`,
-      reason: `Tutte le serie a ${rmax} rip. con ${kgTxt(topWeight)} kg: passa a ${kgTxt(nextUp)} kg restando nel range ${repTarget ?? "della scheda"}.`,
+      reason: schemeLabel
+        ? `Hai completato tutte le serie dello schema ${schemeLabel} con ${kgTxt(topWeight)} kg: passa a ${kgTxt(nextUp)} kg sulla serie base.`
+        : `Tutte le serie a ${rmax} rip. con ${kgTxt(topWeight)} kg: passa a ${kgTxt(nextUp)} kg restando nel range ${repTarget ?? "della scheda"}.`,
       sessionsCount: n,
     }
   }

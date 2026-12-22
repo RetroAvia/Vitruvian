@@ -9,11 +9,14 @@ import { InfoTip } from "@/components/shared/info-tip"
 import { Button } from "@/components/ui/button"
 import {
   BREATHING_CLIP_IDS,
+  createBreathSoundController,
   DEFAULT_MEDITATION_VOICE,
   playBreathingVoiceCue,
   preloadMeditationVoiceClips,
   stopSpeaking,
   unlockMeditationAudio,
+  type BreathSoundController,
+  type BreathSoundPhaseKind,
   type MeditationVoiceId,
 } from "@/lib/meditation-audio"
 import { playSound } from "@/lib/sound"
@@ -36,6 +39,15 @@ function phaseColor(label: string) {
   if (lower.includes("espira")) return { stroke: "var(--gain)", text: "text-gain", border: "border-gain/50", glow: "bg-gain/18" }
   if (lower.includes("trattieni") || lower.includes("pausa")) return { stroke: "var(--bia)", text: "text-bia", border: "border-bia/50", glow: "bg-bia/18" }
   return { stroke: "var(--neon)", text: "text-neon", border: "border-neon/50", glow: "bg-neon/18" }
+}
+
+function mapPhaseToSoundKind(label: string): BreathSoundPhaseKind {
+  const lower = label.trim().toLowerCase()
+  if (lower.includes("doppio inspiro")) return "double_inhale"
+  if (lower.includes("inspira")) return "inhale"
+  if (lower.includes("espira")) return "exhale"
+  if (lower.includes("trattieni")) return "hold"
+  return "pause"
 }
 
 function TensionPicker({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
@@ -116,6 +128,12 @@ export function BreathingPlayer({
   const cycleRef = useRef(1)
   const phaseIdxRef = useRef(0)
   const groundingStartedAtRef = useRef<number | null>(null)
+  const breathSoundRef = useRef<BreathSoundController | null>(null)
+
+  const ensureBreathSound = useCallback(() => {
+    breathSoundRef.current ??= createBreathSoundController()
+    return breathSoundRef.current
+  }, [])
 
   const protocol = useMemo(
     () => REGULATION_PROTOCOLS.find((p) => p.id === selectedId) ?? REGULATION_PROTOCOLS[0],
@@ -147,6 +165,7 @@ export function BreathingPlayer({
 
   const reset = useCallback(() => {
     stopSpeaking()
+    breathSoundRef.current?.stop()
     setRunning(false)
     setDone(false)
     setCycle(1)
@@ -166,8 +185,20 @@ export function BreathingPlayer({
   useEffect(() => {
     return () => {
       stopSpeaking()
+      breathSoundRef.current?.stop()
     }
   }, [])
+
+  // Suono armonico sincronizzato al respiro (sale sull'inspiro, scende sull'espiro)
+  useEffect(() => {
+    if (running && !isGrounding && cueSound) {
+      const ctrl = ensureBreathSound()
+      ctrl.start(0.55)
+      ctrl.setPhase(mapPhaseToSoundKind(phase.label), phase.seconds)
+    } else {
+      breathSoundRef.current?.stop()
+    }
+  }, [running, isGrounding, cueSound, phase.label, phase.seconds, ensureBreathSound])
 
   useEffect(() => {
     if (!running || isGrounding) return
@@ -192,6 +223,7 @@ export function BreathingPlayer({
             setRunning(false)
             setDone(true)
             setElapsedInPhase(currentPhase.seconds)
+            breathSoundRef.current?.stop()
             emitCue("success")
             if (voiceEnabled) {
               playBreathingVoiceCue("Completato", { voiceId, volume: voiceVolume })
@@ -202,7 +234,7 @@ export function BreathingPlayer({
           phaseIdxRef.current = 0
           setCycle(cycleRef.current)
           setPhaseIdx(0)
-          emitCue("tap")
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(14)
           if (voiceEnabled) {
             const nextLabel = protocol.phases[0]?.label
             if (nextLabel) playBreathingVoiceCue(nextLabel, { voiceId, volume: voiceVolume })
@@ -210,7 +242,7 @@ export function BreathingPlayer({
         } else {
           phaseIdxRef.current = nextPhaseIdx
           setPhaseIdx(nextPhaseIdx)
-          emitCue("tap")
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(14)
           if (voiceEnabled) {
             const nextLabel = protocol.phases[nextPhaseIdx]?.label
             if (nextLabel) playBreathingVoiceCue(nextLabel, { voiceId, volume: voiceVolume })
@@ -504,10 +536,11 @@ export function BreathingPlayer({
                 onClick={() => {
                   if (running) {
                     stopSpeaking()
+                    breathSoundRef.current?.stop()
                     setRunning(false)
                   } else {
+                    unlockMeditationAudio()
                     if (voiceEnabled) {
-                      unlockMeditationAudio()
                       preloadMeditationVoiceClips(voiceId, [...BREATHING_CLIP_IDS])
                       if (totalSec === 0) {
                         playBreathingVoiceCue(phase.label, { voiceId, volume: voiceVolume })

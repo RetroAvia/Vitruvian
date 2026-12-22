@@ -14,11 +14,11 @@ import { createClient } from "@/lib/supabase/client"
 import type { Json } from "@/types/database.types"
 
 import { sendWorkout } from "../session/send"
+import { parseSetScheme } from "../engine/techniques"
 import type {
   CompactExercise,
   ExerciseSummary,
   PlanPayload,
-  SchemeStep,
   Technique,
   TrainingPlan,
   TrainingTree,
@@ -86,7 +86,7 @@ export function useTrainingTree(planId: string | null) {
           ...d,
           exercises: (exercises ?? [])
             .filter((e) => e.day_id === d.id)
-            .map((e) => ({ ...e, technique: (e.technique ?? "straight") as Technique, set_scheme: Array.isArray(e.set_scheme) ? (e.set_scheme as unknown as SchemeStep[]) : null })),
+            .map((e) => ({ ...e, technique: (e.technique ?? "straight") as Technique, set_scheme: parseSetScheme(e.set_scheme) })),
         })),
       }
     },

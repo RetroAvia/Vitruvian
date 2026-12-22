@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { parseDecimal } from "@/features/checkups/schemas/checkup-form"
+import { extractSetSchemeFromNotes, parseSetScheme } from "@/features/training/engine/techniques"
 
 const num = (min: number, max: number) =>
   z
@@ -57,12 +58,40 @@ export const planExerciseSchema = z
       .default([]),
     technique: z.enum(TECHNIQUE_KEYS).optional().catch("straight").default("straight"),
     set_scheme: z
-      .array(z.object({ reps: z.coerce.number().int().min(1).max(100), load_pct: z.coerce.number().min(10).max(150).nullable().optional() }))
-      .nullable()
+      .preprocess(
+        (v) => parseSetScheme(v),
+        z
+          .array(z.object({ reps: z.coerce.number().int().min(1).max(100), load_pct: z.coerce.number().min(10).max(150).nullable().optional() }))
+          .nullable(),
+      )
       .optional()
       .catch(null),
   })
-  .transform((e) => ({ ...e, code: e.code || e.name, reps_max: e.reps_max != null && e.reps_min != null && e.reps_max < e.reps_min ? e.reps_min : e.reps_max }))
+  .transform((e) => {
+    const inferredScheme =
+      e.set_scheme && e.set_scheme.length > 0
+        ? e.set_scheme
+        : extractSetSchemeFromNotes(e.notes, {
+            sets: e.sets,
+            reps_min: e.reps_min,
+            reps_max: e.reps_max,
+            technique: e.technique,
+          })
+    const repsMin = inferredScheme ? Math.min(...inferredScheme.map((s) => s.reps)) : e.reps_min
+    const repsMax = inferredScheme
+      ? Math.max(...inferredScheme.map((s) => s.reps))
+      : e.reps_max != null && e.reps_min != null && e.reps_max < e.reps_min
+        ? e.reps_min
+        : e.reps_max
+    return {
+      ...e,
+      code: e.code || e.name,
+      sets: inferredScheme ? inferredScheme.length : e.sets,
+      reps_min: repsMin,
+      reps_max: repsMax,
+      set_scheme: inferredScheme,
+    }
+  })
 
 export const planDaySchema = z.object({
   label: z.string().trim().min(1, "nome del giorno mancante"),

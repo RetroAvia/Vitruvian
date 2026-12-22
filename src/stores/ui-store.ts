@@ -6,6 +6,7 @@
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
+import type { MeditationEyeMode } from "@/features/mental/engine/meditation"
 import type { MeditationVoiceId } from "@/lib/meditation-audio"
 
 export type TimeRange = "3m" | "6m" | "1y" | "all"
@@ -94,6 +95,8 @@ interface UiState {
   meditationVoiceVolume: number
   /** Attiva i cue vocali calmi durante il reset respiratorio */
   breathingVoiceEnabled: boolean
+  /** Preferenza occhi aperti (sguardo morbido) vs occhi chiusi in meditazione */
+  meditationEyeMode: MeditationEyeMode
   /** Disconnessione automatica dopo N minuti di inattività (0 = mai) */
   idleLogoutMinutes: number
   /** Copia locale dei dati per l'avvio istantaneo */
@@ -118,6 +121,7 @@ interface UiState {
   setMeditationVoiceEnabled: (enabled: boolean) => void
   setMeditationVoiceVolume: (volume: number) => void
   setBreathingVoiceEnabled: (enabled: boolean) => void
+  setMeditationEyeMode: (mode: MeditationEyeMode) => void
   setIdleLogoutMinutes: (value: number) => void
   setOfflineCache: (value: boolean) => void
   setAutoLaunchAppleFitness: (value: boolean) => void
@@ -142,6 +146,7 @@ export const DEFAULT_UI_STATE = {
   meditationVoiceEnabled: true,
   meditationVoiceVolume: 0.85,
   breathingVoiceEnabled: false,
+  meditationEyeMode: "open_soft" as MeditationEyeMode,
   idleLogoutMinutes: 0,
   offlineCache: true,
   autoLaunchAppleFitness: false,
@@ -176,6 +181,7 @@ export const useUiStore = create<UiState>()(
       setMeditationVoiceVolume: (meditationVoiceVolume) =>
         set({ meditationVoiceVolume: Math.max(0.25, Math.min(1, meditationVoiceVolume)) }),
       setBreathingVoiceEnabled: (breathingVoiceEnabled) => set({ breathingVoiceEnabled }),
+      setMeditationEyeMode: (meditationEyeMode) => set({ meditationEyeMode }),
       setIdleLogoutMinutes: (idleLogoutMinutes) => set({ idleLogoutMinutes }),
       setOfflineCache: (offlineCache) => set({ offlineCache }),
       setAutoLaunchAppleFitness: (autoLaunchAppleFitness) => set({ autoLaunchAppleFitness }),

@@ -3,6 +3,7 @@ import { isNum } from "@/lib/format"
 import type { ExerciseAlternative } from "@/types/domain"
 
 import { resolveExercise } from "../engine/analysis"
+import { resolveEffectiveSetScheme } from "../engine/techniques"
 import type { PlanPayload, SchemeStep, Technique, TrainingTree } from "../types"
 
 export interface SchemeDraftStep {
@@ -114,27 +115,30 @@ export function fromTree(tree: TrainingTree): EPlan {
       label: d.label,
       dow: s(d.day_of_week),
       focus: d.focus ?? "",
-      exercises: d.exercises.map((e) => ({
-        key: k(),
-        code: e.exercise_code,
-        name: e.name,
-        primary: e.muscle_primary,
-        secondary: e.muscles_secondary,
-        pattern: e.pattern,
-        sets: s(e.set_scheme?.length || e.sets),
-        repsMin: s(e.reps_min),
-        repsMax: s(e.reps_max),
-        rest: s(e.rest_seconds),
-        rir: s(e.target_rir),
-        load: s(e.load_kg),
-        minutes: s(e.duration_min),
-        tempo: e.tempo ?? "",
-        technique: e.technique,
-        setScheme: toSchemeDraft(e.set_scheme),
-        superset: s(e.superset_group),
-        notes: e.notes ?? "",
-        alternatives: Array.isArray(e.alternatives) ? (e.alternatives as unknown as ExerciseAlternative[]) : [],
-      })),
+      exercises: d.exercises.map((e) => {
+        const effScheme = resolveEffectiveSetScheme(e)
+        return {
+          key: k(),
+          code: e.exercise_code,
+          name: e.name,
+          primary: e.muscle_primary,
+          secondary: e.muscles_secondary,
+          pattern: e.pattern,
+          sets: s(effScheme?.length || e.sets),
+          repsMin: s(e.reps_min),
+          repsMax: s(e.reps_max),
+          rest: s(e.rest_seconds),
+          rir: s(e.target_rir),
+          load: s(e.load_kg),
+          minutes: s(e.duration_min),
+          tempo: e.tempo ?? "",
+          technique: e.technique,
+          setScheme: toSchemeDraft(effScheme),
+          superset: s(e.superset_group),
+          notes: e.notes ?? "",
+          alternatives: Array.isArray(e.alternatives) ? (e.alternatives as unknown as ExerciseAlternative[]) : [],
+        }
+      }),
     })),
   }
 }
@@ -159,6 +163,7 @@ export function fromPayload(p: PlanPayload): EPlan {
       focus: d.focus ?? "",
       exercises: d.exercises.map((e) => {
         const r = resolveExercise(e.code, e.name)
+        const effScheme = resolveEffectiveSetScheme(e)
         return {
           key: k(),
           code: e.code,
@@ -166,7 +171,7 @@ export function fromPayload(p: PlanPayload): EPlan {
           primary: r.primary,
           secondary: r.secondary,
           pattern: r.pattern,
-          sets: s(e.set_scheme?.length || e.sets),
+          sets: s(effScheme?.length || e.sets),
           repsMin: s(e.reps_min),
           repsMax: s(e.reps_max),
           rest: s(e.rest_seconds),
@@ -175,7 +180,7 @@ export function fromPayload(p: PlanPayload): EPlan {
           minutes: s(e.duration_min),
           tempo: e.tempo ?? "",
           technique: e.technique ?? "straight",
-          setScheme: toSchemeDraft(e.set_scheme ?? null),
+          setScheme: toSchemeDraft(effScheme),
           superset: s(e.superset_group),
           notes: e.notes ?? "",
           alternatives: Array.isArray(e.alternatives) ? e.alternatives : [],

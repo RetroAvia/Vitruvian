@@ -16,7 +16,7 @@ import type { CalendarPeriod } from "@/types/domain"
 
 import { estimateMinutes, exerciseEmoji, isoWeekday, lastPerformanceInPlan, resolveExercise, setsLabel } from "../engine/analysis"
 import type { TrainingReport } from "../engine/report"
-import { TECHNIQUES } from "../engine/techniques"
+import { resolveEffectiveSetScheme, TECHNIQUES } from "../engine/techniques"
 import type { TrainingDay, Workout, WorkoutSummary } from "../types"
 import { StreakProtectionDialog } from "./streak-protection-dialog"
 
@@ -110,7 +110,7 @@ export function TodayPanel({
               <p className="text-xl font-semibold">{target.label}</p>
               <p className="text-sm text-muted-foreground">
                 {target.focus ? `${target.focus} · ` : ""}
-                {target.exercises.length} esercizi · {target.exercises.reduce((n, e) => n + (e.set_scheme?.length || e.sets || 0), 0)} serie · circa {estimateMinutes(target)} min
+                {target.exercises.length} esercizi · {target.exercises.reduce((n, e) => n + (resolveEffectiveSetScheme(e)?.length || e.sets || 0), 0)} serie · circa {estimateMinutes(target)} min
               </p>
               <ol className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border bg-background/30">
                 {target.exercises.map((e, i) => {
@@ -140,7 +140,7 @@ export function TodayPanel({
                           </span>
                         )}
                       </span>
-                      <span className="shrink-0 text-xs text-muted-foreground tabular">
+                      <span className={cn("shrink-0 text-xs tabular", resolveEffectiveSetScheme(e) ? "font-semibold text-foreground" : "text-muted-foreground")}>
                         {r.pattern === "cardio" ? `${formatNumber(e.duration_min, 0)} min` : setsLabel(e)}
                       </span>
                     </li>

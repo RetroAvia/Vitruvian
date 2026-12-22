@@ -52,6 +52,7 @@ const rng = (a: number | null, b: number | null) => (a && b && a !== b ? `${a}�
 
 export const SCHEME_PRESETS: Record<"pyramid" | "reverse_pyramid" | "custom", Array<{ label: string; reps: number[] }>> = {
   pyramid: [
+    { label: "10-6-6-10", reps: [10, 6, 6, 10] },
     { label: "12-10-8-6", reps: [12, 10, 8, 6] },
     { label: "12-12-10-10", reps: [12, 12, 10, 10] },
     { label: "15-12-10-8", reps: [15, 12, 10, 8] },
@@ -63,6 +64,7 @@ export const SCHEME_PRESETS: Record<"pyramid" | "reverse_pyramid" | "custom", Ar
     { label: "6-8-8-10", reps: [6, 8, 8, 10] },
   ],
   custom: [
+    { label: "10-6-6-10", reps: [10, 6, 6, 10] },
     { label: "12-12-10-10", reps: [12, 12, 10, 10] },
     { label: "12-10-8-6", reps: [12, 10, 8, 6] },
     { label: "10-10-12-12", reps: [10, 10, 12, 12] },
@@ -114,7 +116,102 @@ export function resizeSetScheme(scheme: SchemeStep[], targetSets: number, fallba
   return [...scheme, ...extra]
 }
 
-/** Formatta uno schema serie personalizzato come "12-12-10-10". */
+/** Normalizza un `set_scheme` da array di oggetti, array numerico, JSON string o stringa "10-6-6-10". */
+export function parseSetScheme(raw: unknown): SchemeStep[] | null {
+  if (raw == null) return null
+  if (typeof raw === "string") {
+    const trimmed = raw.trim()
+    if (!trimmed) return null
+    if (trimmed.startsWith("[")) {
+      try {
+        return parseSetScheme(JSON.parse(trimmed))
+      } catch {
+        return null
+      }
+    }
+    if (/^\d{1,2}(?:\s*[-–/]\s*\d{1,2}){1,19}$/.test(trimmed)) {
+      const nums = trimmed.split(/\s*[-–/]\s*/).map((x) => Number(x))
+      if (nums.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) {
+        return nums.map((reps) => ({ reps, load_pct: null }))
+      }
+    }
+    return null
+  }
+  if (!Array.isArray(raw) || raw.length === 0) return null
+  const out: SchemeStep[] = []
+  for (const item of raw) {
+    if (typeof item === "number" && Number.isFinite(item)) {
+      const r = Math.round(item)
+      if (r >= 1 && r <= 100) out.push({ reps: r, load_pct: null })
+      continue
+    }
+    if (item && typeof item === "object") {
+      const obj = item as { reps?: unknown; load_pct?: unknown }
+      const r = Math.round(Number(obj.reps))
+      if (!Number.isFinite(r) || r < 1 || r > 100) continue
+      const lp = obj.load_pct == null || obj.load_pct === "" ? null : Number(obj.load_pct)
+      out.push({
+        reps: r,
+        load_pct: lp != null && Number.isFinite(lp) && lp >= 10 && lp <= 150 ? Math.round(lp) : null,
+      })
+    }
+  }
+  return out.length > 0 ? out : null
+}
+
+/**
+ * Estrae uno schema serie esplicito dalle note (es. "Schema 10-6-6-10" o "Piramide 12-10-8-6")
+ * ignorando sequenze di cadenza/tempo (es. "tempo 3-1-1-0"), zeri e date.
+ */
+export function extractSetSchemeFromNotes(
+  notes: string | null | undefined,
+  hint?: { sets?: number | null; reps_min?: number | null; reps_max?: number | null; technique?: Technique | null },
+): SchemeStep[] | null {
+  if (!notes) return null
+  const re = /(?:^|[\s(,;:])([a-zàèéìòù]+\s*)?(\d{1,2}(?:\s*[-–/]\s*\d{1,2}){2,11})(?=$|[\s),;:.])/gi
+  for (const match of notes.matchAll(re)) {
+    const rawPrefix = (match[1] ?? "").trim().toLowerCase()
+    const seqRaw = match[2] ?? ""
+    if (/^(tempo|cadenza|tut|fermo|pausa|recupero|rest)$/i.test(rawPrefix)) continue
+    // Esclude esplicitamente sequenze che precedono un tempo/cadenza
+    const fullBefore = notes.slice(0, match.index ?? 0).trim().toLowerCase()
+    if (/(?:tempo|cadenza|tut|fermo)\s*:?\s*$/.test(fullBefore)) continue
+
+    const nums = seqRaw.split(/\s*[-–/]\s*/).map((x) => Number(x))
+    if (nums.length < 3 || nums.some((n) => !Number.isInteger(n) || n < 1 || n > 60)) continue
+
+    const hasExplicitKeyword = /(?:schema|piramid\w*|ripetizion\w*|serie|rip\.?)\s*:?\s*$/i.test(`${fullBefore} ${rawPrefix}`)
+    const isPyramidTech = hint?.technique === "pyramid" || hint?.technique === "reverse_pyramid"
+    const minVal = Math.min(...nums)
+    const maxVal = Math.max(...nums)
+    const matchesHint =
+      hint?.sets != null &&
+      nums.length === hint.sets &&
+      (hint.reps_min == null || hint.reps_min === minVal) &&
+      (hint.reps_max == null || hint.reps_max === maxVal)
+
+    if (hasExplicitKeyword || isPyramidTech || matchesHint) {
+      return nums.map((reps) => ({ reps, load_pct: null }))
+    }
+  }
+  return null
+}
+
+/** Risolve lo schema effettivo: `set_scheme` strutturato oppure fallback sicuro dalle note. */
+export function resolveEffectiveSetScheme(ex: {
+  set_scheme?: unknown
+  notes?: string | null
+  sets?: number | null
+  reps_min?: number | null
+  reps_max?: number | null
+  technique?: Technique | null
+}): SchemeStep[] | null {
+  const direct = parseSetScheme(ex.set_scheme)
+  if (direct && direct.length > 0) return direct
+  return extractSetSchemeFromNotes(ex.notes, ex)
+}
+
+/** Formatta uno schema serie personalizzato come "10-6-6-10". */
 export function formatSetScheme(scheme: SchemeStep[] | null | undefined): string | null {
   if (!scheme || scheme.length === 0) return null
   return scheme.map((s) => s.reps).join("-")
@@ -128,6 +225,7 @@ export function planSets(
   ex: Pick<TrainingExercise, "sets" | "reps_min" | "reps_max" | "rest_seconds" | "technique" | "set_scheme" | "duration_min"> & {
     name?: string
     pattern?: string | null
+    notes?: string | null
   },
   work: number | null,
   strength = false,
@@ -141,7 +239,7 @@ export function planSets(
   const w = (pct: number) =>
     isNum(work) ? (exName || exPattern ? roundLoadForEquipment(work * pct, exName, exPattern) : roundLoad(work * pct)) : null
   const out: PlannedSet[] = []
-  const scheme: SchemeStep[] | null = ex.set_scheme?.length ? ex.set_scheme : null
+  const scheme: SchemeStep[] | null = resolveEffectiveSetScheme(ex)
 
   if (scheme) {
     scheme.forEach((s, i) => {

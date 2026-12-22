@@ -185,4 +185,35 @@ describe("motore stallo fase-consapevole", () => {
     expect(phase.recoveryStatus).toBe("caution")
     expect(phase.fatigueSignals.some((s) => s.includes("Vitamina D"))).toBe(true)
   })
+
+  it("valuta correttamente la doppia progressione sugli schemi a piramide (es. 10-6-6-10)", () => {
+    const bulkPhase = detectTrainingPhase({
+      profile: { ...baseProfile, training_phase: "bulk" },
+      balance: { delta: 300 } as never,
+      today: "2026-10-15",
+    })
+    const pyramidW = workout("wp1", "2026-10-14", "p1", "d1", [
+      [10, 70, 8, 0],
+      [6, 85, 8.5, 0],
+      [6, 85, 9, 0],
+      [10, 70, 8.5, 0],
+    ])
+    const hist = exerciseHistoryInPlan("bench_press", [pyramidW], [pyramidW], { planId: "p1" })
+    const advice = evaluateExerciseProgression({
+      name: "Panca piana",
+      strength: true,
+      repsMin: 6,
+      repsMax: 10,
+      setScheme: [
+        { reps: 10, load_pct: 82 },
+        { reps: 6, load_pct: 100 },
+        { reps: 6, load_pct: 100 },
+        { reps: 10, load_pct: 82 },
+      ],
+      historyInPlan: hist,
+      phaseInfo: bulkPhase,
+    })
+    expect(advice.status).toBe("ready_to_increase")
+    expect(advice.suggestedReps).toContain("10-6-6-10")
+  })
 })

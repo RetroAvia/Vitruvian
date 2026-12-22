@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 import { useActivateTrainingPlan, useDeleteTrainingPlan } from "../api/training"
 import { exerciseEmoji, resolveExercise, setsLabel } from "../engine/analysis"
 import { MUSCLES } from "../engine/catalog"
-import { TECHNIQUES } from "../engine/techniques"
+import { resolveEffectiveSetScheme, TECHNIQUES } from "../engine/techniques"
 import { GOAL_LABELS, type TrainingDay, type TrainingPlan, type TrainingTree } from "../types"
 import type { ExerciseAlternative } from "@/types/domain"
 
@@ -100,7 +100,7 @@ export function PlanCard({
       <div className="space-y-2">
         {tree.days.map((d) => {
           const isOpen = activeOpen === d.id
-          const sets = d.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
+          const sets = d.exercises.reduce((n, e) => n + (resolveEffectiveSetScheme(e)?.length || e.sets || 0), 0)
           return (
             <div key={d.id} className="surface-inset overflow-hidden rounded-xl">
               <div className="flex items-center gap-2 pr-2">
@@ -163,9 +163,13 @@ export function PlanCard({
                               </td>
                               <td className="hidden py-1.5 pr-2 text-muted-foreground sm:table-cell">{r.pattern === "cardio" ? "Cardio" : r.primary ? MUSCLES[r.primary] : "—"}</td>
                               <td className="whitespace-nowrap py-1.5 pr-2 text-right">
-                                {r.pattern === "cardio"
-                                  ? `${formatNumber(e.duration_min, 0)} min`
-                                  : setsLabel(e)}
+                                {r.pattern === "cardio" ? (
+                                  `${formatNumber(e.duration_min, 0)} min`
+                                ) : (
+                                  <span className={resolveEffectiveSetScheme(e) ? "font-semibold text-foreground" : undefined}>
+                                    {setsLabel(e)}
+                                  </span>
+                                )}
                                 {e.load_kg ? <span className="block text-[10px] text-muted-foreground">{formatNumber(e.load_kg, 1)} kg</span> : null}
                               </td>
                               <td className="hidden py-1.5 pr-2 text-right text-muted-foreground sm:table-cell">{e.target_rir ?? "–"}</td>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { TrainingTree } from "../../types"
 import { planVolume, setsLabel } from "../analysis"
-import { defaultSetScheme, formatSetScheme, planSets, resizeSetScheme } from "../techniques"
+import { defaultSetScheme, extractSetSchemeFromNotes, formatSetScheme, parseSetScheme, planSets, resizeSetScheme } from "../techniques"
 
 describe("piramide flessibile e schema serie personalizzato", () => {
   it("genera uno schema iniziale modificabile per piramide, piramide inversa e serie classiche", () => {
@@ -172,5 +172,43 @@ describe("piramide flessibile e schema serie personalizzato", () => {
       50,
     )
     expect(dropWithScheme.map((s) => s.type)).toEqual([0, 0, 2, 2])
+  })
+
+  it("risolve lo schema piramide 10-6-6-10 da set_scheme, stringhe e note, ignorando il tempo 3-1-1-0", () => {
+    expect(parseSetScheme("10-6-6-10")?.map((s) => s.reps)).toEqual([10, 6, 6, 10])
+    expect(parseSetScheme([10, 6, 6, 10])?.map((s) => s.reps)).toEqual([10, 6, 6, 10])
+    expect(extractSetSchemeFromNotes("Schema 10-6-6-10")?.map((s) => s.reps)).toEqual([10, 6, 6, 10])
+    expect(extractSetSchemeFromNotes("Piramide 12-10-8-6 controllata")?.map((s) => s.reps)).toEqual([12, 10, 8, 6])
+    // Mai confondere cadenza/tempo o date con uno schema serie
+    expect(extractSetSchemeFromNotes("tempo 3-1-1-0")).toBeNull()
+    expect(extractSetSchemeFromNotes("cadenza 4-2-1-0")).toBeNull()
+    expect(extractSetSchemeFromNotes("aggiornato 2026-12-22")).toBeNull()
+
+    expect(
+      setsLabel({
+        sets: 4,
+        reps_min: 6,
+        reps_max: 10,
+        set_scheme: null,
+        notes: "Schema 10-6-6-10",
+        technique: "pyramid",
+      }),
+    ).toBe("10-6-6-10")
+
+    const planned = planSets(
+      {
+        sets: 4,
+        reps_min: 6,
+        reps_max: 10,
+        rest_seconds: 120,
+        technique: "pyramid",
+        set_scheme: null,
+        notes: "Schema 10-6-6-10",
+        duration_min: null,
+      },
+      80,
+    )
+    expect(planned.map((s) => s.reps)).toEqual([10, 6, 6, 10])
+    expect(planned.map((s) => s.target)).toEqual(["10", "6", "6", "10"])
   })
 })

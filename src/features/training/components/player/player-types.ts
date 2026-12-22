@@ -17,7 +17,7 @@ import {
   type ExerciseProgressionAdvice,
   type TrainingPhaseInfo,
 } from "../../engine/phase"
-import { formatSetScheme, planSets } from "../../engine/techniques"
+import { formatSetScheme, planSets, resolveEffectiveSetScheme } from "../../engine/techniques"
 import { newId, readDraftRaw } from "../../session/storage"
 import type { CompactSet, SetType, Technique, TrainingExercise, TrainingTree, Workout, WorkoutSummary } from "../../types"
 import type { PickedExercise } from "../exercise-picker"
@@ -187,6 +187,7 @@ export function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
   const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
   const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
   const historyInPlan = exerciseHistoryInPlan(r.code, ctx.recent, ctx.summaries, scope)
+  const effScheme = resolveEffectiveSetScheme(e)
   const progression =
     r.pattern === "cardio"
       ? null
@@ -196,6 +197,7 @@ export function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
           pattern: r.pattern,
           repsMin: e.reps_min,
           repsMax: e.reps_max,
+          setScheme: effScheme,
           loadKg: e.load_kg,
           historyInPlan,
           phaseInfo: ctx.phaseInfo,
@@ -221,7 +223,7 @@ export function fromPlan(e: TrainingExercise, ctx: Ctx): PExercise {
     rest: e.rest_seconds ?? (r.strength ? 150 : 90),
     repsMin: e.reps_min,
     repsMax: e.reps_max,
-    setSchemeLabel: formatSetScheme(e.set_scheme),
+    setSchemeLabel: formatSetScheme(effScheme),
     sets: planned.map((p, i) => ({
       label: p.label,
       target: p.target,
@@ -318,6 +320,7 @@ export function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
   return w.exercises.map((e) => {
     const r = resolveExercise(e.c, e.n)
     const planEx = findPlanExercise(ctx.tree, w.plan_day_id, r.code)
+    const effScheme = planEx ? resolveEffectiveSetScheme(planEx) : null
     const planned = planEx && r.pattern !== "cardio" ? planSets({ ...planEx, name: planEx.name, pattern: r.pattern }, planEx.load_kg, r.strength) : []
     return {
       key: newKey(),
@@ -333,7 +336,7 @@ export function fromWorkout(w: Workout, ctx: Ctx): PExercise[] {
       rest: planEx?.rest_seconds ?? (r.strength ? 150 : 90),
       repsMin: planEx?.reps_min ?? null,
       repsMax: planEx?.reps_max ?? null,
-      setSchemeLabel: formatSetScheme(planEx?.set_scheme),
+      setSchemeLabel: formatSetScheme(effScheme),
       sets: (e.s ?? []).map((s, i) => {
         const ps = planned[i]
         return {
@@ -368,6 +371,7 @@ export function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
   return w.exercises.map((e) => {
     const r = resolveExercise(e.c, e.n)
     const planEx = findPlanExercise(ctx.tree, w.plan_day_id, r.code)
+    const effScheme = planEx ? resolveEffectiveSetScheme(planEx) : null
     const planned = planEx && r.pattern !== "cardio" ? planSets({ ...planEx, name: planEx.name, pattern: r.pattern }, planEx.load_kg, r.strength) : []
     const last = lastPerformanceInPlan(r.code, ctx.recent, ctx.summaries, scope)
     const bestInPlan = bestSetInPlan(r.code, ctx.recent, ctx.summaries, scope)
@@ -381,6 +385,7 @@ export function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
             pattern: r.pattern,
             repsMin: planEx?.reps_min ?? null,
             repsMax: planEx?.reps_max ?? null,
+            setScheme: effScheme,
             loadKg: planEx?.load_kg ?? null,
             historyInPlan,
             phaseInfo: ctx.phaseInfo,
@@ -402,7 +407,7 @@ export function repeatWorkout(w: Workout, ctx: Ctx): PExercise[] {
       rest,
       repsMin: planEx?.reps_min ?? null,
       repsMax: planEx?.reps_max ?? null,
-      setSchemeLabel: formatSetScheme(planEx?.set_scheme),
+      setSchemeLabel: formatSetScheme(effScheme),
       sets: (e.s ?? []).map((s, idx) => {
         const ps = planned[idx]
         const rawKg = s[1]

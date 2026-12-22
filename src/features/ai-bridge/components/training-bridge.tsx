@@ -7,7 +7,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useImportTraining, useTrainingPlans, useWorkouts } from "@/features/training/api/training"
-import { planVolume, resolveExercise } from "@/features/training/engine/analysis"
+import { planVolume, resolveExercise, setsLabel } from "@/features/training/engine/analysis"
 import { findExercise, MUSCLES, type Muscle } from "@/features/training/engine/catalog"
 import { GOAL_LABELS, type TrainingTree } from "@/features/training/types"
 import { formatDate, formatNumber } from "@/lib/format"
@@ -57,10 +57,10 @@ function previewTree(plan: NonNullable<TrainingImport["plan"]>): TrainingTree {
         load_kg: null,
         duration_min: e.duration_min ?? null,
         superset_group: null,
-        notes: null,
+        notes: e.notes ?? null,
         alternatives: [],
         technique: e.technique,
-        set_scheme: null,
+        set_scheme: e.set_scheme ?? null,
         sort_order: j,
         created_at: now,
         updated_at: now,
@@ -232,7 +232,7 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
                               <span className="whitespace-nowrap tabular text-muted-foreground">
                                 {r.pattern === "cardio"
                                   ? `${formatNumber(e.duration_min, 0)} min`
-                                  : `${e.sets ?? "?"}×${e.reps_min ?? "?"}${e.reps_max && e.reps_max !== e.reps_min ? `–${e.reps_max}` : ""}`}
+                                  : setsLabel(e)}
                               </span>
                             </li>
                           )

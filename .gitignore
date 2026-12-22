@@ -13,4 +13,7 @@ supabase/.temp/
 .sync-hashes.txt
 Claude outputs/
 scripts/.voice-cache.json
+scripts/.batch-cache/
 *.tmp.wav
+__pycache__/
+*.pyc
