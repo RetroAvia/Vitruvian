@@ -97,7 +97,7 @@ export function WeightChart({ report }: { report: BiometricReport }) {
                     date={r.date}
                     items={[
                       { label: "Peso", value: r.weight, unit: "kg", color: COLOR, emphasis: true },
-                      { label: "vs precedente", value: r.delta, unit: "kg" },
+                      { label: "vs precedente", value: r.delta, unit: "kg", signed: true },
                     ]}
                   />
                 )

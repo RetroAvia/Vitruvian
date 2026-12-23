@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { LoginForm } from "@/features/auth/components/login-form"
+import { LoginForm, LoginThemeButton } from "@/features/auth/components/login-form"
 
 export const metadata: Metadata = { title: "Accedi" }
 
@@ -24,7 +24,10 @@ export default async function LoginPage({
   const { next, mfa } = await searchParams
 
   return (
-    <main className="grid min-h-dvh place-items-center px-4 py-10">
+    <main className="relative grid min-h-dvh place-items-center px-4 py-10">
+      <div className="fixed right-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-20">
+        <LoginThemeButton />
+      </div>
       <LoginForm next={safeNext(next)} mfa={mfa === "1"} />
     </main>
   )

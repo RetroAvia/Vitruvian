@@ -1,9 +1,10 @@
 "use client"
 
-import { ArrowRight, LoaderCircle, Lock, Mail, Smartphone } from "lucide-react"
+import { ArrowRight, Eye, EyeOff, LoaderCircle, Lock, Mail, Moon, Smartphone, Sun } from "lucide-react"
+import { useTheme } from "next-themes"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
 import { Logo } from "@/components/brand/logo"
@@ -12,12 +13,36 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
+import { cn } from "@/lib/utils"
+
+export function LoginThemeButton() {
+  const { resolvedTheme, setTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const isDark = !mounted || resolvedTheme === "dark"
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={isDark ? "Passa al tema chiaro" : "Passa al tema scuro"}
+      className="h-9 gap-1.5 rounded-xl border-border/70 bg-card/65 px-3 text-xs backdrop-blur-md"
+    >
+      {isDark ? <Sun className="size-3.5 text-warn" /> : <Moon className="size-3.5 text-bia" />}
+      <span>{isDark ? "Chiaro" : "Scuro"}</span>
+    </Button>
+  )
+}
 
 export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
   const [code, setCode] = useState("")
   const [step, setStep] = useState<"password" | "mfa">(mfa ? "mfa" : "password")
   const [pending, setPending] = useState(false)
@@ -117,6 +142,17 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
               className="h-12 rounded-xl text-center font-mono text-xl tracking-[0.5em]"
               placeholder="••••••"
             />
+            <div className="flex justify-center gap-2" aria-hidden="true">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={cn(
+                    "size-2 rounded-full transition-all duration-200",
+                    idx < code.length ? "scale-110 bg-neon shadow-[0_0_8px_var(--neon)]" : "bg-muted-foreground/25",
+                  )}
+                />
+              ))}
+            </div>
             {error && (
               <p id="mfa-error" role="alert" className="text-sm text-destructive">
                 {error}
@@ -156,6 +192,7 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
                 type="email"
                 inputMode="email"
                 autoComplete="email"
+                placeholder="nome@esempio.it"
                 required
                 autoFocus
                 value={email}
@@ -172,16 +209,34 @@ export function LoginForm({ next, mfa = false }: { next: string; mfa?: boolean }
               <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
+                placeholder="Inserisci la password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 rounded-xl pl-9"
+                onKeyDown={(e) => setCapsLock(e.getModifierState("CapsLock"))}
+                onKeyUp={(e) => setCapsLock(e.getModifierState("CapsLock"))}
+                onBlur={() => setCapsLock(false)}
+                className="h-11 rounded-xl pl-9 pr-11"
                 aria-invalid={Boolean(error) || undefined}
-                aria-describedby={error ? "login-error" : undefined}
+                aria-describedby={error ? "login-error" : capsLock ? "caps-lock-hint" : undefined}
               />
+              <button
+                type="button"
+                aria-label={showPassword ? "Nascondi password" : "Mostra password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
             </div>
+            {capsLock && (
+              <p id="caps-lock-hint" className="text-[11px] font-medium text-warn">
+                Blocco maiuscole attivo
+              </p>
+            )}
           </div>
 
           {error && (

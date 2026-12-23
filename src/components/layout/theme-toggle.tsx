@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Moon, Palette, SlidersHorizontal, Sun } from "lucide-react"
+import { Check, Moon, Palette, SlidersHorizontal, Sun, Volume2, VolumeX } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 
@@ -24,6 +24,8 @@ export function ThemeToggle() {
   const setExperienceMode = useUiStore((s) => s.setExperienceMode)
   const coachTone = useUiStore((s) => s.coachTone)
   const setCoachTone = useUiStore((s) => s.setCoachTone)
+  const soundEnabled = useUiStore((s) => s.soundEnabled)
+  const setSoundEnabled = useUiStore((s) => s.setSoundEnabled)
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
@@ -49,6 +51,7 @@ export function ThemeToggle() {
         <div className="grid grid-cols-2 gap-1.5 px-1">
           <button
             type="button"
+            aria-pressed={!isDark}
             onClick={() => {
               setTheme("light")
               playSound("tap")
@@ -62,6 +65,7 @@ export function ThemeToggle() {
           </button>
           <button
             type="button"
+            aria-pressed={isDark}
             onClick={() => {
               setTheme("dark")
               playSound("tap")
@@ -87,6 +91,7 @@ export function ThemeToggle() {
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setPalette(p.id)
                   playSound("tap")
@@ -118,6 +123,7 @@ export function ThemeToggle() {
         <div className="grid grid-cols-2 gap-1.5 px-1">
           <button
             type="button"
+            aria-pressed={experienceMode === "guided"}
             onClick={() => {
               setExperienceMode("guided")
               playSound("tap")
@@ -134,6 +140,7 @@ export function ThemeToggle() {
           </button>
           <button
             type="button"
+            aria-pressed={experienceMode === "pro"}
             onClick={() => {
               setExperienceMode("pro")
               playSound("tap")
@@ -160,6 +167,7 @@ export function ThemeToggle() {
             <button
               key={t.id}
               type="button"
+              aria-pressed={coachTone === t.id}
               onClick={() => {
                 setCoachTone(t.id)
                 playSound("tap")
@@ -174,6 +182,32 @@ export function ThemeToggle() {
               {t.label}
             </button>
           ))}
+        </div>
+
+        <DropdownMenuSeparator className="my-2.5" />
+
+        <div className="px-1">
+          <button
+            type="button"
+            aria-pressed={soundEnabled}
+            onClick={() => {
+              const next = !soundEnabled
+              setSoundEnabled(next)
+              if (next) setTimeout(() => playSound("tap"), 40)
+            }}
+            className={cn(
+              "flex h-9 w-full items-center justify-between rounded-xl border px-2.5 text-xs font-medium transition-colors",
+              soundEnabled ? "border-gain/45 bg-gain/10 text-foreground" : "border-border/60 text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span className="flex items-center gap-2">
+              {soundEnabled ? <Volume2 className="size-3.5 text-gain" /> : <VolumeX className="size-3.5" />}
+              Suoni interfaccia
+            </span>
+            <span className={cn("text-[10.5px] font-semibold", soundEnabled ? "text-gain" : "text-muted-foreground")}>
+              {soundEnabled ? "Attivi" : "Muti"}
+            </span>
+          </button>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

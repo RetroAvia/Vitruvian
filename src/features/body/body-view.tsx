@@ -189,6 +189,47 @@ export function BodyView() {
                   <X className="size-4" />
                 </button>
               </div>
+              {body.volume && (() => {
+                const sets = Math.max(0, body.volume[selected] ?? 0)
+                const maxScale = 24
+                const optStart = (VOLUME_ZONES.optimalMin / maxScale) * 100
+                const optWidth = ((VOLUME_ZONES.optimalMax - VOLUME_ZONES.optimalMin) / maxScale) * 100
+                const pct = Math.min(100, (sets / maxScale) * 100)
+                const tone =
+                  sets < VOLUME_ZONES.low
+                    ? "bg-warn"
+                    : sets < VOLUME_ZONES.optimalMin
+                      ? "bg-neon"
+                      : sets <= VOLUME_ZONES.optimalMax
+                        ? "bg-gain"
+                        : "bg-danger"
+                return (
+                  <div className="mt-3 space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                      <span>Volume settimanale</span>
+                      <span className="tabular font-medium text-foreground">
+                        {formatNumber(sets, 1)} / {VOLUME_ZONES.optimalMin}–{VOLUME_ZONES.optimalMax} serie ottimali
+                      </span>
+                    </div>
+                    <div
+                      className="relative h-2 w-full overflow-hidden rounded-full bg-muted"
+                      role="img"
+                      aria-label={`${formatNumber(sets, 1)} serie settimanali su fascia ottimale ${VOLUME_ZONES.optimalMin}–${VOLUME_ZONES.optimalMax}`}
+                    >
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 bg-gain/18"
+                        style={{ left: `${optStart}%`, width: `${optWidth}%` }}
+                      />
+                      <span
+                        aria-hidden
+                        className={cn("absolute inset-y-0 left-0 rounded-full transition-[width] duration-500", tone)}
+                        style={{ width: `${Math.max(sets > 0 ? 4 : 0, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })()}
               {weakness ? (
                 <>
                   <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">

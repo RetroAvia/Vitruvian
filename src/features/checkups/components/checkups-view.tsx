@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 
 import { EmptyState } from "@/components/shared/empty-state"
+import { DeltaPill } from "@/components/shared/delta-pill"
 import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ import type { Checkup } from "@/types/domain"
 
 import { useBiaProtocols, useCheckups, useMeasurementSites } from "../api/queries"
 import { buildColumns, COLUMN_GROUP_LABELS, toCsv } from "../lib/columns"
+import { summarizeCheckupsHeader } from "../lib/summary"
 import { CheckupFormDialog } from "./checkup-form-dialog"
 import { CheckupsTable } from "./checkups-table"
 import { DeleteCheckupDialog } from "./delete-checkup-dialog"
@@ -76,6 +78,8 @@ export function CheckupsView() {
   }, [checkups, period, protocolFilter])
 
   const allColumns = useMemo(() => buildColumns(checkups, sites), [checkups, sites])
+  const summary = useMemo(() => summarizeCheckupsHeader(checkups), [checkups])
+  const hasFilters = period !== "all" || protocolFilter !== "all"
   const columns = useMemo(
     () => allColumns.filter((c) => c.group === "base" || columnGroups.includes(c.group)),
     [allColumns, columnGroups],
@@ -145,24 +149,50 @@ export function CheckupsView() {
           <div className="stagger grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             <GlassCard accent="neon" className="p-3 sm:p-4">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Visite totali</p>
-              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">{checkups.length}</p>
+              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">{summary.totalCount}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {summary.daysSinceLatest !== null
+                  ? summary.daysSinceLatest === 0
+                    ? "Ultima oggi"
+                    : `Ultima ${summary.daysSinceLatest} gg fa`
+                  : "—"}
+              </p>
             </GlassCard>
             <GlassCard accent="gain" className="p-3 sm:p-4">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Ultimo peso</p>
               <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">
-                {isNum(checkups[0]?.weight_kg) ? `${formatNumber(checkups[0].weight_kg, 1)} kg` : "—"}
+                {isNum(summary.latestWeight) ? `${formatNumber(summary.latestWeight, 1)} kg` : "—"}
               </p>
+              <div className="mt-1 flex items-center gap-1.5">
+                {summary.weightDelta !== null ? (
+                  <DeltaPill value={summary.weightDelta} digits={1} unit=" kg" polarity="neutral" className="px-1.5 py-0 text-[10px]" />
+                ) : (
+                  <span className="text-[11px] text-muted-foreground">vs prec.</span>
+                )}
+              </div>
             </GlassCard>
             <GlassCard accent="bia" className="p-3 sm:p-4">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Massa grassa</p>
               <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">
-                {isNum(checkups[0]?.fat_mass_pct) ? `${formatNumber(checkups[0].fat_mass_pct, 1)}%` : "—"}
+                {isNum(summary.latestFatPct) ? `${formatNumber(summary.latestFatPct, 1)}%` : "—"}
               </p>
+              <div className="mt-1 flex items-center gap-1.5">
+                {summary.fatDelta !== null ? (
+                  <DeltaPill value={summary.fatDelta} digits={1} unit="%" polarity="lower-better" className="px-1.5 py-0 text-[10px]" />
+                ) : summary.latestFatDate ? (
+                  <span className="truncate text-[11px] text-muted-foreground">BIA {formatDate(summary.latestFatDate, "short")}</span>
+                ) : (
+                  <span className="text-[11px] text-muted-foreground">nessuna BIA</span>
+                )}
+              </div>
             </GlassCard>
             <GlassCard accent="none" className="p-3 sm:p-4">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Ultimo controllo</p>
               <p className="mt-1 truncate font-display text-base font-semibold tabular sm:text-xl">
-                {checkups[0] ? formatDate(checkups[0].checkup_date, "medium") : "—"}
+                {summary.latest ? formatDate(summary.latest.checkup_date, "medium") : "—"}
+              </p>
+              <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                {summary.latest?.protocol_name ?? "Solo misure / peso"}
               </p>
             </GlassCard>
           </div>
@@ -199,6 +229,20 @@ export function CheckupsView() {
                   ))}
                   <option value="none">Senza strumento</option>
                 </NativeSelect>
+              )}
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 rounded-lg text-xs text-neon"
+                  onClick={() => {
+                    setPeriod("all")
+                    setProtocolFilter("all")
+                  }}
+                >
+                  Filtri attivi · Ripristina
+                </Button>
               )}
             </div>
 

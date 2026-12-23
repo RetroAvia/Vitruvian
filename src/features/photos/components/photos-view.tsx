@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { GlassCard } from "@/components/shared/glass-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -297,13 +298,11 @@ export function PhotosView() {
         </div>
 
         {filtered.length === 0 ? (
-          <GlassCard className="p-6">
-            <EmptyState
-              icon={Camera}
-              title="Nessuna foto in questa vista"
-              description="Carica almeno 2 foto con lo stesso angolo per sbloccare il cursore interattivo Prima/Dopo."
-            />
-          </GlassCard>
+          <EmptyState
+            icon={Camera}
+            title="Nessuna foto in questa vista"
+            description="Carica almeno 2 foto con lo stesso angolo per sbloccare il cursore interattivo Prima/Dopo."
+          />
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {filtered.map((p) => {
@@ -340,6 +339,8 @@ export function PhotosView() {
                         type="button"
                         size="sm"
                         variant={isSelected ? "default" : "ghost"}
+                        aria-label={isSelected ? "Rimuovi dal confronto Prima/Dopo" : "Seleziona per confronto Prima/Dopo"}
+                        aria-pressed={isSelected}
                         onClick={() => toggleCompare(p.id)}
                         title="Confronta Prima/Dopo"
                       >
@@ -362,34 +363,34 @@ export function PhotosView() {
           </div>
         )}
 
-        {lightboxPhoto && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-            onClick={() => setLightboxPhoto(null)}
-          >
-            <div className="relative max-h-[90vh] max-w-2xl overflow-hidden rounded-2xl bg-card p-3" onClick={(e) => e.stopPropagation()}>
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm font-medium">
-                  {formatDate(lightboxPhoto.photo_date)} · {ANGLE_LABELS[lightboxPhoto.angle as PhotoAngle] ?? lightboxPhoto.angle}
-                </span>
-                <Button type="button" size="icon" variant="ghost" onClick={() => setLightboxPhoto(null)}>
-                  <X className="size-4" />
-                </Button>
-              </div>
-              {signedUrls[lightboxPhoto.storage_path] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={signedUrls[lightboxPhoto.storage_path]}
-                  alt={`Foto ${lightboxPhoto.photo_date}`}
-                  className={cn("max-h-[75vh] w-auto rounded-xl object-contain", blurred && "blur-xl")}
-                />
-              ) : (
-                <div className="flex h-64 w-64 items-center justify-center text-sm text-muted-foreground">Caricamento immagine...</div>
-              )}
-              {lightboxPhoto.notes && <p className="mt-2 text-xs text-muted-foreground">{lightboxPhoto.notes}</p>}
-            </div>
-          </div>
-        )}
+        <Dialog open={Boolean(lightboxPhoto)} onOpenChange={(o) => !o && setLightboxPhoto(null)}>
+          <DialogContent className="max-w-2xl p-4 sm:p-5">
+            {lightboxPhoto && (
+              <>
+                <DialogHeader className="pr-8">
+                  <DialogTitle className="text-base">
+                    {formatDate(lightboxPhoto.photo_date)} · {ANGLE_LABELS[lightboxPhoto.angle as PhotoAngle] ?? lightboxPhoto.angle}
+                  </DialogTitle>
+                  <DialogDescription className={lightboxPhoto.notes ? undefined : "sr-only"}>
+                    {lightboxPhoto.notes ?? "Anteprima foto progressi"}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex justify-center">
+                  {signedUrls[lightboxPhoto.storage_path] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={signedUrls[lightboxPhoto.storage_path]}
+                      alt={`Foto ${lightboxPhoto.photo_date}`}
+                      className={cn("max-h-[72vh] w-auto rounded-xl object-contain", blurred && "blur-xl")}
+                    />
+                  ) : (
+                    <div className="flex h-64 w-64 items-center justify-center text-sm text-muted-foreground">Caricamento immagine...</div>
+                  )}
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
 
       <ConfirmDialog

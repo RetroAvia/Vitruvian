@@ -10,6 +10,7 @@ import {
   Flower2,
   HeartPulse,
   Moon,
+  Palette,
   Pill,
   Plus,
   Salad,
@@ -19,6 +20,7 @@ import {
   Volume2,
   VolumeX,
   Wind,
+  X,
   type LucideIcon,
 } from "lucide-react"
 import { useTheme } from "next-themes"
@@ -29,7 +31,7 @@ import { ALL_NAV_ITEMS } from "@/config/nav"
 import { useWorkoutSession } from "@/features/training/session/workout-session"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
-import { useUiStore } from "@/stores/ui-store"
+import { PALETTES, useUiStore } from "@/stores/ui-store"
 
 export const OPEN_PALETTE_EVENT = "vitruvian:open-palette"
 
@@ -61,6 +63,8 @@ export function CommandPalette() {
   const setSoundEnabled = useUiStore((s) => s.setSoundEnabled)
   const experienceMode = useUiStore((s) => s.experienceMode)
   const setExperienceMode = useUiStore((s) => s.setExperienceMode)
+  const palette = useUiStore((s) => s.palette)
+  const setPalette = useUiStore((s) => s.setPalette)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [index, setIndex] = useState(0)
@@ -119,8 +123,17 @@ export function CommandPalette() {
           if (!soundEnabled) setTimeout(() => playSound("success"), 50)
         },
       },
+      ...PALETTES.map((p) => ({
+        id: `palette-${p.id}`,
+        label: `Palette: ${p.label}${palette === p.id ? " (attiva)" : ""}`,
+        hint: p.description,
+        group: "Preferenze" as const,
+        icon: Palette,
+        keywords: `colori tema palette ${p.label}`,
+        run: () => setPalette(p.id),
+      })),
     ]
-  }, [router, resolvedTheme, setTheme, soundEnabled, setSoundEnabled, experienceMode, setExperienceMode])
+  }, [router, resolvedTheme, setTheme, soundEnabled, setSoundEnabled, experienceMode, setExperienceMode, palette, setPalette])
 
   const results = useMemo(() => {
     const q = norm(query.trim())
@@ -168,10 +181,10 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault()
-              if (results.length > 0) setIndex((i) => Math.min(i + 1, results.length - 1))
+              if (results.length > 0) setIndex((i) => (i + 1) % results.length)
             } else if (e.key === "ArrowUp") {
               e.preventDefault()
-              if (results.length > 0) setIndex((i) => Math.max(i - 1, 0))
+              if (results.length > 0) setIndex((i) => (i - 1 + results.length) % results.length)
             } else if (e.key === "Enter") {
               e.preventDefault()
               run(results[safeIndex])
@@ -198,6 +211,19 @@ export function CommandPalette() {
               aria-activedescendant={results[safeIndex] ? `palette-${results[safeIndex].id}` : undefined}
               className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
             />
+            {query.length > 0 && (
+              <button
+                type="button"
+                aria-label="Cancella ricerca"
+                onClick={() => {
+                  setQuery("")
+                  setIndex(0)
+                }}
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
             <kbd className="hidden rounded-md border border-border/70 bg-background/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">Esc</kbd>
           </div>
           <ul id="palette-list" ref={listRef} role="listbox" className="max-h-[min(56dvh,420px)] overflow-y-auto p-2">

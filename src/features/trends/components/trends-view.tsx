@@ -87,7 +87,7 @@ export function TrendsView() {
           <CircumferenceChart checkups={report.chronological} />
         </section>
 
-        <section aria-labelledby="t-recomp">
+        <section id="ricomposizione" aria-labelledby="t-recomp" className="scroll-mt-24">
           <SectionHeader id="t-recomp" icon={ScanLine} title="Ricomposizione" description="Come si sono mosse insieme massa grassa e massa magra a ogni intervallo." />
           <RecompositionMap last={filteredIntervals.at(-1) ?? report.lastRecomp} intervals={filteredIntervals} segments={filteredSegments} />
         </section>

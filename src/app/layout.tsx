@@ -33,6 +33,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 }
 
+const PALETTE_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("vitruvian-ui");if(!raw)return;var data=JSON.parse(raw);var p=data&&data.state&&data.state.palette;var valid=["equilibrio","obsidian_gold","botanical","nordic_coral","cyber_cyan"];if(valid.indexOf(p)!==-1)document.documentElement.dataset.palette=p;}catch(e){}})();`
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -40,6 +42,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`dark ${inter.variable} ${spaceGrotesk.variable} ${jetbrains.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: script statico senza input utente per evitare FOUC della palette */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh">
         <AppProviders>
           <AuroraBackground />

@@ -28,7 +28,7 @@ export function RecompositionHistory({ intervals }: { intervals: RecompResult[] 
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">Ultimi intervalli con lo stesso strumento BIA</p>
         </div>
-        <Link href="/trends#ricomposizione" className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+        <Link href="/trends#t-recomp" className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <ChartScatter className="size-3.5" /> Mappa
         </Link>
       </div>

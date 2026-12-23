@@ -78,6 +78,8 @@ export function TimelineView() {
       .filter((g) => g.events.length > 0)
   }, [groups, filter])
 
+  const latestDate = useMemo(() => groups[0]?.events[0]?.date ?? null, [groups])
+
   const header = (
     <PageHeader
       icon={History}
@@ -116,6 +118,25 @@ export function TimelineView() {
     <>
       {header}
       <div className="space-y-6">
+        {counts.all > 0 && (
+          <div className="stagger grid grid-cols-3 gap-2.5 sm:gap-3">
+            <GlassCard accent="neon" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Tappe totali</p>
+              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">{counts.all}</p>
+            </GlassCard>
+            <GlassCard accent="bia" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Mesi tracciati</p>
+              <p className="mt-1 font-display text-xl font-semibold tabular sm:text-2xl">{groups.length}</p>
+            </GlassCard>
+            <GlassCard accent="gain" className="p-3 sm:p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Ultimo evento</p>
+              <p className="mt-1 truncate font-display text-base font-semibold tabular sm:text-xl">
+                {latestDate ? formatDate(latestDate, "medium") : "—"}
+              </p>
+            </GlassCard>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-1.5">
           {FILTERS.map((f) => (
             <Button
@@ -132,13 +153,11 @@ export function TimelineView() {
         </div>
 
         {visibleGroups.length === 0 ? (
-          <GlassCard className="p-6">
-            <EmptyState
-              icon={History}
-              title="Nessun evento da mostrare"
-              description="Registra una visita, carica una foto, completa un allenamento o fai un check-in per costruire la tua storia."
-            />
-          </GlassCard>
+          <EmptyState
+            icon={History}
+            title="Nessun evento da mostrare"
+            description="Registra una visita, carica una foto, completa un allenamento o fai un check-in per costruire la tua storia."
+          />
         ) : (
           <div className="space-y-6">
             {visibleGroups.map((g) => (

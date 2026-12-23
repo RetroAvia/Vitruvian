@@ -6,6 +6,7 @@ import { toast } from "sonner"
 
 import { useSessionUser } from "@/components/layout/session-user-context"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { GlassCard } from "@/components/shared/glass-card"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { relativeDay } from "@/lib/format"
@@ -53,9 +54,12 @@ export function QuickWorkoutCard({ className }: { className?: string }) {
   const Icon = draft ? Dumbbell : t?.doneToday ? CheckCircle2 : t?.rest ? BedDouble : Dumbbell
 
   return (
-    <div className={cn("glass-raised relative flex h-full items-center gap-3 overflow-hidden rounded-2xl border p-3.5 sm:rounded-[20px] sm:p-4", className)}>
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-neon/50 to-transparent" />
-      <div aria-hidden className="absolute -left-10 -top-12 size-36 rounded-full bg-neon/10 blur-2xl" />
+    <GlassCard
+      raised
+      accent={t?.doneToday && !draft ? "gain" : "neon"}
+      className={cn("flex h-full items-center gap-3 p-3.5 sm:p-4", className)}
+    >
+      <div aria-hidden className="pointer-events-none absolute -left-10 -top-12 size-36 rounded-full bg-neon/10 blur-2xl" />
       <span className={cn("relative grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset", t?.doneToday && !draft ? "bg-gain/15 text-gain ring-gain/25" : "bg-neon/15 text-neon ring-neon/25")}>
         <Icon className="size-5" />
       </span>
@@ -129,6 +133,6 @@ export function QuickWorkoutCard({ className }: { className?: string }) {
           toast.info("Allenamento annullato")
         }}
       />
-    </div>
+    </GlassCard>
   )
 }

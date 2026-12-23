@@ -40,16 +40,32 @@ const WeightChart = dynamic(() => import("./weight-chart").then((m) => m.WeightC
 
 const STALE_DAYS = 120
 
+function greetingForHour(hour: number) {
+  if (hour < 12) return "Buongiorno"
+  if (hour < 18) return "Buon pomeriggio"
+  return "Buonasera"
+}
+
+function cleanFirstName(displayName: string, email: string) {
+  const local = email.split("@")[0] ?? ""
+  const name = displayName.trim()
+  if (!name || name === local || /\d/.test(name)) return null
+  return name.split(/\s+/)[0] ?? null
+}
+
 export function DashboardView() {
   const user = useSessionUser()
   const experienceMode = useUiStore((s) => s.experienceMode)
   const { report, profile, isPending, error } = useBiometricReport()
   const training = useTraining()
   const workouts14d = training.workouts.filter((w) => w.workout_date >= shiftISO(todayISO(), -13)).length
+  const firstName = cleanFirstName(user.displayName, user.email)
+  const greeting = `${greetingForHour(new Date().getHours())}${firstName ? `, ${firstName}` : ""}`
 
   const header = (
     <PageHeader
       icon={LayoutDashboard}
+      eyebrow={greeting}
       title="Dashboard"
       description={
         report?.latest
@@ -88,10 +104,34 @@ export function DashboardView() {
   const stale = Boolean(latest && report?.daysSinceLatest !== null && (report?.daysSinceLatest ?? 0) > STALE_DAYS)
   // Il banner copre già l'avviso "dati vecchi": niente doppioni nella lista
   const insights = report ? (stale ? report.insights.filter((i) => i.id !== "stale") : report.insights) : []
+  const jumpLinks = latest
+    ? [
+        { href: "#sec-body", label: "Corpo" },
+        { href: "#sec-today", label: "Quadro" },
+        { href: "#sec-kpi", label: "Indicatori" },
+        ...(experienceMode === "pro"
+          ? [
+              { href: "#sec-trend", label: "Andamento" },
+              { href: "#sec-analysis", label: "Analisi" },
+            ]
+          : []),
+      ]
+    : [{ href: "#sec-today", label: "Quadro" }]
 
   return (
     <>
       {header}
+      <nav aria-label="Vai rapido alle sezioni" className="no-scrollbar -mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:mb-5 sm:px-0">
+        {jumpLinks.map((j) => (
+          <a
+            key={j.href}
+            href={j.href}
+            className="surface-inset inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-neon/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {j.label}
+          </a>
+        ))}
+      </nav>
       <div className="space-y-5 sm:space-y-10">
         <div className="space-y-3 sm:space-y-4">
           <CheckinBanner />
@@ -170,15 +210,15 @@ export function DashboardView() {
         </div>
 
         {latest && report && (
-          <section aria-labelledby="sec-body">
-            <SectionHeader id="sec-body" icon={PersonStanding} title="Il tuo corpo" description="Circonferenze e variazioni degli ultimi mesi, cuore e analisi in un colpo d'occhio." />
+          <section id="sec-body" aria-labelledby="sec-body-title" className="scroll-mt-24">
+            <SectionHeader id="sec-body-title" icon={PersonStanding} title="Il tuo corpo" description="Circonferenze e variazioni degli ultimi mesi, cuore e analisi in un colpo d'occhio." />
             <BodyMapCard />
           </section>
         )}
 
-        <section aria-labelledby="sec-today">
+        <section id="sec-today" aria-labelledby="sec-today-title" className="scroll-mt-24">
           <SectionHeader
-            id="sec-today"
+            id="sec-today-title"
             icon={Compass}
             title="Il tuo quadro"
             description="Indice di salute, le azioni più utili adesso e cosa c'è in programma oggi."
@@ -192,9 +232,9 @@ export function DashboardView() {
 
         {latest && report && (
           <>
-            <section aria-labelledby="sec-kpi">
+            <section id="sec-kpi" aria-labelledby="sec-kpi-title" className="scroll-mt-24">
               <SectionHeader
-                id="sec-kpi"
+                id="sec-kpi-title"
                 icon={Gauge}
                 title="Indicatori"
                 description="Valori dell'ultima misura. Passa sul simbolo ⓘ per la spiegazione di ogni termine."
@@ -206,9 +246,9 @@ export function DashboardView() {
               title="Andamento storico e grafici avanzati"
               subtitle="Composizione corporea, curve di peso e bilancio energetico"
             >
-              <section aria-labelledby="sec-trend">
+              <section id="sec-trend" aria-labelledby="sec-trend-title" className="scroll-mt-24">
                 <SectionHeader
-                  id="sec-trend"
+                  id="sec-trend-title"
                   icon={Activity}
                   title="Andamento"
                   description="Come sono cambiati peso e composizione nel periodo selezionato."
@@ -228,9 +268,9 @@ export function DashboardView() {
               title="Analisi biometrica e ricomposizione"
               subtitle="Osservazioni automatiche del motore e storico per intervallo"
             >
-              <section aria-labelledby="sec-analysis">
+              <section id="sec-analysis" aria-labelledby="sec-analysis-title" className="scroll-mt-24">
                 <SectionHeader
-                  id="sec-analysis"
+                  id="sec-analysis-title"
                   icon={Stethoscope}
                   title="Analisi"
                   description="Osservazioni automatiche del motore biometrico e storico della ricomposizione."

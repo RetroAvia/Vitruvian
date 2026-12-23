@@ -1,6 +1,6 @@
 "use client"
 
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
@@ -9,6 +9,7 @@ import { isActivePath, NAV_GROUPS, SETTINGS_ITEM } from "@/config/nav"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
 
+import { openCommandPalette } from "./command-palette"
 import { NavLink } from "./nav-link"
 import { useSessionUser } from "./session-user-context"
 import { initials } from "./user-menu"
@@ -41,6 +42,20 @@ export function Sidebar() {
 
       <div className="mx-3 h-px bg-sidebar-border" />
 
+      {!collapsed && (
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            className="surface-inset flex h-9 w-full items-center gap-2 rounded-xl px-2.5 text-xs text-muted-foreground outline-none transition-colors hover:border-neon/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Search className="size-3.5 shrink-0 text-neon/80" />
+            <span className="flex-1 truncate text-left">Cerca rapido…</span>
+            <kbd className="rounded bg-background/60 px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">Ctrl K</kbd>
+          </button>
+        </div>
+      )}
+
       <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group, idx) => (
           <div key={group.label} className="space-y-0.5">
@@ -63,6 +78,7 @@ export function Sidebar() {
           <div className="grid grid-cols-2 gap-1 rounded-xl border border-sidebar-border bg-background/40 p-1 text-[11px]" role="group" aria-label="Livello interfaccia">
             <button
               type="button"
+              aria-pressed={experienceMode === "guided"}
               onClick={() => setExperienceMode("guided")}
               className={cn(
                 "rounded-lg py-1 font-medium transition-colors",
@@ -73,6 +89,7 @@ export function Sidebar() {
             </button>
             <button
               type="button"
+              aria-pressed={experienceMode === "pro"}
               onClick={() => setExperienceMode("pro")}
               className={cn(
                 "rounded-lg py-1 font-medium transition-colors",

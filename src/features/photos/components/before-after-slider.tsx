@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { ArrowLeftRight, Download } from "lucide-react"
 import { toast } from "sonner"
 
@@ -39,6 +39,35 @@ function closestCheckup(dateISO: string, checkups: Checkup[]): Checkup | null {
 export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred, checkups }: Props) {
   const [pos, setPos] = useState(50)
   const [exporting, setExporting] = useState(false)
+  const draggingRef = useRef(false)
+  const frameRef = useRef<HTMLDivElement>(null)
+
+  const updatePosFromPointer = (clientX: number) => {
+    const rect = frameRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0) return
+    const next = Math.round(Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)))
+    setPos(next)
+  }
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return
+    draggingRef.current = true
+    e.currentTarget.setPointerCapture(e.pointerId)
+    updatePosFromPointer(e.clientX)
+  }
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return
+    updatePosFromPointer(e.clientX)
+  }
+
+  const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return
+    draggingRef.current = false
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+  }
 
   const cBefore = before.category === "physique" ? closestCheckup(before.photo_date, checkups) : null
   const cAfter = after.category === "physique" ? closestCheckup(after.photo_date, checkups) : null
@@ -90,7 +119,14 @@ export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred,
         </div>
       </div>
 
-      <div className="relative mx-auto aspect-[3/4] max-h-[540px] w-full max-w-md overflow-hidden rounded-2xl border border-border/70 bg-muted/40 select-none">
+      <div
+        ref={frameRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className="relative mx-auto aspect-[3/4] max-h-[540px] w-full max-w-md cursor-ew-resize overflow-hidden rounded-2xl border border-border/70 bg-muted/40 select-none [touch-action:pan-y]"
+      >
         {afterUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -133,6 +169,29 @@ export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred,
           className="h-2 w-full cursor-pointer accent-primary"
         />
         <span className="text-[11px] text-muted-foreground">Dopo</span>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Posizioni rapide confronto">
+        {(
+          [
+            { label: "Prima 100%", val: 100 },
+            { label: "50 / 50", val: 50 },
+            { label: "Dopo 100%", val: 0 },
+          ] as const
+        ).map((snap) => (
+          <button
+            key={snap.label}
+            type="button"
+            aria-pressed={pos === snap.val}
+            onClick={() => setPos(snap.val)}
+            className={cn(
+              "h-8 rounded-full border px-3 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              pos === snap.val ? "border-neon/45 bg-neon/12 text-neon" : "border-border text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {snap.label}
+          </button>
+        ))}
       </div>
 
       <div className="flex justify-center">

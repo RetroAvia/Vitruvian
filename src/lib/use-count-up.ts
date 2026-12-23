@@ -33,6 +33,7 @@ export function useCountUp(target: number | null | undefined, duration = 700): n
       const p = Math.min((now - t0) / duration, 1)
       const eased = 1 - Math.pow(1 - p, 3)
       const v = start + (target - start) * eased
+      from.current = v
       setValue(v)
       if (p < 1) raf = requestAnimationFrame(tick)
       else from.current = target

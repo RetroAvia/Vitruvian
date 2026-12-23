@@ -97,9 +97,14 @@ export function InfoTip({ term, text, className }: InfoTipProps) {
       <button
         ref={btnRef}
         type="button"
-        aria-label={copy}
+        aria-label={term ? `Informazioni su ${term.replace(/_/g, " ")}` : "Informazioni"}
         aria-expanded={open}
-        aria-controls={popId}
+        aria-describedby={open ? popId : undefined}
+        onFocus={() => setOpen(true)}
+        onBlur={(e) => {
+          const next = e.relatedTarget as Node | null
+          if (!rootRef.current?.contains(next) && !popRef.current?.contains(next)) setOpen(false)
+        }}
         onClick={(e) => {
           e.stopPropagation()
           setOpen((v) => !v)

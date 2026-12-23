@@ -95,47 +95,43 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
                   <span>Cambio strumento BIA ({newer?.protocol_name ?? "non specificato"})</span>
                 </div>
               )}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => onEdit(row)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault()
-                    onEdit(row)
-                  }
-                }}
-                className="surface-inset rounded-xl p-3.5 outline-none transition-colors active:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <article className="surface-inset relative rounded-xl p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(row)}
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     <span className="text-sm font-semibold tabular">{formatDate(row.checkup_date, "medium")}</span>
                     {row.protocol_name && (
                       <span className="truncate rounded-full bg-bia/10 px-2 py-0.5 text-[10px] font-medium text-bia ring-1 ring-inset ring-bia/25">
                         {row.protocol_name}
                       </span>
                     )}
-                  </div>
-                  <div onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-9 rounded-lg" aria-label="Azioni visita">
-                          <MoreHorizontal className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem className="py-2.5" onSelect={() => onEdit(row)}>
-                          <Pencil /> Modifica
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="py-2.5" variant="destructive" onSelect={() => onDelete(row)}>
-                          <Trash2 /> Elimina
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                  </button>
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-lg" aria-label={`Azioni visita del ${formatDate(row.checkup_date, "long")}`}>
+                        <MoreHorizontal className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem className="py-2.5" onSelect={() => onEdit(row)}>
+                        <Pencil /> Modifica
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="py-2.5" variant="destructive" onSelect={() => onDelete(row)}>
+                        <Trash2 /> Elimina
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onEdit(row)}
+                  aria-label={`Apri visita del ${formatDate(row.checkup_date, "long")}`}
+                  className="mt-2.5 grid w-full grid-cols-3 gap-2 rounded-xl text-left outline-none transition-opacity active:opacity-85 focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   {columns.map((col) => {
                     const v = col.get(row)
                     const p = isNum(v) ? prevValue(row, col) : null
@@ -160,16 +156,23 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
                       </div>
                     )
                   })}
-                </div>
-              </div>
+                </button>
+              </article>
             </Fragment>
           )
         })}
       </div>
 
       {/* Vista desktop / tablet: tabella completa */}
-      <div className="hidden overflow-x-auto md:block">
+      <div
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: regione scorrevole orizzontalmente deve essere raggiungibile da tastiera (WCAG)
+        tabIndex={0}
+        role="region"
+        aria-label="Tabella storico visite scorrevole"
+        className="hidden overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:block"
+      >
       <table className="w-full border-separate border-spacing-0 text-sm tabular">
+        <caption className="sr-only">Storico delle visite biometriche e circonferenze</caption>
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
             <th

@@ -3,6 +3,7 @@
 import { Brain, CalendarHeart, Camera, ChevronRight, Dumbbell, Flower2, Pill, Plus, Search, Sparkles, Wind } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 
 import { LogoMark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
@@ -25,6 +26,11 @@ export function Topbar() {
   const router = useRouter()
   const current = findNavItem(pathname)
   const today = formatDate(todayISO())
+  const [isMac, setIsMac] = useState(false)
+
+  useEffect(() => {
+    setIsMac(/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent))
+  }, [])
 
   return (
     <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/70 bg-background/75 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-10">
@@ -60,7 +66,7 @@ export function Topbar() {
           >
             <Search className="size-4" />
             <span className="hidden md:inline">Cerca…</span>
-            <kbd className="surface-inset hidden rounded-md px-1.5 py-0.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
+            <kbd className="surface-inset hidden rounded-md px-1.5 py-0.5 font-mono text-[10px] md:inline">{isMac ? "⌘ K" : "Ctrl K"}</kbd>
           </Button>
 
           <DropdownMenu>

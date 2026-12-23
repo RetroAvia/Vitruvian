@@ -42,6 +42,7 @@ export function AppearanceCoachCard() {
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            aria-pressed={!isDark}
             onClick={() => {
               setTheme("light")
               playSound("tap")
@@ -55,6 +56,7 @@ export function AppearanceCoachCard() {
           </button>
           <button
             type="button"
+            aria-pressed={isDark}
             onClick={() => {
               setTheme("dark")
               playSound("tap")
@@ -79,6 +81,7 @@ export function AppearanceCoachCard() {
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setPalette(p.id)
                   playSound("tap")
@@ -114,6 +117,7 @@ export function AppearanceCoachCard() {
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            aria-pressed={experienceMode === "guided"}
             onClick={() => {
               setExperienceMode("guided")
               playSound("tap")
@@ -128,6 +132,7 @@ export function AppearanceCoachCard() {
           </button>
           <button
             type="button"
+            aria-pressed={experienceMode === "pro"}
             onClick={() => {
               setExperienceMode("pro")
               playSound("tap")
@@ -157,6 +162,7 @@ export function AppearanceCoachCard() {
           <button
             type="button"
             role="switch"
+            aria-label="Attiva Coach Automatico Live"
             aria-checked={autoCoachEnabled}
             onClick={() => {
               setAutoCoachEnabled(!autoCoachEnabled)
@@ -181,6 +187,7 @@ export function AppearanceCoachCard() {
               <button
                 key={t.id}
                 type="button"
+                aria-pressed={coachTone === t.id}
                 onClick={() => {
                   setCoachTone(t.id)
                   playSound("tap")
