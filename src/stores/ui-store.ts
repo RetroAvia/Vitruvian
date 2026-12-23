@@ -4,7 +4,13 @@
  * (skipHydration) per evitare mismatch SSR.
  */
 import { create } from "zustand"
-import { createJSONStorage, persist } from "zustand/middleware"
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware"
+
+const noopStorage: StateStorage = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+}
 
 import type { MeditationEyeMode } from "@/features/mental/engine/meditation"
 import type { MeditationVoiceId } from "@/lib/meditation-audio"
@@ -199,7 +205,9 @@ export const useUiStore = create<UiState>()(
     {
       name: "vitruvian-ui",
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() =>
+        typeof window !== "undefined" && window.localStorage ? window.localStorage : noopStorage,
+      ),
       skipHydration: true,
     },
   ),
