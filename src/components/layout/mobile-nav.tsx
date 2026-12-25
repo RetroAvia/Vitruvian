@@ -1,7 +1,7 @@
 "use client"
 
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { LayoutGrid, Moon, Search, Sun, Volume2, VolumeX, X } from "lucide-react"
+import { LayoutGrid, Monitor, Moon, Search, Sun, Volume2, VolumeX, X } from "lucide-react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -18,7 +18,7 @@ import { openCommandPalette } from "./command-palette"
 export function MobileNav() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const soundEnabled = useUiStore((s) => s.soundEnabled)
   const setSoundEnabled = useUiStore((s) => s.setSoundEnabled)
   const palette = useUiStore((s) => s.palette)
@@ -105,13 +105,21 @@ export function MobileNav() {
               <button
                 type="button"
                 onClick={() => {
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                  const next = theme === "dark" ? "light" : theme === "light" ? "system" : "dark"
+                  setTheme(next)
                   playSound("tap")
                 }}
+                aria-label="Cambia tema (Scuro, Chiaro, Auto)"
                 className="surface-inset flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium text-foreground/90 transition-transform active:scale-95"
               >
-                {resolvedTheme === "dark" ? <Sun className="size-3.5 text-warn" /> : <Moon className="size-3.5 text-bia" />}
-                {resolvedTheme === "dark" ? "Chiaro" : "Scuro"}
+                {theme === "system" ? (
+                  <Monitor className="size-3.5 text-neon" />
+                ) : theme === "light" ? (
+                  <Sun className="size-3.5 text-warn" />
+                ) : (
+                  <Moon className="size-3.5 text-bia" />
+                )}
+                {theme === "system" ? "Auto" : theme === "light" ? "Chiaro" : "Scuro"}
               </button>
               <button
                 type="button"

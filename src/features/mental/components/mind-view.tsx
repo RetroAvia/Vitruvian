@@ -17,6 +17,7 @@ import {
   Wind,
   X,
 } from "lucide-react"
+import dynamic from "next/dynamic"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 
@@ -37,11 +38,26 @@ import { useCognitiveDailyLoad, useMentalDailyLogs, useRegulationSessions, useTh
 import { analyzeMindBodyCorrelations } from "../engine/correlations"
 import { extractMeditationStats } from "../engine/meditation"
 import { computeMindBodyReadiness } from "../engine/readiness"
-import { BreathingPlayer } from "./breathing-player"
-import { MeditationStudio } from "./meditation-studio"
 import { MentalCheckinCard } from "./mental-checkin-card"
-import { MindBodyCharts } from "./mind-body-charts"
-import { ThoughtDrawer } from "./thought-drawer"
+
+const TabSkeleton = () => <Skeleton className="h-80 rounded-2xl" />
+
+const BreathingPlayer = dynamic(() => import("./breathing-player").then((m) => m.BreathingPlayer), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const MeditationStudio = dynamic(() => import("./meditation-studio").then((m) => m.MeditationStudio), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const MindBodyCharts = dynamic(() => import("./mind-body-charts").then((m) => m.MindBodyCharts), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const ThoughtDrawer = dynamic(() => import("./thought-drawer").then((m) => m.ThoughtDrawer), {
+  ssr: false,
+  loading: TabSkeleton,
+})
 
 type MindTab = "overview" | "checkin" | "meditation" | "reset" | "thoughts" | "trends"
 
@@ -410,6 +426,7 @@ export function MindView() {
           return (
             <button
               key={t.id}
+              id={`mind-tab-${t.id}`}
               type="button"
               role="tab"
               aria-selected={active}
@@ -443,6 +460,7 @@ export function MindView() {
       </div>
 
       {/* Tab Content */}
+      <div role="tabpanel" aria-labelledby={`mind-tab-${activeTab}`}>
       {activeTab === "overview" && (
         <div className="space-y-5">
           {/* Mobile Quick-Jump Hub (prevents endless scrolling on phone) */}
@@ -570,6 +588,7 @@ export function MindView() {
           insights={insights}
         />
       )}
+      </div>
     </div>
   )
 }

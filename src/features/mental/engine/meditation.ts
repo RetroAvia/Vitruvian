@@ -1279,7 +1279,7 @@ export function resolveMeditationTimeline(
 ): ResolvedMeditationStep[] {
   const safeTotal = Math.max(30, totalSec)
   const eyeMode: MeditationEyeMode = opts?.eyeMode ?? "open_soft"
-  const sorted = [...program.cues].sort((a, b) => a.atPct - b.atPct)
+  const sorted = program.cues.toSorted((a, b) => a.atPct - b.atPct)
   if (sorted.length === 0) {
     return [
       {

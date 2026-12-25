@@ -51,6 +51,7 @@ export function BridgeView() {
           return (
             <button
               key={t.id}
+              id={`bridge-tab-${t.id}`}
               type="button"
               role="tab"
               aria-selected={active}
@@ -70,7 +71,7 @@ export function BridgeView() {
         })}
       </div>
 
-      <div role="tabpanel">
+      <div role="tabpanel" aria-labelledby={`bridge-tab-${tab}`}>
         {tab === "checkups" && <CheckupBridge />}
         {tab === "labs" && <LabBridge />}
         {tab === "medical" && <MedicalBridge />}

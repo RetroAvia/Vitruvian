@@ -212,7 +212,7 @@ export function computeExecutionScore(input: ExecutionScoreInput): ExecutionScor
   const score = Math.round(pillars.reduce((s, p) => s + p.score * p.weight, 0) / totalW)
 
   // Sceglie l'azione #1 della settimana dal pilastro più debole (o mancante più critico)
-  const weakest = [...pillars].sort((a, b) => a.score - b.score)[0]!
+  const weakest = pillars.toSorted((a, b) => a.score - b.score)[0]!
   let topAction: ExecutionAction
   if (!input.hasTrainingPlan && input.workouts14d === 0) {
     topAction = {

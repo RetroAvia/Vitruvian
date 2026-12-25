@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, LoaderCircle, Upload } from "lucide-react"
+import { CheckCircle2, LoaderCircle, TriangleAlert, Upload } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -254,8 +254,9 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
                   </div>
                 )}
                 {preview.unknown.length > 0 && (
-                  <p className="mt-2 text-xs text-warn">
-                    ⚠ Senza muscolo indicato (esclusi dal calcolo del volume): {preview.unknown.join(", ")}.
+                  <p className="mt-2 flex items-start gap-1 text-xs text-warn">
+                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>Senza muscolo indicato (esclusi dal calcolo del volume): {preview.unknown.join(", ")}.</span>
                   </p>
                 )}
               </div>

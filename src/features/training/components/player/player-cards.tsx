@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDown, ArrowUp, Copy, Flame, History, Trophy } from "lucide-react"
+import { ArrowDown, ArrowUp, Copy, Flame, History, Star, Trophy } from "lucide-react"
 
 import { formatNumber, isNum, relativeDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -116,7 +116,7 @@ export function BestInPlanCard({
                     : "bg-background/40 text-muted-foreground ring-border hover:text-foreground hover:ring-warn/40",
                 )}
               >
-                {isWin ? "★ " : ""}S{idx + 1} {fmtSet(s)}
+                {isWin && <Star className="mr-1 inline size-3 fill-current align-[-1px]" aria-hidden />}S{idx + 1} {fmtSet(s)}
               </button>
             )
           })}

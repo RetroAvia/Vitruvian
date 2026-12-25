@@ -81,7 +81,7 @@ export function timingOrder(t: string): number {
 }
 
 export function primaryTiming(s: Supplement): SupplementTiming | "any" {
-  const t = [...s.timing].sort((a, b) => timingOrder(a) - timingOrder(b))[0]
+  const t = s.timing.toSorted((a, b) => timingOrder(a) - timingOrder(b))[0]
   return t && t in SUPPLEMENT_TIMINGS ? (t as SupplementTiming) : "any"
 }
 

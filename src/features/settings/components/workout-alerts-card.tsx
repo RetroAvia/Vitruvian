@@ -1,6 +1,6 @@
 "use client"
 
-import { BellRing, Disc2, LoaderCircle, Lock, Sparkles, Volume2 } from "lucide-react"
+import { BellRing, CheckCircle2, Disc2, LoaderCircle, Lock, Sparkles, Volume2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -111,7 +111,10 @@ export function WorkoutAlertsCard() {
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {status.state === "on" ? (
                     <>
-                      <span className="rounded-full bg-gain/15 px-2.5 py-1 text-xs font-medium text-gain">✅ Attive su questo dispositivo</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gain/15 px-2.5 py-1 text-xs font-medium text-gain">
+                        <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
+                        Attive su questo dispositivo
+                      </span>
                       <Button size="sm" variant="outline" className="rounded-lg" disabled={busy} onClick={() => void run(() => testPush(user.id), "Prova inviata: blocca il telefono, arriva tra 10 secondi")}>
                         Invia una prova
                       </Button>

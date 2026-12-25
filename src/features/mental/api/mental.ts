@@ -25,22 +25,30 @@ function triggerBridgePush() {
   void fetch("/api/bridge/push-now", { method: "POST" }).catch(() => {})
 }
 
-export function useMentalDailyLogs(limit = 60) {
+const CANONICAL_MENTAL_LOGS_LIMIT = 60
+const CANONICAL_THOUGHTS_LIMIT = 80
+const CANONICAL_SESSIONS_LIMIT = 40
+const CANONICAL_COGNITIVE_LIMIT = 60
+
+export function useMentalDailyLogs(limit = CANONICAL_MENTAL_LOGS_LIMIT) {
+  const canonical = limit <= CANONICAL_MENTAL_LOGS_LIMIT
+  const fetchLimit = canonical ? CANONICAL_MENTAL_LOGS_LIMIT : limit
   return useQuery({
-    queryKey: [...queryKeys.mental.logs, limit],
+    queryKey: canonical ? queryKeys.mental.logs : [...queryKeys.mental.logs, limit],
     staleTime: 60_000,
     queryFn: async (): Promise<{ rows: MentalDailyLog[]; migrationMissing: boolean }> => {
       const { data, error } = await createClient()
         .from("mental_daily_logs")
         .select("*")
         .order("log_date", { ascending: false })
-        .limit(limit)
+        .limit(fetchLimit)
       if (error) {
         if (isMissingTable(error.code)) return { rows: [], migrationMissing: true }
         throw new Error(error.message)
       }
       return { rows: data ?? [], migrationMissing: false }
     },
+    select: (d) => (limit < d.rows.length ? { ...d, rows: d.rows.slice(0, limit) } : d),
   })
 }
 
@@ -69,22 +77,25 @@ export function useUpsertMentalDailyLog() {
   })
 }
 
-export function useThoughtJournal(limit = 80) {
+export function useThoughtJournal(limit = CANONICAL_THOUGHTS_LIMIT) {
+  const canonical = limit <= CANONICAL_THOUGHTS_LIMIT
+  const fetchLimit = canonical ? CANONICAL_THOUGHTS_LIMIT : limit
   return useQuery({
-    queryKey: [...queryKeys.mental.thoughts, limit],
+    queryKey: canonical ? queryKeys.mental.thoughts : [...queryKeys.mental.thoughts, limit],
     staleTime: 60_000,
     queryFn: async (): Promise<{ rows: ThoughtJournalEntry[]; migrationMissing: boolean }> => {
       const { data, error } = await createClient()
         .from("thought_journal_entries")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(limit)
+        .limit(fetchLimit)
       if (error) {
         if (isMissingTable(error.code)) return { rows: [], migrationMissing: true }
         throw new Error(error.message)
       }
       return { rows: data ?? [], migrationMissing: false }
     },
+    select: (d) => (limit < d.rows.length ? { ...d, rows: d.rows.slice(0, limit) } : d),
   })
 }
 
@@ -133,22 +144,25 @@ export function useDeleteThoughtEntry() {
   })
 }
 
-export function useRegulationSessions(limit = 40) {
+export function useRegulationSessions(limit = CANONICAL_SESSIONS_LIMIT) {
+  const canonical = limit <= CANONICAL_SESSIONS_LIMIT
+  const fetchLimit = canonical ? CANONICAL_SESSIONS_LIMIT : limit
   return useQuery({
-    queryKey: [...queryKeys.mental.sessions, limit],
+    queryKey: canonical ? queryKeys.mental.sessions : [...queryKeys.mental.sessions, limit],
     staleTime: 60_000,
     queryFn: async (): Promise<MindRegulationSession[]> => {
       const { data, error } = await createClient()
         .from("mind_regulation_sessions")
         .select("*")
         .order("completed_at", { ascending: false })
-        .limit(limit)
+        .limit(fetchLimit)
       if (error) {
         if (isMissingTable(error.code)) return []
         throw new Error(error.message)
       }
       return data ?? []
     },
+    select: (rows) => (limit < rows.length ? rows.slice(0, limit) : rows),
   })
 }
 
@@ -240,21 +254,24 @@ export function useLogMeditationSession() {
   })
 }
 
-export function useCognitiveDailyLoad(limit = 60) {
+export function useCognitiveDailyLoad(limit = CANONICAL_COGNITIVE_LIMIT) {
+  const canonical = limit <= CANONICAL_COGNITIVE_LIMIT
+  const fetchLimit = canonical ? CANONICAL_COGNITIVE_LIMIT : limit
   return useQuery({
-    queryKey: [...queryKeys.mental.cognitive, limit],
+    queryKey: canonical ? queryKeys.mental.cognitive : [...queryKeys.mental.cognitive, limit],
     staleTime: 60_000,
     queryFn: async (): Promise<CognitiveDailyLoad[]> => {
       const { data, error } = await createClient()
         .from("cognitive_daily_load")
         .select("*")
         .order("day", { ascending: false })
-        .limit(limit)
+        .limit(fetchLimit)
       if (error) {
         if (isMissingTable(error.code)) return []
         throw new Error(error.message)
       }
       return data ?? []
     },
+    select: (rows) => (limit < rows.length ? rows.slice(0, limit) : rows),
   })
 }

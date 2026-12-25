@@ -837,7 +837,7 @@ export function WorkoutPlayer({
                       >
                         {complete && <Check className="size-3" />}
                         {e.superset !== null && <span className="text-[10px] text-bia">SS{e.superset}</span>}
-                        <span aria-hidden>{exerciseEmoji(e.code, e.name, { muscle_primary: e.primary, pattern: e.cardio ? "cardio" : undefined })}</span>
+                        <Emoji e={exerciseEmoji(e.code, e.name, { muscle_primary: e.primary, pattern: e.cardio ? "cardio" : undefined })} className="mr-0" />
                         <span className="max-w-[140px] truncate">{e.name}</span>
                         {!e.cardio && e.sets.length > 0 && !complete && <span className="tabular opacity-70">{d}/{e.sets.length}</span>}
                       </button>

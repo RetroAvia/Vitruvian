@@ -76,7 +76,7 @@ export function ReportView() {
     [supplementsQ.data, profile?.sex],
   )
   const recentMedical = useMemo(
-    () => [...(medicalQ.data ?? [])].sort((a, b) => b.report_date.localeCompare(a.report_date)).slice(0, 3),
+    () => (medicalQ.data ?? []).toSorted((a, b) => b.report_date.localeCompare(a.report_date)).slice(0, 3),
     [medicalQ.data],
   )
   const health14 = useMemo(() => {

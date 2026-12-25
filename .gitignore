@@ -17,3 +17,5 @@ scripts/.batch-cache/
 *.tmp.wav
 __pycache__/
 *.pyc
+desktop.ini
+Thumbs.db

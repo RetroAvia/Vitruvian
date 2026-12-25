@@ -1,7 +1,7 @@
 "use client"
 
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { ThemeProvider } from "next-themes"
+import { ThemeProvider, useTheme } from "next-themes"
 import { useEffect, useState, type ReactNode } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
@@ -22,6 +22,29 @@ function makeQueryClient() {
   })
 }
 
+const THEME_COLORS = { light: "#f7f6f2", dark: "#090c14" } as const
+
+function ThemeColorSync() {
+  const { resolvedTheme } = useTheme()
+  useEffect(() => {
+    if (!resolvedTheme) return
+    const color = resolvedTheme === "light" ? THEME_COLORS.light : THEME_COLORS.dark
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+    if (metas.length === 0) {
+      const m = document.createElement("meta")
+      m.name = "theme-color"
+      m.content = color
+      document.head.appendChild(m)
+      return
+    }
+    for (const meta of metas) {
+      meta.removeAttribute("media")
+      meta.content = color
+    }
+  }, [resolvedTheme])
+  return null
+}
+
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient)
 
@@ -40,7 +63,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, [palette])
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+      <ThemeColorSync />
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={150}>
           {children}

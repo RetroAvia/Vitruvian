@@ -1,10 +1,11 @@
 "use client"
 
-import { CheckCircle2, LoaderCircle, Upload } from "lucide-react"
+import { CheckCircle2, LoaderCircle, TriangleAlert, Upload } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
+import { Emoji } from "@/components/shared/emoji"
 import { Button } from "@/components/ui/button"
 import { MEAL_SLOT_LABELS } from "@/config/constants"
 import { useImportDietPlan } from "@/features/nutrition/api/nutrition"
@@ -209,7 +210,10 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
           {preview.warnings.length > 0 && (
             <ul className="mb-4 space-y-1 rounded-xl border border-warn/30 bg-warn/[0.06] p-3 text-xs text-warn">
               {preview.warnings.slice(0, 8).map((w) => (
-                <li key={w}>⚠ {w}</li>
+                <li key={w} className="flex items-start gap-1.5">
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>{w}</span>
+                </li>
               ))}
             </ul>
           )}
@@ -228,7 +232,7 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
                   {d.meals.map((m) => (
                     <li key={m.id} className="text-xs">
                       <p className="font-medium">
-                        <span aria-hidden className="mr-1">{MEAL_SLOT_EMOJI[m.slot]}</span>
+                        <Emoji e={MEAL_SLOT_EMOJI[m.slot]} className="mr-1" />
                         {m.label ?? MEAL_SLOT_LABELS[m.slot]}
                         {m.time_hint && <span className="ml-1 text-muted-foreground">· {m.time_hint}</span>}
                         <span className="ml-1 tabular text-muted-foreground">· {formatNumber(mealTotals(m).kcal, 0)} kcal</span>

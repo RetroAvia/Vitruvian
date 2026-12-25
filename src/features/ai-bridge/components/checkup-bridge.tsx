@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, LoaderCircle, Upload } from "lucide-react"
+import { CheckCircle2, LoaderCircle, TriangleAlert, Upload } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -78,8 +78,8 @@ export function CheckupBridge() {
         if (!codes.has(x.site)) errors.push(`Visita ${idx + 1}: sito "${x.site}" sconosciuto`)
       })
     })
-    const rows = [...parsed.data.checkups]
-      .sort((a, b) => a.checkup_date.localeCompare(b.checkup_date))
+    const rows = parsed.data.checkups
+      .toSorted((a, b) => a.checkup_date.localeCompare(b.checkup_date))
       .map((c) => {
         const existing = checkups.find((x) => x.checkup_date === c.checkup_date)
         const prev = findPreviousCheckup(checkups, c.checkup_date)
@@ -215,8 +215,9 @@ export function CheckupBridge() {
                         {existing ? "Aggiorna" : "Nuova"}
                       </span>
                       {warnings.map((w) => (
-                        <p key={w} className="mt-1 max-w-56 text-[11px] text-warn">
-                          ⚠ {w}
+                        <p key={w} className="mt-1 flex max-w-56 items-start gap-1 text-[11px] text-warn">
+                          <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
+                          <span>{w}</span>
                         </p>
                       ))}
                     </td>

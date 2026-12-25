@@ -119,22 +119,27 @@ export function useSkincareRoutines() {
   })
 }
 
-export function useSkincareLogs(limit = 30) {
+const CANONICAL_SKINCARE_LOG_LIMIT = 30
+
+export function useSkincareLogs(limit = CANONICAL_SKINCARE_LOG_LIMIT) {
+  const canonical = limit <= CANONICAL_SKINCARE_LOG_LIMIT
+  const fetchLimit = canonical ? CANONICAL_SKINCARE_LOG_LIMIT : limit
   return useQuery({
-    queryKey: queryKeys.skincare.logs,
+    queryKey: canonical ? queryKeys.skincare.logs : [...queryKeys.skincare.logs, limit],
     staleTime: 2 * 60_000,
     queryFn: async (): Promise<SkincareLog[]> => {
       const { data, error } = await createClient()
         .from("skincare_logs")
         .select("*")
         .order("log_date", { ascending: false })
-        .limit(limit)
+        .limit(fetchLimit)
       if (error) {
         if (missingSchema(error.code)) return []
         throw new Error(error.message)
       }
       return data ?? []
     },
+    select: (rows) => (limit < rows.length ? rows.slice(0, limit) : rows),
   })
 }
 

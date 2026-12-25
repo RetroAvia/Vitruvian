@@ -37,10 +37,10 @@ export interface BiometricReport {
 }
 
 export function analyze(checkups: Checkup[], profile: Profile | null, today: string = todayISO()): BiometricReport {
-  const chronological = [...checkups].sort((a, b) => a.checkup_date.localeCompare(b.checkup_date))
+  const chronological = checkups.toSorted((a, b) => a.checkup_date.localeCompare(b.checkup_date))
   const segments = segmentByProtocol(chronological)
   const latest = chronological[chronological.length - 1] ?? null
-  const latestBia = [...chronological].reverse().find(hasComposition) ?? null
+  const latestBia = chronological.findLast(hasComposition) ?? null
   const age = ageAt(profile?.birth_date, today)
 
   const intervals: RecompResult[] = []

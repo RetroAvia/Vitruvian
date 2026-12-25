@@ -85,7 +85,7 @@ export interface MeasureSeries {
 
 export function buildMeasureSeries(reports: MedicalReport[], sex: Sex | null): MeasureSeries[] {
   const map = new Map<string, MeasureSeries>()
-  const sorted = [...reports].sort((a, b) => a.report_date.localeCompare(b.report_date))
+  const sorted = reports.toSorted((a, b) => a.report_date.localeCompare(b.report_date))
   for (const r of sorted) {
     for (const m of r.measurements) {
       if (!isNum(m.value)) continue
@@ -166,7 +166,7 @@ export function bpClass(sys: number, dia: number): { cls: BpClass; label: string
 }
 
 export function latestValue(reports: MedicalReport[], code: string): { value: number; date: string; m: MedicalMeasurement } | null {
-  const sorted = [...reports].sort((a, b) => b.report_date.localeCompare(a.report_date))
+  const sorted = reports.toSorted((a, b) => b.report_date.localeCompare(a.report_date))
   for (const r of sorted) {
     const m = r.measurements.find((x) => x.code === code && isNum(x.value))
     if (m && isNum(m.value)) return { value: m.value, date: r.report_date, m }
@@ -184,7 +184,7 @@ export interface MedicalAnalysis {
 }
 
 export function analyzeMedical(reports: MedicalReport[], sex: Sex | null, today: string): MedicalAnalysis {
-  const sorted = [...reports].sort((a, b) => b.report_date.localeCompare(a.report_date))
+  const sorted = reports.toSorted((a, b) => b.report_date.localeCompare(a.report_date))
   const latestByKind = new Map<MedicalReportKind, MedicalReport>()
   for (const r of sorted) if (!latestByKind.has(r.kind)) latestByKind.set(r.kind, r)
 

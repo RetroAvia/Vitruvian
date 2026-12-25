@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Moon, Palette, SlidersHorizontal, Sun, Volume2, VolumeX } from "lucide-react"
+import { Check, Monitor, Moon, Palette, SlidersHorizontal, Sun, Volume2, VolumeX } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 import { COACH_TONES, PALETTES, useUiStore } from "@/stores/ui-store"
 
 export function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const palette = useUiStore((s) => s.palette)
   const setPalette = useUiStore((s) => s.setPalette)
   const experienceMode = useUiStore((s) => s.experienceMode)
@@ -30,7 +30,7 @@ export function ThemeToggle() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
-  const isDark = !mounted || resolvedTheme === "dark"
+  const activeTheme = !mounted ? "dark" : (theme ?? "dark")
 
   return (
     <DropdownMenu>
@@ -48,35 +48,33 @@ export function ThemeToggle() {
         <DropdownMenuLabel className="px-1.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Tema
         </DropdownMenuLabel>
-        <div className="grid grid-cols-2 gap-1.5 px-1">
-          <button
-            type="button"
-            aria-pressed={!isDark}
-            onClick={() => {
-              setTheme("light")
-              playSound("tap")
-            }}
-            className={cn(
-              "flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-medium transition-colors",
-              !isDark ? "border-neon/50 bg-neon/12 text-foreground" : "border-border/60 text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Sun className="size-3.5" /> Chiaro
-          </button>
-          <button
-            type="button"
-            aria-pressed={isDark}
-            onClick={() => {
-              setTheme("dark")
-              playSound("tap")
-            }}
-            className={cn(
-              "flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-medium transition-colors",
-              isDark ? "border-neon/50 bg-neon/12 text-foreground" : "border-border/60 text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Moon className="size-3.5" /> Scuro
-          </button>
+        <div className="grid grid-cols-3 gap-1 px-1" role="group" aria-label="Tema">
+          {(
+            [
+              { id: "light", label: "Chiaro", Icon: Sun },
+              { id: "dark", label: "Scuro", Icon: Moon },
+              { id: "system", label: "Auto", Icon: Monitor },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = activeTheme === id
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTheme(id)
+                  playSound("tap")
+                }}
+                className={cn(
+                  "flex h-9 items-center justify-center gap-1 rounded-xl border text-[11px] font-medium transition-colors",
+                  active ? "border-neon/50 bg-neon/12 text-foreground" : "border-border/60 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" /> {label}
+              </button>
+            )
+          })}
         </div>
 
         <DropdownMenuSeparator className="my-2.5" />

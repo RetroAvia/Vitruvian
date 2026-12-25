@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDown, ArrowUp, CalendarDays } from "lucide-react"
+import { ArrowDown, ArrowUp, CalendarDays, Check, Footprints, Moon, ShieldCheck, Target, Trophy } from "lucide-react"
 import { useMemo } from "react"
 
 import { GlassCard } from "@/components/shared/glass-card"
@@ -90,8 +90,9 @@ export function WeeklySummaryCard({ className }: { className?: string }) {
                 done ? "bg-gain/20 text-gain" : i + 1 < w.elapsed ? "bg-muted/40 text-muted-foreground" : "bg-accent/30 text-muted-foreground/70",
                 isToday && "ring-1 ring-neon/60",
               )}
+              title={done ? `Allenamento completato (${d})` : undefined}
             >
-              {done ? "💪" : d}
+              {done ? <Check className="size-3.5 stroke-[2.5]" aria-hidden /> : d}
             </span>
           )
         })}
@@ -110,29 +111,45 @@ export function WeeklySummaryCard({ className }: { className?: string }) {
       <ul className="mt-3 space-y-1.5 text-xs">
         {w.prs.slice(0, 3).map((p) => (
           <li key={p.name} className="flex items-center justify-between gap-2 rounded-lg bg-warn/10 px-2.5 py-1.5 text-warn">
-            <span className="truncate">🏆 Record: {p.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5 truncate">
+              <Trophy className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">Record: {p.name}</span>
+            </span>
             <span className="shrink-0 tabular">
               {formatNumber(p.previous, 1)} → {formatNumber(p.e1rm, 1)} kg
             </span>
           </li>
         ))}
         {w.topMuscles.length > 0 && (
-          <li className="text-muted-foreground">
-            🎯 Più allenati: {w.topMuscles.map((m) => `${m.label} ${m.sets}`).join(" · ")} serie
+          <li className="flex items-center gap-1.5 text-muted-foreground">
+            <Target className="size-3.5 shrink-0 text-neon" aria-hidden />
+            <span>Più allenati: {w.topMuscles.map((m) => `${m.label} ${m.sets}`).join(" · ")} serie</span>
           </li>
         )}
         {(health.steps !== null || health.sleep !== null) && (
-          <li className="text-muted-foreground">
-            {health.steps !== null && `👟 ${formatMetric("steps", health.steps)} passi/giorno`}
-            {health.steps !== null && health.sleep !== null && " · "}
-            {health.sleep !== null && `😴 ${formatMetric("sleep_min", health.sleep)} di sonno`}
+          <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+            {health.steps !== null && (
+              <span className="inline-flex items-center gap-1">
+                <Footprints className="size-3.5 shrink-0 text-gain" aria-hidden />
+                {formatMetric("steps", health.steps)} passi/giorno
+              </span>
+            )}
+            {health.sleep !== null && (
+              <span className="inline-flex items-center gap-1">
+                <Moon className="size-3.5 shrink-0 text-bia" aria-hidden />
+                {formatMetric("sleep_min", health.sleep)} di sonno
+              </span>
+            )}
           </li>
         )}
         {w.current.sessions === 0 && w.elapsed <= 2 && !periodCtx.pauseStreaks && (
           <li className="text-muted-foreground">Nuova settimana: il primo allenamento è quello che conta di più.</li>
         )}
         {periodCtx.bannerText && (
-          <li className="rounded-lg bg-bia/10 px-2.5 py-1.5 text-bia">🛡️ {periodCtx.bannerText}</li>
+          <li className="flex items-center gap-1.5 rounded-lg bg-bia/10 px-2.5 py-1.5 text-bia">
+            <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
+            <span>{periodCtx.bannerText}</span>
+          </li>
         )}
       </ul>
     </GlassCard>

@@ -177,7 +177,7 @@ function buildBody(report: BiometricReport | null, profile: Profile | null): Doc
   const biaIdx = report.chronological.findIndex((c) => c.id === latestBia.id)
   const prevBia =
     biaIdx > 0
-      ? ([...report.chronological.slice(0, biaIdx)].reverse().find((c) => isNum(c.fat_mass_pct) || isNum(c.ffm_kg)) ?? null)
+      ? (report.chronological.slice(0, biaIdx).findLast((c) => isNum(c.fat_mass_pct) || isNum(c.ffm_kg)) ?? null)
       : null
   const latestIdx = report.chronological.findIndex((c) => c.id === latest.id)
   const previous = latestIdx > 0 ? report.chronological[latestIdx - 1] : null

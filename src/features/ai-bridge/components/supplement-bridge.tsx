@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, LoaderCircle, Upload } from "lucide-react"
+import { CheckCircle2, LoaderCircle, TriangleAlert, Upload } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -158,7 +158,12 @@ export function SupplementBridge() {
                         <span>
                           {i.def?.name ?? i.name}
                           {!i.def && <span className="ml-1 text-muted-foreground">(non in catalogo)</span>}
-                          {i.warn && <span className="block text-warn">⚠ {i.warn}</span>}
+                          {i.warn && (
+                            <span className="mt-0.5 flex items-start gap-1 text-warn">
+                              <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
+                              <span>{i.warn}</span>
+                            </span>
+                          )}
                         </span>
                         <span className="whitespace-nowrap tabular text-muted-foreground">
                           {isNum(i.amount) ? `${formatNumber(i.amount, i.amount % 1 ? 2 : 0)} ${i.unit ?? ""}` : "—"}

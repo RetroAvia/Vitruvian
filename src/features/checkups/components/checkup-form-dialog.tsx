@@ -78,7 +78,7 @@ function CheckupForm({ checkup, checkups, sites, protocols, heightCm, onDone, on
 
   const defaultValues = useMemo(() => {
     // ultimo strumento BIA usato (le visite con solo peso non hanno strumento)
-    const lastProtocol = [...checkups].reverse().find((c) => c.protocol_id)?.protocol_id
+    const lastProtocol = checkups.findLast((c) => c.protocol_id)?.protocol_id
     return checkupToFormInput(checkup, { protocolId: lastProtocol ?? protocols[0]?.id ?? null })
   }, [checkup, checkups, protocols])
 

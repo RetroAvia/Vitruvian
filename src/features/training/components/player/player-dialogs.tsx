@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDown, ArrowUp, BatteryCharging, Check, CheckCircle2, ChevronDown, CloudOff, Copy, HeartPulse, Pause, Pencil, ShieldCheck, Trash2, Trophy } from "lucide-react"
+import { ArrowDown, ArrowUp, BatteryCharging, Check, CheckCircle2, ChevronDown, CloudOff, Copy, Flag, HeartPulse, Pause, Pencil, ShieldCheck, Trash2, Trophy } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -231,8 +231,9 @@ export function ConfirmSheet({
       >
         {kind === "finish" ? (
           <>
-            <h2 id="confirm-sheet-title" className="text-lg font-semibold">
-              🏁 Concludere l&apos;allenamento?
+            <h2 id="confirm-sheet-title" className="flex items-center gap-2 text-lg font-semibold">
+              <Flag className="size-5 shrink-0 text-neon" aria-hidden />
+              <span>Concludere l&apos;allenamento?</span>
             </h2>
             <p className="text-sm text-muted-foreground">
               Hai completato <strong className="text-foreground">{done}</strong> serie su {total}.

@@ -39,8 +39,6 @@ export async function pushToOsBridge(
   const bodyText = JSON.stringify({ event: eventType, payload, owner_user_id: process.env.OS_TARGET_USER_ID?.trim() || undefined })
   const signature = signBridgePayload(bodyText, timestamp, secret)
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 5000)
   try {
     const res = await fetch(bridgeUrl, {
       method: "POST",
@@ -51,12 +49,10 @@ export async function pushToOsBridge(
         ...(process.env.OS_BRIDGE_APIKEY?.trim() ? { apikey: process.env.OS_BRIDGE_APIKEY.trim() } : {}),
       },
       body: bodyText,
-      signal: controller.signal,
+      signal: AbortSignal.timeout(5000),
     })
     return { sent: res.ok, status: res.status }
   } catch (err) {
     return { sent: false, reason: err instanceof Error ? err.message : "network_error" }
-  } finally {
-    clearTimeout(timer)
   }
 }

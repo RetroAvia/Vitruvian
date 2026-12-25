@@ -31,7 +31,7 @@ export function summarizeCheckupsHeader(checkups: Checkup[], today = todayISO())
   }
 
   // Ordina in sicurezza per data crescente in caso un chiamante passi un array non ordinato
-  const ordered = [...checkups].sort((a, b) => a.checkup_date.localeCompare(b.checkup_date))
+  const ordered = checkups.toSorted((a, b) => a.checkup_date.localeCompare(b.checkup_date))
   const latest = ordered[ordered.length - 1] ?? null
 
   // Peso più recente e confronto con la visita precedente con peso

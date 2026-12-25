@@ -116,7 +116,7 @@ export function AnalyteDialog({ series, onOpenChange }: { series: AnalyteSeries 
               </tr>
             </thead>
             <tbody>
-              {[...series.points].reverse().map((p, i, arr) => {
+              {series.points.toReversed().map((p, i, arr) => {
                 const prev = arr[i + 1]
                 const d = isNum(p.value) && prev && isNum(prev.value) ? p.value - prev.value : null
                 return (

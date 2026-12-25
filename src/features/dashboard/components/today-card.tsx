@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, Brain, CalendarCheck, Dumbbell, FlaskConical, HeartPulse, Lightbulb, Pill, Salad, ScanLine, Sparkles } from "lucide-react"
+import { ArrowRight, Brain, CalendarCheck, CheckCircle2, Dumbbell, FlaskConical, HeartPulse, Lightbulb, Pill, Salad, ScanLine, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo } from "react"
 import { toast } from "sonner"
@@ -219,6 +219,9 @@ export function TodayCard() {
   }
 
   const top = visible.filter((a) => !a.positive).slice(0, 3)
+  const trackable = agenda.filter((it) => it.progress !== undefined)
+  const completedCount = trackable.filter((it) => (it.progress ?? 0) >= 1).length
+  const allDone = trackable.length > 0 && completedCount === trackable.length
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
@@ -257,16 +260,30 @@ export function TodayCard() {
       </GlassCard>
 
       <GlassCard className="p-4 sm:p-5">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <CalendarCheck className="size-4 text-neon" />
-          Agenda di oggi
-        </h3>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <CalendarCheck className="size-4 text-neon" />
+            Agenda di oggi
+          </h3>
+          {trackable.length > 0 && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular ring-1 ring-inset",
+                allDone ? "bg-gain/12 text-gain ring-gain/30" : "bg-muted/60 text-muted-foreground ring-border",
+              )}
+            >
+              {allDone && <CheckCircle2 className="size-3" aria-hidden />}
+              {allDone ? "Tutto fatto" : `${completedCount}/${trackable.length}`}
+            </span>
+          )}
+        </div>
         {agenda.length === 0 ? (
           <p className="surface-inset rounded-xl p-4 text-sm text-muted-foreground">Niente in programma.</p>
         ) : (
           <ul className="stagger space-y-2">
             {agenda.map((it) => {
               const Icon = it.icon
+              const isDone = it.progress !== undefined && it.progress >= 1
               return (
                 <li key={it.id}>
                   <Link
@@ -277,7 +294,10 @@ export function TodayCard() {
                       <Icon className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{it.title}</span>
+                      <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <span className="truncate">{it.title}</span>
+                        {isDone && <CheckCircle2 className="size-3.5 shrink-0 text-gain" aria-hidden />}
+                      </span>
                       <span className="block truncate text-xs text-muted-foreground">{it.detail}</span>
                       {it.progress !== undefined && (
                         <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-muted">

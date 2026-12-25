@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Minus, PencilLine, Target } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, Minus, PencilLine, Target } from "lucide-react"
 import Link from "next/link"
 
 import { GlassCard } from "@/components/shared/glass-card"
@@ -91,7 +91,7 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
     const list = seg?.checkups.filter((c) => isNum(c.fat_mass_pct)) ?? []
     return list.length > 1 ? list[list.length - 2] : null
   })()
-  const prevWeight = [...report.chronological].reverse().find((c) => c.id !== latest.id && isNum(c.weight_kg) && c.checkup_date < latest.checkup_date)
+  const prevWeight = report.chronological.findLast((c) => c.id !== latest.id && isNum(c.weight_kg) && c.checkup_date < latest.checkup_date)
   const goals = computeGoals(profile, report.chronological)
 
   return (
@@ -202,11 +202,16 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
                       />
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      {g.achieved
-                        ? "Obiettivo raggiunto ✓"
-                        : g.remaining !== null
-                          ? `Mancano ${formatSigned(g.remaining, g.digits)} ${g.unit} · ${formatNumber((g.progress ?? 0) * 100, 0)}% del percorso`
-                          : "In attesa di una misura"}
+                      {g.achieved ? (
+                        <span className="inline-flex items-center gap-1 text-gain">
+                          <CheckCircle2 className="size-3" aria-hidden />
+                          Obiettivo raggiunto
+                        </span>
+                      ) : g.remaining !== null ? (
+                        `Mancano ${formatSigned(g.remaining, g.digits)} ${g.unit} · ${formatNumber((g.progress ?? 0) * 100, 0)}% del percorso`
+                      ) : (
+                        "In attesa di una misura"
+                      )}
                     </p>
                   </li>
                 ))}

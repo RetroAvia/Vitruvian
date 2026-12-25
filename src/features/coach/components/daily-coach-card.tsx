@@ -46,13 +46,13 @@ export function DailyCoachCard({ className }: { className?: string }) {
 
   const today = todayISO()
   const from7 = useMemo(() => shiftISO(today, -6), [today])
-  const from14 = useMemo(() => shiftISO(today, -13), [today])
+  const from30 = useMemo(() => shiftISO(today, -30), [today])
 
   const training = useTraining()
   const plansQ = useDietPlans()
   const activeDiet = (plansQ.data ?? []).find((p) => p.is_active) ?? null
   const dietTreeQ = usePlanTree(activeDiet?.id ?? null)
-  const mealLogsQ = useMealLogs(from14)
+  const mealLogsQ = useMealLogs(from30)
   const periodsQ = useCalendarPeriods()
   const mentalQ = useMentalDailyLogs(14)
   const thoughtsQ = useThoughtJournal(40)

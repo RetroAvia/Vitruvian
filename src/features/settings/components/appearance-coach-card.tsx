@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Compass, Flame, Gauge, Moon, Palette, Sun } from "lucide-react"
+import { Check, Compass, Flame, Gauge, Monitor, Moon, Palette, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { COACH_TONES, PALETTES, useUiStore } from "@/stores/ui-store"
 
 export function AppearanceCoachCard() {
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const palette = useUiStore((s) => s.palette)
   const setPalette = useUiStore((s) => s.setPalette)
   const experienceMode = useUiStore((s) => s.experienceMode)
@@ -22,7 +22,7 @@ export function AppearanceCoachCard() {
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
-  const isDark = !mounted || resolvedTheme === "dark"
+  const activeTheme = !mounted ? "dark" : (theme ?? "dark")
 
   return (
     <GlassCard accent="neon" className="space-y-5 p-4 sm:p-6">
@@ -36,38 +36,36 @@ export function AppearanceCoachCard() {
         </div>
       </div>
 
-      {/* Chiaro / Scuro */}
+      {/* Chiaro / Scuro / Auto */}
       <div className="space-y-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Luminosità</p>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            aria-pressed={!isDark}
-            onClick={() => {
-              setTheme("light")
-              playSound("tap")
-            }}
-            className={cn(
-              "flex h-10 items-center justify-center gap-2 rounded-xl border text-xs font-medium transition-all",
-              !isDark ? "border-neon/50 bg-neon/12 text-foreground" : "border-border/70 text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Sun className="size-4" /> Tema Chiaro
-          </button>
-          <button
-            type="button"
-            aria-pressed={isDark}
-            onClick={() => {
-              setTheme("dark")
-              playSound("tap")
-            }}
-            className={cn(
-              "flex h-10 items-center justify-center gap-2 rounded-xl border text-xs font-medium transition-all",
-              isDark ? "border-neon/50 bg-neon/12 text-foreground" : "border-border/70 text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Moon className="size-4" /> Tema Scuro
-          </button>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Luminosità">
+          {(
+            [
+              { id: "light", label: "Chiaro", Icon: Sun },
+              { id: "dark", label: "Scuro", Icon: Moon },
+              { id: "system", label: "Automatico", Icon: Monitor },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = activeTheme === id
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTheme(id)
+                  playSound("tap")
+                }}
+                className={cn(
+                  "flex h-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-medium transition-all",
+                  active ? "border-neon/50 bg-neon/12 text-foreground" : "border-border/70 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4" /> {label}
+              </button>
+            )
+          })}
         </div>
       </div>
 

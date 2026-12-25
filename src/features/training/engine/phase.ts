@@ -307,7 +307,7 @@ export function exerciseHistoryInPlan(
 
   const recentById = new Map(recent.filter(valid).map((w) => [w.id, w]))
   const samples: ExerciseSessionSample[] = []
-  const orderedSummaries = [...summaries.filter(valid)].sort((a, b) => b.workout_date.localeCompare(a.workout_date))
+  const orderedSummaries = summaries.filter(valid).toSorted((a, b) => b.workout_date.localeCompare(a.workout_date))
 
   for (const w of orderedSummaries) {
     const full = recentById.get(w.id)

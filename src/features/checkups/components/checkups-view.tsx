@@ -62,7 +62,7 @@ export function CheckupsView() {
   const protocols = useMemo(() => protocolsQ.data ?? [], [protocolsQ.data])
 
   const years = useMemo(
-    () => [...new Set(checkups.map((c) => c.checkup_date.slice(0, 4)))].sort().reverse(),
+    () => [...new Set(checkups.map((c) => c.checkup_date.slice(0, 4)))].toSorted((a, b) => b.localeCompare(a)),
     [checkups],
   )
 

@@ -43,7 +43,7 @@ export function VisitCompareDialog({
   sites: MeasurementSite[]
 }) {
   const chrono = useMemo(
-    () => [...checkups].sort((a, b) => a.checkup_date.localeCompare(b.checkup_date)),
+    () => checkups.toSorted((a, b) => a.checkup_date.localeCompare(b.checkup_date)),
     [checkups],
   )
 

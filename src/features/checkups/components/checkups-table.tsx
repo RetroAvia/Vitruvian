@@ -57,7 +57,7 @@ export function CheckupsTable({ rows, allChronological, columns, showDeltas, onE
   const byDate = !sortedCol
   const sorted = useMemo(() => {
     const factor = sort.dir === "asc" ? 1 : -1
-    return [...rows].sort((a, b) => {
+    return rows.toSorted((a, b) => {
       if (!sortedCol) return a.checkup_date.localeCompare(b.checkup_date) * factor
       const va = sortedCol.get(a)
       const vb = sortedCol.get(b)

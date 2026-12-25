@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, LoaderCircle, Upload } from "lucide-react"
+import { CheckCircle2, LoaderCircle, TriangleAlert, Upload } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -174,8 +174,9 @@ export function LabBridge() {
                             <p className="font-medium">{x.name}</p>
                             {x.isNew && <p className="text-[11px] text-bia">Nuovo esame ({x.code}): verrà aggiunto al catalogo</p>}
                             {x.warnings.map((w) => (
-                              <p key={w} className="text-[11px] text-warn">
-                                ⚠ {w}
+                              <p key={w} className="flex items-start gap-1 text-[11px] text-warn">
+                                <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
+                                <span>{w}</span>
                               </p>
                             ))}
                           </td>

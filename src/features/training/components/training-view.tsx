@@ -145,6 +145,7 @@ export function TrainingView() {
         return (
           <button
             key={t.id}
+            id={`training-tab-${t.id}`}
             type="button"
             role="tab"
             aria-selected={active}
@@ -199,7 +200,7 @@ export function TrainingView() {
       {tabs}
 
       {tab === "today" && (
-        <div className="animate-page-in space-y-6">
+        <div role="tabpanel" aria-labelledby="training-tab-today" className="animate-page-in space-y-6">
           <DeloadCard assessment={report.deload} periods={periods} />
           {!report.hasData ? (
             <EmptyState
@@ -227,7 +228,7 @@ export function TrainingView() {
       )}
 
       {tab === "plans" && (
-        <div className="animate-page-in space-y-6">
+        <div role="tabpanel" aria-labelledby="training-tab-plans" className="animate-page-in space-y-6">
           <div className="flex flex-wrap gap-2">
             <Button className="rounded-xl" onClick={() => setEditor({ open: true, initial: emptyPlan() })}>
               <Plus className="size-4" /> Nuova scheda
@@ -285,21 +286,21 @@ export function TrainingView() {
       )}
 
       {tab === "exercises" && (
-        <div className="animate-page-in space-y-6">
+        <div role="tabpanel" aria-labelledby="training-tab-exercises" className="animate-page-in space-y-6">
           <ExerciseLibrary progress={report.progress} workouts={workouts} />
           <TrainingTools />
         </div>
       )}
 
       {tab === "history" && (
-        <div className="animate-page-in space-y-6">
+        <div role="tabpanel" aria-labelledby="training-tab-history" className="animate-page-in space-y-6">
           <ActivityHeatmap workouts={workouts} />
           <HistoryCard workouts={workouts} deloadPeriods={periods} onEdit={edit} />
         </div>
       )}
 
       {tab === "analysis" && (
-        <div className="animate-page-in space-y-8">
+        <div role="tabpanel" aria-labelledby="training-tab-analysis" className="animate-page-in space-y-8">
           <DeloadCard assessment={report.deload} periods={periods} compact />
           <section>
             <SectionHeader title="Su cosa concentrarti" description="Incrocia circonferenze, proporzioni e volume per muscolo" />

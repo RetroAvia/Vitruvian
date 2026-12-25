@@ -196,7 +196,7 @@ export const useUiStore = create<UiState>()(
           const cur = s.availablePlates?.length ? s.availablePlates : [25, 20, 15, 10, 5, 2.5, 1.25]
           const exists = cur.includes(kg)
           const next = exists ? cur.filter((x) => x !== kg) : [...cur, kg]
-          return { availablePlates: next.length ? next.sort((a, b) => b - a) : cur }
+          return { availablePlates: next.length ? next.toSorted((a, b) => b - a) : cur }
         }),
       dismissAdvice: (id, date) => set((s) => ({ dismissedAdvice: { ...s.dismissedAdvice, [id]: date } })),
       restoreAdvice: (userId) =>

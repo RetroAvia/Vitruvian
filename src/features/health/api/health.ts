@@ -11,12 +11,15 @@ import type { HealthDay } from "../engine/health"
 /** Tabella non ancora creata → nessun dato invece di un errore. */
 const missingTable = (code?: string) => code === "42P01" || code === "PGRST205"
 
-export function useHealthDays(days = 90) {
+const CANONICAL_HEALTH_DAYS = 90
+
+export function useHealthDays(days = CANONICAL_HEALTH_DAYS) {
+  const fetchDays = Math.max(days, CANONICAL_HEALTH_DAYS)
   return useQuery({
-    queryKey: queryKeys.health.days(days),
+    queryKey: queryKeys.health.days(fetchDays),
     staleTime: 10 * 60_000,
     queryFn: async (): Promise<HealthDay[]> => {
-      const from = shiftISO(todayISO(), -days)
+      const from = shiftISO(todayISO(), -fetchDays)
       const { data, error } = await createClient()
         .from("health_daily")
         .select("day, steps, active_kcal, resting_hr, hrv_ms, sleep_min, weight_kg")
@@ -35,6 +38,11 @@ export function useHealthDays(days = 90) {
         sleep_min: r.sleep_min === null ? null : Number(r.sleep_min),
         weight_kg: r.weight_kg === null ? null : Number(r.weight_kg),
       }))
+    },
+    select: (rows) => {
+      if (days >= fetchDays) return rows
+      const cutoff = shiftISO(todayISO(), -days)
+      return rows.filter((r) => r.day >= cutoff)
     },
   })
 }

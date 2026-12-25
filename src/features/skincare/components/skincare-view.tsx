@@ -346,7 +346,7 @@ export function SkincareView() {
                   key={d.date}
                   type="button"
                   onClick={() => setSelectedDate(d.date)}
-                  title={`${formatDate(d.date, "short")}: AM ${d.am ? "✓" : "—"} · PM ${d.pm ? "✓" : "—"}`}
+                  title={`${formatDate(d.date, "short")}: AM ${d.am ? "OK" : "—"} · PM ${d.pm ? "OK" : "—"}`}
                   className={cn(
                     "flex h-full flex-1 flex-col justify-end rounded-sm bg-muted/50 transition-all",
                     d.date === selectedDate && "ring-1 ring-neon",

@@ -9,6 +9,7 @@ import {
   FlaskConical,
   Flower2,
   HeartPulse,
+  Monitor,
   Moon,
   Palette,
   Pill,
@@ -75,6 +76,14 @@ export function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault()
         setOpen((o) => !o)
+        return
+      }
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return
+        e.preventDefault()
+        setOpen(true)
       }
     }
     const onOpen = () => setOpen(true)
@@ -103,6 +112,7 @@ export function CommandPalette() {
       { id: "imp-diet", label: "Importa dieta", group: "Azioni", icon: Salad, keywords: "ai piano alimentare nutrizionista", run: go("/bridge?tab=diet") },
       { id: "backup", label: "Scarica backup completo", group: "Azioni", icon: FileDown, keywords: "esporta salva json sicurezza", run: go("/settings#backup") },
       { id: "theme", label: resolvedTheme === "dark" ? "Tema chiaro" : "Tema scuro", group: "Preferenze", icon: resolvedTheme === "dark" ? Sun : Moon, keywords: "tema dark light", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
+      { id: "theme-system", label: "Tema automatico (Sistema)", hint: "Segue giorno e notte del dispositivo", group: "Preferenze", icon: Monitor, keywords: "tema auto sistema system", run: () => setTheme("system") },
       {
         id: "experience-mode",
         label: experienceMode === "guided" ? "Passa a modalità Esperta" : "Passa a modalità Guidata",
@@ -267,6 +277,7 @@ export function CommandPalette() {
             <span className="flex items-center gap-3">
               <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">↑↓</kbd> naviga</span>
               <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">↵</kbd> apri</span>
+              <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">/</kbd> apri rapido</span>
               <span><kbd className="rounded border border-border/70 bg-background/50 px-1 py-0.5 font-mono text-[10px]">Esc</kbd> chiudi</span>
             </span>
             <span className="font-mono text-[10px] opacity-75">{results.length} comandi</span>

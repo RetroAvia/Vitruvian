@@ -18,7 +18,7 @@ const TONE = {
 
 /** Storico leggibile degli intervalli tra visite (più recenti in alto). */
 export function RecompositionHistory({ intervals }: { intervals: RecompResult[] }) {
-  const recent = [...intervals].reverse().slice(0, 6)
+  const recent = intervals.toReversed().slice(0, 6)
   return (
     <GlassCard className="flex flex-col p-5">
       <div className="flex items-start justify-between gap-3">

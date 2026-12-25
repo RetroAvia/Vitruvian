@@ -26,7 +26,7 @@ export interface MealStructure {
 export function mealStructure(meal: MealWithItems): MealStructure {
   const fixed: MealItem[] = []
   const groups = new Map<number, MealItem[]>()
-  for (const it of [...meal.items].sort((a, b) => a.sort_order - b.sort_order)) {
+  for (const it of meal.items.toSorted((a, b) => a.sort_order - b.sort_order)) {
     if (it.alternative_group === null) fixed.push(it)
     else groups.set(it.alternative_group, [...(groups.get(it.alternative_group) ?? []), it])
   }
