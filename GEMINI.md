@@ -6,7 +6,7 @@
 - **Frontend**: Next.js 16 (App Router, `src/proxy.ts`), React 19.2, TypeScript strict, Tailwind CSS v4, Radix UI / shadcn, Recharts v3, Lucide SVG.
 - **State & Data**: TanStack Query v5 (`localStorage` persistence scoped per `userId`), Zustand (`vitruvian-ui` palette/mode/coach preferences), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
 - **Deploy**: GitHub `RetroAvia/Vitruvian` → Vercel (`prj_vt64DgWW0H1O5JfulzByPwsViTaO`, regione `fra1`). Push su `main` con `git -c http.sslBackend=openssl push origin main`.
-- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v9` corrente), `<meta name="theme-color">` sincronizzato live da `ThemeColorSync`.
+- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v10` corrente), `<meta name="theme-color">` sincronizzato live da `ThemeColorSync`.
 
 ## Architettura Query & Prestazioni
 - **Canonical Query Keys (Zero Duplicate Fetch & Zero Truncation)**:
@@ -19,7 +19,7 @@
 
 ## Design System & Invarianti UX/Sicurezza
 - **Zero Raw UI Emojis in JSX**: `<Emoji e={...} />` risolve icone vettoriali Lucide tramite `src/components/shared/emoji-map.ts`; usare solo icone SVG in tutto il markup `src/**/*.tsx`.
-- **Temi & Accessibilità**: 5 palette (`equilibrio`, `obsidian_gold`, `botanical`, `nordic_coral`, `cyber_cyan`), supporto `light` / `dark` / `system` con `ThemeColorSync`, indicatori tab geometrici WCAG 1.4.1 (`::after` + `forced-colors: Highlight`) e scorciatoie `Ctrl/⌘ + K` e `/`.
+- **Temi & Accessibilità**: Design system **Apple Spatial Glass** adattivo (Chiaro/Scuro/Auto, stile Room-OS: vetro smerigliato, bordo speculare 1px, sfondo radiale silenzioso, navigazione a 2 livelli con sezioni collassabili + dock mobile `Esplora` e Quick Actions 1-tap su `/dashboard`), 5 palette (`equilibrio`, `obsidian_gold`, `botanical`, `nordic_coral`, `cyber_cyan`), `ThemeColorSync`, indicatori tab geometrici WCAG 1.4.1 (`::after` + `forced-colors: Highlight`) e scorciatoie `Ctrl/⌘ + K` e `/`.
 - **Sicurezza (non negoziabile)**: Mantenere gate `proxy.ts` + `AppLayout` (`aal2` MFA), CSP in produzione (`next.config.ts`), `clearLocalData()` al logout, rate-limit API e HMAC bridge. Non toccare `README.md`.
 
 ## Verifica Pre-Rilascio

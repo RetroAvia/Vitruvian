@@ -173,8 +173,18 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   { label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
 ]
 
-/** Barra inferiore su smartphone: 4 voci + "Altro" (foglio con tutte le sezioni). */
-export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.mind, NAV.training, NAV.nutrition]
+/** Navigazione a 2 livelli: i 6 pilastri quotidiani sempre in primo piano. */
+export const PRIMARY_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.mind, NAV.body, NAV.checkin]
+
+/** Sezioni secondarie raggruppate (collassabili nella sidebar in modalità Guidata). */
+export const SECONDARY_NAV_GROUPS: Array<{ id: string; label: string; items: NavItem[] }> = [
+  { id: "corpo", label: "Corpo & Storico", items: [NAV.checkups, NAV.trends, NAV.photos, NAV.timeline] },
+  { id: "salute", label: "Salute & Cura", items: [NAV.labs, NAV.reports, NAV.supplements, NAV.skincare] },
+  { id: "ai", label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
+]
+
+/** Barra inferiore su smartphone: 4 pilastri + "Esplora" (foglio con tutte le sezioni). */
+export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.mind]
 
 export const SETTINGS_ITEM = NAV.settings
 export const ALL_NAV_ITEMS: NavItem[] = Object.values(NAV)

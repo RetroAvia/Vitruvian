@@ -400,7 +400,7 @@ export function NutritionView() {
 
         {/* Giorni del piano */}
         {tree.days.length > 1 && (
-          <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0" role="group" aria-label="Giorno del piano">
+          <div className="no-scrollbar -mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0" role="group" aria-label="Giorno del piano">
             {tree.days.map((d) => (
               <button
                 key={d.id}
@@ -408,8 +408,10 @@ export function NutritionView() {
                 aria-pressed={day.id === d.id}
                 onClick={() => setDayChoice(d.id)}
                 className={cn(
-                  "h-9 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors outline-none active:scale-95 focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3",
-                  day.id === d.id ? "border-neon/40 bg-neon/10 text-neon" : "text-muted-foreground hover:text-foreground",
+                  "h-9 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors outline-none active:scale-95 focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3.5",
+                  day.id === d.id
+                    ? "border-primary/35 bg-primary/12 text-primary"
+                    : "surface-inset text-muted-foreground hover:text-foreground",
                 )}
               >
                 {dayShortLabel(d)}

@@ -418,7 +418,7 @@ export function MindView() {
       <div
         role="tablist"
         aria-label="Sezioni Benessere Mentale"
-        className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl border border-border/70 bg-card/55 p-1.5 backdrop-blur-md"
+        className="spatial-segmented no-scrollbar flex gap-1 overflow-x-auto rounded-2xl p-1"
       >
         {tabs.map((t) => {
           const Icon = t.icon
@@ -434,11 +434,11 @@ export function MindView() {
               className={cn(
                 "flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-all active:scale-[0.98] sm:h-9",
                 active
-                  ? "bg-neon/15 text-foreground ring-1 ring-inset ring-neon/35 shadow-[0_0_18px_-10px_var(--neon)]"
-                  : "text-muted-foreground hover:bg-accent/55 hover:text-foreground",
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className={cn("size-3.5 shrink-0", active ? "text-neon" : "text-muted-foreground")} />
+              <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
               <span className="whitespace-nowrap">{t.label}</span>
               {t.badge && (
                 <span

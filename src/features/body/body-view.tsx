@@ -116,7 +116,7 @@ export function BodyView() {
       {header}
       <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)_280px]">
         {/* Colonna sinistra: composizione */}
-        <GlassCard className="order-2 p-4 lg:order-1">
+        <GlassCard className="order-2 min-w-0 p-4 sm:p-5 lg:order-1">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Composizione</h2>
             <span className="text-[11px] text-muted-foreground">{formatDate(input.bio.latest.checkup_date, "medium")}</span>
@@ -145,7 +145,7 @@ export function BodyView() {
         </GlassCard>
 
         {/* Centro: corpo */}
-        <GlassCard raised className="order-1 flex flex-col p-3.5 sm:p-4 lg:order-2">
+        <GlassCard raised className="order-1 flex min-w-0 flex-col p-4 sm:p-5 lg:order-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented<BodyMapMode> label="Cosa mostrare" value={mode} onChange={(m) => { setMode(m); setSelected(null) }} options={MODES} />
             <Button variant="outline" size="sm" className="h-8 rounded-lg" onClick={() => setView((v) => (v === "front" ? "back" : "front"))}>

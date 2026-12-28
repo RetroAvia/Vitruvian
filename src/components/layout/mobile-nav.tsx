@@ -28,28 +28,26 @@ export function MobileNav() {
   const inMore = !MOBILE_NAV.some((i) => isActivePath(pathname, i.href))
 
   const tab =
-    "relative flex h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10.5px] font-medium outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
+    "relative flex h-[56px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10.5px] font-medium outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
   const pill =
-    "absolute inset-x-1.5 inset-y-1 rounded-xl bg-neon/12 ring-1 ring-inset ring-neon/28 shadow-[0_0_16px_-6px_var(--neon)] transition-all duration-300 ease-out"
+    "absolute inset-x-1.5 inset-y-1 rounded-[14px] bg-foreground/[0.08] ring-1 ring-inset ring-foreground/[0.08] transition-all duration-200 ease-out dark:bg-white/[0.11] dark:ring-white/[0.12]"
 
   return (
     <>
       <nav
         aria-label="Navigazione principale"
-        className="glass-strong no-print fixed inset-x-2.5 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-[22px] border shadow-[var(--shadow-raised)] lg:hidden"
+        className="spatial-pill no-print fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-[24px] lg:hidden"
       >
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px card-hairline opacity-65" />
         <ul className="grid grid-cols-5 p-1">
           {MOBILE_NAV.map((item) => {
             const active = isActivePath(pathname, item.href)
             const Icon = item.icon
             return (
               <li key={item.href} className="min-w-0">
-                <Link href={item.href} aria-current={active ? "page" : undefined} className={cn(tab, active ? "text-neon" : "text-muted-foreground")}>
-                  <span aria-hidden className={cn(pill, active ? "scale-100 opacity-100" : "scale-90 opacity-0")} />
-                  <Icon className={cn("relative size-[19px] transition-transform duration-200", active && "-translate-y-0.5")} strokeWidth={active ? 2.25 : 1.8} />
+                <Link href={item.href} aria-current={active ? "page" : undefined} className={cn(tab, active ? "text-primary" : "text-muted-foreground")}>
+                  <span aria-hidden className={cn(pill, active ? "scale-100 opacity-100" : "scale-95 opacity-0")} />
+                  <Icon className="relative size-[19px]" strokeWidth={active ? 2.2 : 1.75} />
                   <span className="relative max-w-full truncate">{item.short}</span>
-                  {active && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-neon shadow-[0_0_8px_var(--neon)]" />}
                 </Link>
               </li>
             )
@@ -62,12 +60,11 @@ export function MobileNav() {
                 playSound("tap")
               }}
               aria-haspopup="dialog"
-              className={cn(tab, "w-full", inMore ? "text-neon" : "text-muted-foreground")}
+              className={cn(tab, "w-full", inMore ? "text-primary" : "text-muted-foreground")}
             >
-              <span aria-hidden className={cn(pill, inMore ? "scale-100 opacity-100" : "scale-90 opacity-0")} />
-              <LayoutGrid className={cn("relative size-[19px] transition-transform duration-200", inMore && "-translate-y-0.5")} strokeWidth={inMore ? 2.25 : 1.8} />
-              <span className="relative max-w-full truncate">Altro</span>
-              {inMore && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-neon shadow-[0_0_8px_var(--neon)]" />}
+              <span aria-hidden className={cn(pill, inMore ? "scale-100 opacity-100" : "scale-95 opacity-0")} />
+              <LayoutGrid className="relative size-[19px]" strokeWidth={inMore ? 2.2 : 1.75} />
+              <span className="relative max-w-full truncate">Esplora</span>
             </button>
           </li>
         </ul>
@@ -75,14 +72,14 @@ export function MobileNav() {
 
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 lg:hidden" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 lg:hidden" />
           <DialogPrimitive.Content
-            className="animate-sheet-up glass-strong fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-2xl outline-none lg:hidden"
+            className="animate-sheet-up glass-strong fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-t px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-2xl outline-none lg:hidden"
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
             <div className="mb-3 flex items-center justify-between">
-              <DialogPrimitive.Title className="text-base font-semibold">Tutte le sezioni</DialogPrimitive.Title>
-              <DialogPrimitive.Close className="grid size-8 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+              <DialogPrimitive.Title className="font-display text-lg font-semibold tracking-tight">Esplora</DialogPrimitive.Title>
+              <DialogPrimitive.Close className="grid size-8 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
                 <X className="size-4" />
                 <span className="sr-only">Chiudi</span>
               </DialogPrimitive.Close>
@@ -99,7 +96,7 @@ export function MobileNav() {
                 }}
                 className="surface-inset flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium text-foreground/90 transition-transform active:scale-95"
               >
-                <Search className="size-3.5 text-neon" />
+                <Search className="size-3.5 text-primary" />
                 Cerca
               </button>
               <button
@@ -113,7 +110,7 @@ export function MobileNav() {
                 className="surface-inset flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium text-foreground/90 transition-transform active:scale-95"
               >
                 {theme === "system" ? (
-                  <Monitor className="size-3.5 text-neon" />
+                  <Monitor className="size-3.5 text-primary" />
                 ) : theme === "light" ? (
                   <Sun className="size-3.5 text-warn" />
                 ) : (
@@ -136,8 +133,8 @@ export function MobileNav() {
             </div>
 
             {/* Livello interfaccia + Palette colori */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/70 bg-background/40 p-2.5">
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-0.5 text-[11px]" role="group" aria-label="Livello interfaccia">
+            <div className="surface-inset mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5">
+              <div className="spatial-segmented grid grid-cols-2 gap-1 rounded-xl p-0.5 text-[11px]" role="group" aria-label="Livello interfaccia">
                 <button
                   type="button"
                   onClick={() => {
@@ -145,8 +142,8 @@ export function MobileNav() {
                     playSound("tap")
                   }}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 font-medium transition-colors",
-                    experienceMode === "guided" ? "bg-gain/18 text-gain" : "text-muted-foreground",
+                    "rounded-lg px-2.5 py-1 font-medium transition-all",
+                    experienceMode === "guided" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                   )}
                 >
                   Guidata
@@ -158,8 +155,8 @@ export function MobileNav() {
                     playSound("tap")
                   }}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 font-medium transition-colors",
-                    experienceMode === "pro" ? "bg-neon/18 text-neon" : "text-muted-foreground",
+                    "rounded-lg px-2.5 py-1 font-medium transition-all",
+                    experienceMode === "pro" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                   )}
                 >
                   Esperta
@@ -189,7 +186,7 @@ export function MobileNav() {
             <div className="space-y-4">
               {[...NAV_GROUPS, { label: "Account", items: [SETTINGS_ITEM] }].map((g) => (
                 <div key={g.label}>
-                  <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">{g.label}</p>
+                  <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">{g.label}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {g.items.map((item) => {
                       const active = isActivePath(pathname, item.href)
@@ -202,10 +199,12 @@ export function MobileNav() {
                           aria-current={active ? "page" : undefined}
                           className={cn(
                             "flex min-h-[58px] items-center gap-2.5 rounded-2xl border p-3 outline-none transition-all active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring",
-                            active ? "border-neon/40 bg-neon/10 shadow-[0_0_20px_-10px_var(--neon)]" : "surface-inset hover:border-border",
+                            active
+                              ? "border-primary/30 bg-foreground/[0.06] dark:bg-white/[0.08]"
+                              : "surface-inset hover:border-foreground/15",
                           )}
                         >
-                          <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset", active ? "bg-neon/15 text-neon ring-neon/30" : "bg-muted/60 text-muted-foreground ring-border/70")}>
+                          <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", active ? "bg-primary/15 text-primary" : "bg-muted/60 text-muted-foreground")}>
                             <Icon className="size-4" />
                           </span>
                           <span className="min-w-0">

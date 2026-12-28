@@ -33,26 +33,24 @@ export function Topbar() {
   }, [])
 
   return (
-    <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/70 bg-background/75 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-10">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px card-hairline opacity-45" />
+    <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/60 bg-background/72 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-10">
       <div className="flex h-14 items-center justify-between gap-2 sm:h-16 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <Link href="/dashboard" className="lg:hidden" aria-label="Dashboard">
             <LogoMark className="size-8" />
           </Link>
 
-          <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
-            <span className="font-medium text-foreground/75">Vitruvian</span>
-            <ChevronRight className="size-3.5 opacity-45" />
-            <span className="font-semibold text-foreground">{current?.label ?? "Panoramica"}</span>
+          <div className="hidden items-center gap-2 text-[13px] text-muted-foreground sm:flex">
+            <span className="font-medium text-foreground/65">Vitruvian</span>
+            <ChevronRight className="size-3.5 opacity-40" />
+            <span className="font-semibold tracking-tight text-foreground">{current?.label ?? "Oggi"}</span>
           </div>
 
           <span className="truncate font-display text-[15px] font-semibold tracking-tight sm:hidden">{current?.label ?? "Vitruvian"}</span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-border/65 bg-card/55 px-2.5 py-1 text-[11px] font-medium text-muted-foreground xl:inline-flex">
-            <span aria-hidden className="size-1.5 rounded-full bg-neon/80 shadow-[0_0_6px_var(--neon)]" />
+          <span className="surface-inset hidden items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground xl:inline-flex">
             {today}
           </span>
 
@@ -62,7 +60,7 @@ export function Topbar() {
             size="sm"
             onClick={openCommandPalette}
             aria-label="Cerca nell'app (Ctrl+K)"
-            className="size-9 rounded-xl border-border/70 bg-card/55 px-0 text-muted-foreground hover:bg-accent/70 hover:text-foreground sm:h-9 sm:w-auto sm:px-3"
+            className="size-9 rounded-full border-border/70 bg-card/60 px-0 text-muted-foreground hover:bg-accent/70 hover:text-foreground sm:h-9 sm:w-auto sm:px-3.5"
           >
             <Search className="size-4" />
             <span className="hidden md:inline">Cerca…</span>
@@ -71,7 +69,7 @@ export function Topbar() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" aria-label="Azioni rapide" className="size-9 rounded-xl px-0 shadow-[0_0_20px_-6px_var(--neon)] sm:h-9 sm:w-auto sm:px-3.5">
+              <Button size="sm" aria-label="Azioni rapide" className="size-9 rounded-full px-0 sm:h-9 sm:w-auto sm:px-4">
                 <Plus className="size-4" />
                 <span className="hidden sm:inline">Azioni rapide</span>
               </Button>

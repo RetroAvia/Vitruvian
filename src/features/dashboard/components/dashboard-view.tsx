@@ -30,6 +30,7 @@ import { ExecutionScoreCard } from "./execution-score-card"
 import { HealthStatusCard } from "./health-status-card"
 import { HeroCard } from "./hero-card"
 import { KpiSection } from "./kpi-section"
+import { QuickActionsBar } from "./quick-actions-bar"
 import { RecompositionHistory } from "./recomposition-history"
 import { TodayCard } from "./today-card"
 
@@ -66,11 +67,11 @@ export function DashboardView() {
     <PageHeader
       icon={LayoutDashboard}
       eyebrow={greeting}
-      title="Dashboard"
+      title="Oggi"
       description={
         report?.latest
-          ? `${report.chronological.length} controlli dal ${formatDate(report.chronological[0]?.checkup_date, "medium")} al ${formatDate(report.latest.checkup_date, "medium")}`
-          : "Il punto della situazione sulla tua composizione corporea."
+          ? `${formatDate(todayISO())} · ${report.chronological.length} controlli dal ${formatDate(report.chronological[0]?.checkup_date, "medium")}`
+          : `${formatDate(todayISO())} · Il tuo centro di controllo per corpo, allenamento e mente.`
       }
     />
   )
@@ -121,48 +122,49 @@ export function DashboardView() {
   return (
     <>
       {header}
-      <nav aria-label="Vai rapido alle sezioni" className="no-scrollbar -mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:mb-5 sm:px-0">
+      <QuickActionsBar />
+      <nav aria-label="Vai rapido alle sezioni" className="no-scrollbar -mx-3.5 mb-5 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:mb-6 sm:px-0">
         {jumpLinks.map((j) => (
           <a
             key={j.href}
             href={j.href}
-            className="surface-inset inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-neon/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="spatial-pill inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {j.label}
           </a>
         ))}
       </nav>
-      <div className="space-y-5 sm:space-y-10">
-        <div className="space-y-3 sm:space-y-4">
+      <div className="space-y-6 sm:space-y-9">
+        <div className="space-y-4">
           <CheckinBanner />
           <DeloadDashboardBanner />
           {stale && report && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/30 bg-warn/[0.08] px-4 py-3 text-sm shadow-[var(--shadow-card)]"
+              className="glass flex flex-wrap items-center justify-between gap-3 rounded-[20px] border-warn/30 bg-warn/[0.06] px-4 py-3 text-sm"
             >
               <span className="flex items-center gap-2">
                 <CalendarClock className="size-4 shrink-0 text-warn" />
                 Ultimo controllo {report.daysSinceLatest} giorni fa: i dati potrebbero non riflettere la situazione attuale.
               </span>
-              <Button asChild size="sm" variant="outline" className="rounded-lg">
+              <Button asChild size="sm" variant="outline" className="rounded-full">
                 <Link href="/checkups?new=1">Aggiungi visita</Link>
               </Button>
             </div>
           )}
           {!latest && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neon/25 bg-neon/[0.06] px-4 py-3 text-sm shadow-[var(--shadow-card)]">
-              <span className="flex items-center gap-2">
-                <ScanLine className="size-4 shrink-0 text-neon" />
+            <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3.5 text-sm">
+              <span className="flex items-center gap-2.5">
+                <ScanLine className="size-4 shrink-0 text-primary" />
                 <span>
                   Nessuna visita o BIA ancora registrata: puoi comunque usare allenamenti, dieta, skincare e Coach AI fin da subito.
                 </span>
               </span>
               <div className="flex flex-wrap gap-2">
-                <Button asChild size="sm" className="rounded-lg">
+                <Button asChild size="sm" className="rounded-full">
                   <Link href="/checkups?new=1">Prima visita</Link>
                 </Button>
-                <Button asChild size="sm" variant="outline" className="rounded-lg">
+                <Button asChild size="sm" variant="outline" className="rounded-full">
                   <Link href="/bridge">Importa con AI</Link>
                 </Button>
               </div>
@@ -172,41 +174,56 @@ export function DashboardView() {
             title="Il tuo centro di controllo giornaliero"
             description="Qui vedi subito cosa fare oggi senza perderti tra i grafici. Quando vuoi approfondire, apri le sezioni tecniche con un tocco."
             steps={[
-              "Leggi i consigli del Coach qui sotto",
-              "Avvia l'allenamento o spunta i pasti",
+              "Usa le azioni rapide qui sopra per registrare in 1 tocco",
+              "Controlla le priorità del Coach e la scheda di oggi",
               "Fai un check-in mentale rapido di 15s",
             ]}
           />
           <DailyCoachCard />
-          <div className="grid gap-3.5 lg:grid-cols-2">
-            <QuickWorkoutCard />
-            <MindDashboardCard />
+          <div className="grid items-stretch gap-4 lg:grid-cols-2">
+            <div className="min-w-0 [&>*]:h-full">
+              <QuickWorkoutCard />
+            </div>
+            <div className="min-w-0 [&>*]:h-full">
+              <MindDashboardCard />
+            </div>
           </div>
           {experienceMode === "pro" && latest && report && (
             <GlassCard className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
-              <div className="surface-inset rounded-xl px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">FFMI</p>
-                <p className="mt-0.5 font-display text-lg font-semibold tabular">{formatNumber(report.latestBia?.ffmi ?? latest.ffmi, 2)}</p>
+              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">FFMI</p>
+                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">{formatNumber(report.latestBia?.ffmi ?? latest.ffmi, 2)}</p>
               </div>
-              <div className="surface-inset rounded-xl px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">WHtR (Vita/Alt.)</p>
-                <p className="mt-0.5 font-display text-lg font-semibold tabular">{formatNumber(latest.waist_to_height, 3)}</p>
+              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">WHtR (Vita/Alt.)</p>
+                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">{formatNumber(latest.waist_to_height, 3)}</p>
               </div>
-              <div className="surface-inset rounded-xl px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">TDEE stimato</p>
-                <p className="mt-0.5 font-display text-lg font-semibold tabular">
+              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">TDEE stimato</p>
+                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">
                   {formatNumber(report.energy.tdee, 0)}
                   <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
                 </p>
               </div>
-              <div className="surface-inset rounded-xl px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Sedute 14gg</p>
-                <p className="mt-0.5 font-display text-lg font-semibold tabular">{workouts14d}</p>
+              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Sedute 14gg</p>
+                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">{workouts14d}</p>
               </div>
             </GlassCard>
           )}
           <ExecutionScoreCard hasAnyCheckup={Boolean(latest)} />
-          {latest && report && <HeroCard report={report} profile={profile} user={user} />}
+          {latest && report && (
+            experienceMode === "guided" ? (
+              <AdvancedDisclosure
+                title="Riepilogo composizione corporea"
+                subtitle="Dettaglio ultima visita, obiettivo e metriche BIA principali"
+              >
+                <HeroCard report={report} profile={profile} user={user} />
+              </AdvancedDisclosure>
+            ) : (
+              <HeroCard report={report} profile={profile} user={user} />
+            )
+          )}
         </div>
 
         {latest && report && (
@@ -224,9 +241,13 @@ export function DashboardView() {
             description="Indice di salute, le azioni più utili adesso e cosa c'è in programma oggi."
           />
           <TodayCard />
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <ActivityCard />
-            <WeeklySummaryCard />
+          <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-2">
+            <div className="min-w-0 [&>*]:h-full">
+              <ActivityCard />
+            </div>
+            <div className="min-w-0 [&>*]:h-full">
+              <WeeklySummaryCard />
+            </div>
           </div>
         </section>
 
