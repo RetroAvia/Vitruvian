@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowLeftRight, ClipboardList, Download, Plus, ScanLine, Sparkles, TriangleAlert } from "lucide-react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -21,10 +22,20 @@ import type { Checkup } from "@/types/domain"
 import { useBiaProtocols, useCheckups, useMeasurementSites } from "../api/queries"
 import { buildColumns, COLUMN_GROUP_LABELS, toCsv } from "../lib/columns"
 import { summarizeCheckupsHeader } from "../lib/summary"
-import { CheckupFormDialog } from "./checkup-form-dialog"
 import { CheckupsTable } from "./checkups-table"
-import { DeleteCheckupDialog } from "./delete-checkup-dialog"
-import { VisitCompareDialog } from "./visit-compare-dialog"
+
+const CheckupFormDialog = dynamic(() => import("./checkup-form-dialog").then((m) => m.CheckupFormDialog), {
+  ssr: false,
+  loading: () => null,
+})
+const DeleteCheckupDialog = dynamic(() => import("./delete-checkup-dialog").then((m) => m.DeleteCheckupDialog), {
+  ssr: false,
+  loading: () => null,
+})
+const VisitCompareDialog = dynamic(() => import("./visit-compare-dialog").then((m) => m.VisitCompareDialog), {
+  ssr: false,
+  loading: () => null,
+})
 
 type Editing = { mode: "new" } | { mode: "edit"; checkup: Checkup } | null
 
@@ -321,17 +332,19 @@ export function CheckupsView() {
         </div>
       )}
 
-      <CheckupFormDialog
-        open={editing !== null}
-        onOpenChange={(o) => !o && setEditing(null)}
-        checkup={editing?.mode === "edit" ? editing.checkup : undefined}
-        checkups={checkups}
-        sites={sites}
-        protocols={protocols}
-        heightCm={profileQ.data?.height_cm ?? null}
-      />
-      <DeleteCheckupDialog checkup={deleting} onOpenChange={(o) => !o && setDeleting(null)} />
-      <VisitCompareDialog open={comparing} onOpenChange={setComparing} checkups={checkups} sites={sites} />
+      {editing !== null && (
+        <CheckupFormDialog
+          open
+          onOpenChange={(o) => !o && setEditing(null)}
+          checkup={editing.mode === "edit" ? editing.checkup : undefined}
+          checkups={checkups}
+          sites={sites}
+          protocols={protocols}
+          heightCm={profileQ.data?.height_cm ?? null}
+        />
+      )}
+      {deleting !== null && <DeleteCheckupDialog checkup={deleting} onOpenChange={(o) => !o && setDeleting(null)} />}
+      {comparing && <VisitCompareDialog open={comparing} onOpenChange={setComparing} checkups={checkups} sites={sites} />}
     </>
   )
 }

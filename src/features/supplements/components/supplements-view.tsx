@@ -24,6 +24,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -73,7 +74,11 @@ import {
   type OptionalReason,
 } from "../engine/analysis"
 import { resolveNutrient, type NutrientDef } from "../engine/nutrients"
-import { SupplementFormDialog } from "./supplement-form-dialog"
+
+const SupplementFormDialog = dynamic(() => import("./supplement-form-dialog").then((m) => m.SupplementFormDialog), {
+  ssr: false,
+  loading: () => null,
+})
 
 type TotalsMode = "logged" | "plan"
 type NutrientGroupFilter = "all" | NutrientDef["group"]
@@ -333,7 +338,7 @@ export function SupplementsView() {
             </div>
           }
         />
-        <SupplementFormDialog open={formOpen} onOpenChange={setFormOpen} supplement={editing} />
+        {formOpen && <SupplementFormDialog open={formOpen} onOpenChange={setFormOpen} supplement={editing} />}
       </>
     )
   }
@@ -844,7 +849,7 @@ export function SupplementsView() {
         Limiti EFSA per adulti sani. In gravidanza, con patologie o farmaci chiedi sempre al medico prima di modificare l&apos;integrazione.
       </p>
 
-      <SupplementFormDialog open={formOpen} onOpenChange={setFormOpen} supplement={editing} />
+      {formOpen && <SupplementFormDialog open={formOpen} onOpenChange={setFormOpen} supplement={editing} />}
     </>
   )
 }
