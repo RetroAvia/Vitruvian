@@ -52,7 +52,7 @@ export function SupplementTotalsSection({
             : "Somma teorica di tutti i prodotti attivi. Barra = % limite di sicurezza EFSA (UL)"
         }
         actions={
-          <div className="inline-flex rounded-xl border border-border/70 bg-card/50 p-1 text-xs" role="group" aria-label="Modalità calcolo dosi">
+          <div className="flex max-w-full flex-wrap rounded-xl border border-border/70 bg-card/50 p-1 text-xs" role="group" aria-label="Modalità calcolo dosi">
             <button
               type="button"
               onClick={() => onTotalsModeChange("logged")}
@@ -97,7 +97,7 @@ export function SupplementTotalsSection({
         })}
       </div>
 
-      <GlassCard className="overflow-x-auto p-2 sm:p-4">
+      <GlassCard className="p-2 sm:p-4">
         {visibleTotals.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
             {totalsMode === "logged"
@@ -105,21 +105,23 @@ export function SupplementTotalsSection({
               : "Nessun principio attivo in questa categoria."}
           </p>
         ) : (
-          <table className="w-full min-w-[560px] text-sm tabular">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                <th className="px-2 py-2 font-medium">Principio attivo</th>
-                <th className="px-2 py-2 text-right font-medium">{totalsMode === "logged" ? "Assunto" : "Al giorno"}</th>
-                <th className="px-2 py-2 font-medium">Limite di sicurezza</th>
-                <th className="px-2 py-2 font-medium">Fonti</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleTotals.map((t) => (
-                <TotalRow key={t.def.code} t={t} mode={totalsMode} />
-              ))}
-            </tbody>
-          </table>
+          <div className="w-full max-w-full overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm tabular">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-2 py-2 font-medium">Principio attivo</th>
+                  <th className="px-2 py-2 text-right font-medium">{totalsMode === "logged" ? "Assunto" : "Al giorno"}</th>
+                  <th className="px-2 py-2 font-medium">Limite di sicurezza</th>
+                  <th className="px-2 py-2 font-medium">Fonti</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleTotals.map((t) => (
+                  <TotalRow key={t.def.code} t={t} mode={totalsMode} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {shownUnknown.length > 0 && (
           <p className="px-2 pt-3 text-xs text-muted-foreground">

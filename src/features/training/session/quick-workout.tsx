@@ -57,7 +57,7 @@ export function QuickWorkoutCard({ className }: { className?: string }) {
     <GlassCard
       raised
       accent={t?.doneToday && !draft ? "gain" : "neon"}
-      className={cn("flex h-full items-center gap-3 p-3.5 sm:p-4", className)}
+      className={cn("flex h-full flex-wrap items-center gap-3 p-3.5 sm:flex-nowrap sm:p-4 lg:flex-wrap xl:flex-nowrap", className)}
     >
       <div aria-hidden className="pointer-events-none absolute -left-10 -top-12 size-36 rounded-full bg-neon/10 blur-2xl" />
       <span className={cn("relative grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset", t?.doneToday && !draft ? "bg-gain/15 text-gain ring-gain/25" : "bg-neon/15 text-neon ring-neon/25")}>

@@ -316,7 +316,7 @@ export function ThoughtDrawer({ entries }: { entries: ThoughtJournalEntry[] }) {
               <span className="mr-1.5 inline-grid size-5 place-items-center rounded-full bg-warn/20 font-mono text-[10px] text-warn">3</span>
               Scegli la micro-azione e misura il sollievo
             </p>
-            <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               <div className="space-y-1.5">
                 <Label htmlFor="cbt-micro" className="text-xs">Prossima micro-azione (5 minuti)</Label>
                 <Input

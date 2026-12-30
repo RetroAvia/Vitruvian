@@ -230,12 +230,12 @@ export function SupplementFormDialog({
               </p>
             )}
             {ingredients.fields.map((f, i) => (
-              <div key={f.id} className="grid grid-cols-[1fr_90px_80px_auto] gap-2">
+              <div key={f.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_90px_80px_auto]">
                 <Input
                   aria-label="Ingrediente"
                   list="nutrient-names"
                   placeholder="Es. Vitamina D"
-                  className="h-10 rounded-lg"
+                  className="col-span-3 h-10 rounded-lg sm:col-span-1"
                   {...register(`ingredients.${i}.name`, {
                     onChange: (e) => {
                       const val = String(e.target?.value ?? "")

@@ -188,7 +188,7 @@ export function SecurityCard() {
         </div>
 
         {enroll ? (
-          <div className="mt-4 grid gap-4 sm:grid-cols-[160px_1fr]">
+          <div className="mt-4 grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
             {/* eslint-disable-next-line @next/next/no-img-element -- QR SVG generato da Supabase (data URL) */}
             <img src={enroll.qr} alt="Codice QR da scansionare con l'app di autenticazione" className="size-40 rounded-xl bg-white p-2" />
             <div className="space-y-3 text-xs">
@@ -387,7 +387,7 @@ function PasswordChange() {
       </div>
       {open && (
         <form
-          className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+          className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
           onSubmit={(e) => {
             e.preventDefault()
             void save()

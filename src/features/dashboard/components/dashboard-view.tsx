@@ -73,9 +73,9 @@ function cleanFirstName(displayName: string, email: string) {
   return name.split(/\s+/)[0] ?? null
 }
 
-function PairRow({ left, right }: { left: ReactNode; right: ReactNode }) {
+function PairRow({ left, right, breakAt = "lg" }: { left: ReactNode; right: ReactNode; breakAt?: "lg" | "xl" }) {
   return (
-    <div className="grid items-stretch gap-4 lg:grid-cols-2">
+    <div className={cn("grid items-stretch gap-4", breakAt === "xl" ? "xl:grid-cols-2" : "lg:grid-cols-2")}>
       <div className="min-w-0 [&>*]:h-full">{left}</div>
       <div className="min-w-0 [&>*]:h-full">{right}</div>
     </div>
@@ -312,24 +312,29 @@ export function DashboardView() {
           {resolvedContext === "morning" && (
             <>
               {slots.coach}
-              <PairRow left={slots.mind} right={slots.today} />
-              <PairRow left={slots.workout} right={slots.execution} />
+              <PairRow left={slots.mind} right={slots.workout} />
+              {slots.today}
+              {slots.execution}
             </>
           )}
 
           {resolvedContext === "training" && (
             <>
-              <PairRow left={slots.workout} right={slots.coach} />
-              <PairRow left={slots.execution} right={slots.weekly} />
-              <PairRow left={slots.mind} right={slots.today} />
+              <PairRow left={slots.workout} right={slots.mind} />
+              {slots.coach}
+              {slots.execution}
+              {slots.today}
+              <PairRow left={slots.weekly} right={slots.activity} breakAt="xl" />
             </>
           )}
 
           {resolvedContext === "evening" && (
             <>
-              <PairRow left={slots.execution} right={slots.mind} />
-              <PairRow left={slots.activity} right={slots.today} />
-              <PairRow left={slots.coach} right={slots.weekly} />
+              <PairRow left={slots.mind} right={slots.workout} />
+              {slots.execution}
+              {slots.today}
+              <PairRow left={slots.activity} right={slots.weekly} breakAt="xl" />
+              {slots.coach}
             </>
           )}
 
@@ -366,7 +371,7 @@ export function DashboardView() {
             <KpiSection report={report} />
           </section>
 
-          <PairRow left={slots.activity} right={slots.weekly} />
+          <PairRow left={slots.activity} right={slots.weekly} breakAt="xl" />
 
           <AdvancedDisclosure
             title="Andamento storico e grafici avanzati"
@@ -382,7 +387,7 @@ export function DashboardView() {
               />
               <div className="space-y-4">
                 <CompositionChart report={report} />
-                <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                   <WeightChart report={report} />
                   <EnergyCard report={report} profile={profile} />
                 </div>
@@ -401,7 +406,7 @@ export function DashboardView() {
                 title="Analisi"
                 description="Osservazioni automatiche del motore biometrico e storico della ricomposizione."
               />
-              <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                 <HealthStatusCard insights={insights} notes={report.notes} />
                 <RecompositionHistory intervals={report.intervals} />
               </div>

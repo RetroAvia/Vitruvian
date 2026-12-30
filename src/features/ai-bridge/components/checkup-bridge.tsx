@@ -186,7 +186,7 @@ export function CheckupBridge() {
             </NativeSelect>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm tabular">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">

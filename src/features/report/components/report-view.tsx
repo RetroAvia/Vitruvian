@@ -339,7 +339,7 @@ export function ReportView() {
           </button>
         ))}
       </div>
-      <article className="print-sheet glass-raised mx-auto max-w-4xl space-y-8 rounded-2xl p-6 text-sm sm:p-10">
+      <article className="print-sheet glass-raised mx-auto w-full min-w-0 max-w-4xl space-y-8 rounded-2xl p-4 text-sm sm:p-10">
         {/* Intestazione */}
         <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -367,7 +367,7 @@ export function ReportView() {
 
         {sections.biometrics && (
         <Section title="Misure e variazioni">
-          <div className="overflow-x-auto">
+          <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full tabular">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">

@@ -157,7 +157,7 @@ export function LabBridge() {
                     {existing ? "Aggiorna referto esistente" : "Nuovo referto"}
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full max-w-full overflow-x-auto">
                   <table className="w-full min-w-[620px] text-sm tabular">
                     <thead>
                       <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">

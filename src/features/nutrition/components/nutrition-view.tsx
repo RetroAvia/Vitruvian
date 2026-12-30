@@ -502,7 +502,7 @@ export function NutritionView() {
           </div>
         )}
 
-        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <MealChecklist
             day={day}
             date={date}
@@ -520,7 +520,7 @@ export function NutritionView() {
               )
             }}
           />
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <EnergyBalanceCard balance={analysis.balance} source={analysis.source} />
             <HydrationPeriWorkoutCard userId={user.id} date={date} isTrainingDay={isTrainingDay} weightKg={analysis.weight} />
             <MacroCard
@@ -544,7 +544,7 @@ export function NutritionView() {
           title="Osservazioni tecniche e aderenza 14 giorni"
           subtitle="Analisi incrociata tra dieta, bilancio energetico e ricomposizione"
         >
-          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <GlassCard className="p-4 sm:p-5">
               <h2 className="text-sm font-semibold">Osservazioni sul piano</h2>
               <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Incrocio tra dieta, fabbisogno e andamento della composizione</p>

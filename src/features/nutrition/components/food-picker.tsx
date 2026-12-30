@@ -160,7 +160,7 @@ export function FoodPicker({
 
       {customMode ? (
         <div className="space-y-2.5">
-          <div className="grid gap-2 sm:grid-cols-[1fr_78px_100px]">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_78px_100px]">
             <Input
               value={cName}
               onChange={(e) => setCName(e.target.value)}

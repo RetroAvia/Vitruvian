@@ -215,7 +215,7 @@ export function CheckupsView() {
                 aria-label="Periodo"
                 value={period}
                 onChange={(e) => setPeriod(e.target.value)}
-                className="h-9 w-44 rounded-lg"
+                className="h-9 w-full rounded-lg sm:w-44"
               >
                 <option value="all">Tutto lo storico</option>
                 <option value="12m">Ultimi 12 mesi</option>
@@ -230,7 +230,7 @@ export function CheckupsView() {
                   aria-label="Strumento BIA"
                   value={protocolFilter}
                   onChange={(e) => setProtocolFilter(e.target.value)}
-                  className="h-9 w-52 rounded-lg"
+                  className="h-9 w-full rounded-lg sm:w-52"
                 >
                   <option value="all">Tutti gli strumenti</option>
                   {protocols.map((p) => (

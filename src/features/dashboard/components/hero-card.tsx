@@ -97,9 +97,9 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
   return (
     <GlassCard raised accent={summary.tone === "good" ? "gain" : summary.tone === "warn" ? "warn" : "neon"} className="relative overflow-hidden">
       <div aria-hidden className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent to-transparent opacity-55", TONE[summary.tone].split(" ")[0])} />
-      <div className="relative grid gap-4 p-4 sm:gap-6 sm:p-7 xl:grid-cols-[1.1fr_1.4fr]">
+      <div className="relative grid gap-4 p-4 sm:gap-6 sm:p-7 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)]">
         {/* Sintesi */}
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <p className="text-sm text-muted-foreground">
             Ciao{name ? `, ${name}` : ""}
             {looksAuto && (
@@ -135,7 +135,7 @@ export function HeroCard({ report, profile, user }: { report: BiometricReport; p
         </div>
 
         {/* Numeri chiave + obiettivi */}
-        <div className="space-y-3 sm:space-y-4">
+        <div className="min-w-0 space-y-3 sm:space-y-4">
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Stat
               label="Peso"

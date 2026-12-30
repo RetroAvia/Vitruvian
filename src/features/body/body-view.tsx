@@ -93,7 +93,7 @@ export function BodyView() {
     return (
       <>
         {header}
-        <div className="grid gap-4 lg:grid-cols-[280px_1fr_280px]">
+        <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_260px]">
           <Skeleton className="h-96 rounded-2xl" />
           <Skeleton className="h-[560px] rounded-2xl" />
           <Skeleton className="h-96 rounded-2xl" />
@@ -121,7 +121,7 @@ export function BodyView() {
   return (
     <>
       {header}
-      <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)_280px]">
+      <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_260px]">
         {/* Colonna sinistra: composizione */}
         <GlassCard className="order-2 min-w-0 p-4 sm:p-5 lg:order-1">
           <div className="mb-3 flex items-center justify-between">
@@ -282,7 +282,7 @@ export function BodyView() {
         </GlassCard>
 
         {/* Colonna destra: salute */}
-        <div className="order-3 space-y-4">
+        <div className="order-3 min-w-0 space-y-4">
           <GlassCard className="flex items-center gap-4 p-4">
             <ScoreRing score={score?.score ?? null} size={84} stroke={8} />
             <div className="min-w-0">
@@ -328,7 +328,7 @@ export function BodyMapCard() {
   if (!data) return null
   const { latest: l, latestBia: b, sites, deltas, figure } = data
   return (
-    <GlassCard raised className="grid gap-4 p-4 sm:grid-cols-[1fr_220px] sm:p-5">
+    <GlassCard raised className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_220px] sm:p-5">
       <BodyMap className="mx-auto aspect-[424/452] w-full max-w-[420px]" view="front" mode="measures" sites={sites} deltas={deltas} figure={figure} compact />
       <div className="flex flex-col justify-between gap-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">

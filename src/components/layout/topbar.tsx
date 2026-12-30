@@ -35,7 +35,7 @@ export function Topbar() {
   }, [])
 
   return (
-    <header className="no-print sticky top-0 z-30 shrink-0 border-b border-border/60 bg-background/72 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-10">
+    <header className="no-print sticky top-0 z-30 w-full min-w-0 max-w-full shrink-0 border-b border-border/60 bg-background/72 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-2xl sm:px-6 lg:px-8 xl:px-10">
       <div className="flex h-14 items-center justify-between gap-2 sm:h-16 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <Link href="/dashboard" className="lg:hidden" aria-label="Dashboard">
@@ -61,7 +61,7 @@ export function Topbar() {
           <span className="truncate font-display text-[15px] font-semibold tracking-tight sm:hidden">{current?.label ?? "Vitruvian"}</span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <span className="surface-inset hidden items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground xl:inline-flex">
             {today}
           </span>

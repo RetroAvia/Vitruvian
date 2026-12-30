@@ -300,7 +300,7 @@ export function MealChecklist({ day, date, onDateChange, logs, onSet, minDate }:
           >
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-32 text-center text-sm font-medium sm:min-w-36">{date === today ? "Oggi" : formatDate(date, "medium")}</span>
+          <span className="min-w-0 flex-1 truncate text-center text-sm font-medium sm:min-w-32 sm:flex-none">{date === today ? "Oggi" : formatDate(date, "medium")}</span>
           <Button
             variant="ghost"
             size="icon"

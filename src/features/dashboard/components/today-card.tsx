@@ -211,7 +211,7 @@ export function TodayCard() {
 
   if (isPending || !input) {
     return (
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Skeleton className="h-64 rounded-2xl" />
         <Skeleton className="h-64 rounded-2xl" />
       </div>
@@ -224,8 +224,8 @@ export function TodayCard() {
   const allDone = trackable.length > 0 && completedCount === trackable.length
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-      <GlassCard raised className="p-4 sm:p-5">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+      <GlassCard raised className="min-w-0 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
           <div className="flex shrink-0 flex-row items-center justify-between gap-4 sm:flex-col sm:justify-start sm:gap-2">
             <ScoreRing score={score?.score ?? null} size={112} stroke={10} label="Salute" />
@@ -259,7 +259,7 @@ export function TodayCard() {
         </div>
       </GlassCard>
 
-      <GlassCard className="p-4 sm:p-5">
+      <GlassCard className="min-w-0 p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             <CalendarCheck className="size-4 text-neon" />

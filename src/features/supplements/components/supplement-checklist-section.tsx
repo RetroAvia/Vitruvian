@@ -110,7 +110,7 @@ export function SupplementChecklistSection({
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-border/70 bg-background/40 p-1 text-[11px]" role="group" aria-label="Tipo giornata">
+        <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-background/40 p-1 text-[11px]" role="group" aria-label="Tipo giornata">
           <button
             type="button"
             onClick={() => onSetTrainingMode(true)}

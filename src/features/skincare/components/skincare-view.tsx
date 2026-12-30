@@ -497,9 +497,9 @@ export function SkincareView() {
 
         <GlassCard className="p-5">
           <h2 className="font-display text-lg font-semibold">Prodotti in uso e PAO</h2>
-          <form onSubmit={handleAddProduct} className="mt-3 grid gap-3 md:grid-cols-6">
+          <form onSubmit={handleAddProduct} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <Input
-              className="md:col-span-2"
+              className="sm:col-span-2 lg:col-span-2"
               placeholder="Nome prodotto (es. Retinolo 0.3%)"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -536,7 +536,7 @@ export function SkincareView() {
                 Aggiungi
               </Button>
             </div>
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2 lg:col-span-2">
               <Label className="text-[11px] text-muted-foreground">Data apertura (per scadenza PAO)</Label>
               <Input type="date" value={openedAt} onChange={(e) => setOpenedAt(e.target.value)} className="mt-1" />
             </div>

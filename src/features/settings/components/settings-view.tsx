@@ -22,13 +22,13 @@ export function SettingsView() {
         description="Profilo, obiettivi, avvisi dell'allenamento, Apple Salute, strumenti di misura, sicurezza e backup."
       />
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <AppearanceCoachCard />
           <ProfileCard />
           <WorkoutAlertsCard />
           <SecurityCard />
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <GoalsCard />
           <HealthConnectCard />
           <BackupCard />

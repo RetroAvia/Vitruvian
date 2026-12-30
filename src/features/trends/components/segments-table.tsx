@@ -20,7 +20,7 @@ function delta(a: Checkup | undefined, b: Checkup | undefined, get: (c: Checkup)
 export function SegmentsTable({ segments }: { segments: Segment[] }) {
   return (
     <ChartCard title="Variazioni per strumento" description="Peso e vita sono confrontabili tra strumenti, grasso e massa magra solo all'interno della riga" info="protocol">
-      <div className="-mx-1 overflow-x-auto">
+      <div className="w-full max-w-full overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm tabular">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">

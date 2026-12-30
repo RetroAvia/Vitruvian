@@ -55,7 +55,7 @@ export function TodayPanel({
 
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         {/* Seduta di oggi */}
         <GlassCard raised className="relative overflow-hidden p-4 sm:p-5">
           <div aria-hidden className="absolute -right-16 -top-16 hidden size-48 rounded-full bg-neon/15 blur-3xl sm:block" />

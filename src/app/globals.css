@@ -358,6 +358,7 @@ html.dark[data-palette="clinical_emerald"] {
   html {
     color-scheme: dark light;
     accent-color: var(--primary);
+    max-width: 100%;
     overflow-x: clip;
     scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
@@ -372,13 +373,16 @@ html.dark[data-palette="clinical_emerald"] {
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    max-width: 100%;
     overflow-x: clip;
   }
   h1, h2, h3 {
     @apply font-display tracking-tight;
+    overflow-wrap: break-word;
     text-wrap: balance;
   }
   p, li {
+    overflow-wrap: break-word;
     text-wrap: pretty;
   }
   :where(a, code) {
