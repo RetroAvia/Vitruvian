@@ -202,8 +202,8 @@ export function PhotosView() {
             </span>
           </div>
 
-          <form onSubmit={handleUpload} className="mt-3 grid gap-3 md:grid-cols-6">
-            <div className="md:col-span-2">
+          <form onSubmit={handleUpload} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="sm:col-span-2 lg:col-span-2">
               <Label className="text-xs text-muted-foreground">Foto (galleria o fotocamera)</Label>
               <Input
                 type="file"
@@ -249,7 +249,7 @@ export function PhotosView() {
                 {upload.isPending ? "Caricamento..." : "Carica foto"}
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-2 md:col-span-6">
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-6">
               <Input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
@@ -314,7 +314,7 @@ export function PhotosView() {
             ))}
           </div>
 
-          <div className="w-[200px]">
+          <div className="w-full sm:w-[200px]">
             <NativeSelect
               value={angleFilter}
               onChange={(e) => setAngleFilter(e.target.value as "all" | PhotoAngle)}

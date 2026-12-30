@@ -227,7 +227,7 @@ export function SupplementsView() {
     return (
       <>
         {header}
-        <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)]">
           <Skeleton className="h-80 rounded-2xl" />
           <Skeleton className="h-80 rounded-2xl" />
         </div>
@@ -353,7 +353,7 @@ export function SupplementsView() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.38fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)]">
         <SupplementChecklistSection
           checklist={data.checklist}
           takenSet={takenSet}
@@ -375,7 +375,7 @@ export function SupplementsView() {
           onToggle={onToggle}
         />
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <GlassCard className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>

@@ -123,8 +123,8 @@ export function PlanCard({
                 </Button>
               </div>
               <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-                <div className="overflow-hidden">
-                  <div className="overflow-x-auto border-t px-3 pb-3">
+                <div className="min-w-0 overflow-hidden">
+                  <div className="w-full max-w-full overflow-x-auto border-t px-3 pb-3">
                     <table className="w-full text-xs tabular sm:min-w-[520px]">
                       <thead>
                         <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground">

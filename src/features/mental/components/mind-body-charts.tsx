@@ -155,7 +155,7 @@ export function MindBodyCharts({
         </GlassCard>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* Theme-safe ChartCard */}
         <ChartCard
           title="Trend Corpo & Mente (21 giorni)"

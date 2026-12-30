@@ -188,7 +188,7 @@ export function TrainingView() {
       <>
         {header}
         <Skeleton className="mb-6 h-14 w-full max-w-xl rounded-2xl" />
-        <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <Skeleton className="h-72 rounded-2xl" />
           <Skeleton className="h-72 rounded-2xl" />
         </div>
@@ -327,7 +327,7 @@ export function TrainingView() {
             <SectionHeader title="Su cosa concentrarti" description="Incrocia circonferenze, proporzioni e volume per muscolo" />
             <FocusCard physique={report.physique} />
           </section>
-          <section className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+          <section className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <VolumeCard plan={report.plan} logged={report.logged} />
             <ProportionsCard physique={report.physique} />
           </section>

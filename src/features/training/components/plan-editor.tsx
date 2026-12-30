@@ -281,7 +281,7 @@ export function PlanEditor({
 
             {day && (
               <div className="mt-3 space-y-3">
-                <div className="grid gap-2 sm:grid-cols-[1fr_150px_1fr_auto]">
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)_auto]">
                   <Input aria-label="Nome del giorno" value={day.label} onChange={(e) => setDay((d) => ({ ...d, label: e.target.value }))} className="h-10 rounded-xl text-base sm:text-sm" />
                   <NativeSelect aria-label="Giorno della settimana" value={day.dow} onChange={(e) => setDay((d) => ({ ...d, dow: e.target.value }))} className="h-10">
                     <option value="">A rotazione</option>

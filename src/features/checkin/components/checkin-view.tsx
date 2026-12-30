@@ -123,7 +123,7 @@ export function CheckinView() {
         )}
         <div className="grid gap-6 lg:grid-cols-2">
           <CheckinWizard />
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <RecalibrationCard latest={checkins[0] ?? null} periods={periodCtx} name={user.displayName} />
             <PeriodsCard periods={periods} />
           </div>

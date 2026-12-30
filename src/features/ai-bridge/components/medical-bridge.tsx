@@ -144,7 +144,7 @@ export function MedicalBridge() {
                 </div>
                 {r.conclusion && <p className="text-sm text-foreground/90">{r.conclusion}</p>}
                 {rows.length > 0 && (
-                  <div className="mt-3 overflow-x-auto">
+                  <div className="mt-3 w-full max-w-full overflow-x-auto">
                     <table className="w-full min-w-[520px] text-sm tabular">
                       <thead>
                         <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">

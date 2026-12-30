@@ -80,7 +80,7 @@ export function MealExtraSection({ date, dayExtras, addPending, onAddExtra, onDe
             }
           }}
         >
-          <div className="grid gap-2 sm:grid-cols-[1fr_110px_auto]">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_auto]">
             <Input
               value={extraLabel}
               onChange={(e) => setExtraLabel(e.target.value)}

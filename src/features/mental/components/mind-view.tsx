@@ -321,9 +321,9 @@ export function MindView() {
 
       {/* Executive Mind-Body Readiness Hero */}
       <GlassCard raised accent={bandMeta.accent} className="p-4 sm:p-6">
-        <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           {/* Left: Score Ring + Dual Bars */}
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center">
             <ScoreRing score={readiness.score} size={114} stroke={9} label="Readiness" tone={bandMeta.ring} className="mx-auto sm:mx-0" />
             <div className="min-w-0 flex-1 space-y-3.5">
               <div className="space-y-1">
@@ -361,7 +361,7 @@ export function MindView() {
           </div>
 
           {/* Right: Actionable Guidance Tiles */}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-1">
             <div className="surface-inset flex items-start gap-3 rounded-2xl p-3.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gain/12 text-gain ring-1 ring-inset ring-gain/25">
                 <Dumbbell className="size-4" />

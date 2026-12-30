@@ -125,7 +125,7 @@ export function ExercisePicker({
         </ul>
         <div className="border-t pt-3">
           {custom ? (
-            <div className="grid gap-2 sm:grid-cols-[1fr_150px_150px_auto]">
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_150px_auto]">
               <Input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Nome esercizio" className="h-10 rounded-lg" aria-label="Nome esercizio personale" />
               <NativeSelect aria-label="Muscolo principale" value={custom.primary} onChange={(e) => setCustom({ ...custom, primary: e.target.value as Muscle })}>
                 {MUSCLE_KEYS.map((m) => (

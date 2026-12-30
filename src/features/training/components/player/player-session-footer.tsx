@@ -25,7 +25,7 @@ export function PlayerSessionMetaFields({
   onNotesChange: (v: string) => void
 }) {
   return (
-    <div className="mt-4 grid gap-2 border-t pt-4 sm:grid-cols-[120px_120px_1fr]">
+    <div className="mt-4 grid gap-2 border-t pt-4 sm:grid-cols-[120px_120px_minmax(0,1fr)]">
       <label className="space-y-1 text-xs text-muted-foreground">
         Durata (min)
         <Input

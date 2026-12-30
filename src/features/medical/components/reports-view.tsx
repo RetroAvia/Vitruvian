@@ -124,14 +124,14 @@ export function ReportsView() {
         />
       </div>
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <section>
+      <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section className="min-w-0">
           <SectionHeader title="Osservazioni" description="Cosa emerge dagli ultimi referti di ciascun tipo" />
           <GlassCard className="p-4">
             <InsightList insights={analysis.insights} />
           </GlassCard>
         </section>
-        <section>
+        <section className="min-w-0">
           <SectionHeader icon={CalendarClock} title="Scadenze" description="Dal referto o dagli intervalli consigliati" />
           <GlassCard className="p-4">
             <UpcomingList items={analysis.upcoming} />
@@ -333,7 +333,7 @@ function ReportCard({ report: r, sex }: { report: MedicalReport; sex: Sex | null
             )}
 
             {r.measurements.length > 0 && (
-              <div className="overflow-x-auto">
+              <div className="w-full max-w-full overflow-x-auto">
                 <table className="w-full min-w-[480px] text-sm tabular">
                   <thead>
                     <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">

@@ -19,7 +19,7 @@ interface ChartCardProps {
 
 export function ChartCard({ title, description, actions, legend, footer, className, info, id, children }: ChartCardProps) {
   return (
-    <GlassCard id={id} className={cn("flex flex-col scroll-mt-24 p-4 sm:p-6", className)}>
+    <GlassCard id={id} className={cn("flex min-w-0 max-w-full flex-col scroll-mt-24 p-4 sm:p-6", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -28,10 +28,10 @@ export function ChartCard({ title, description, actions, legend, footer, classNa
           </h3>
           {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
       {legend && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{legend}</div>}
-      <div className="mt-4 min-h-0 flex-1">{children}</div>
+      <div className="mt-4 min-h-0 w-full min-w-0 flex-1">{children}</div>
       {footer && <div className="mt-3 text-[11px] text-muted-foreground">{footer}</div>}
     </GlassCard>
   )

@@ -40,7 +40,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
 
       <div
         className={cn(
-          "flex min-h-dvh flex-col transition-[padding] duration-200 ease-out",
+          "flex min-h-dvh w-full min-w-0 max-w-full flex-col overflow-x-clip transition-[padding] duration-200 ease-out",
           collapsed ? "lg:pl-[84px]" : "lg:pl-[268px]",
           "print:pl-0",
         )}
@@ -48,7 +48,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         <Topbar />
         <main
           id="main"
-          className="mx-auto w-full max-w-[1360px] flex-1 px-3.5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-10 lg:pb-16 lg:pt-8"
+          className="mx-auto w-full min-w-0 max-w-[1360px] flex-1 px-3.5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-16 lg:pt-8 xl:px-10"
         >
           {ready && <HubSubNav />}
           {ready ? children : <PageFallback />}

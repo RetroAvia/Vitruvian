@@ -154,7 +154,7 @@ export function LabsView() {
           </GlassCard>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <GlassCard className="p-4 sm:p-5">
             <h2 className="text-sm font-semibold">Osservazioni</h2>
             <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Sull&apos;ultimo referto, con confronto ai precedenti</p>

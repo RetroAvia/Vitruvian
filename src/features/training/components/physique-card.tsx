@@ -11,7 +11,7 @@ import type { PhysiqueAnalysis } from "../engine/physique"
 /** Punti forti, carenze con esercizi di focus, proporzioni e asimmetrie dalle misure. */
 export function FocusCard({ physique }: { physique: PhysiqueAnalysis }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <GlassCard raised className="p-5">
         <div className="mb-4 flex items-center gap-2">
           <Crosshair className="size-4 text-warn" />

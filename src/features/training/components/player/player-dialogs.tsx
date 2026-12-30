@@ -88,7 +88,7 @@ export function ResultScreen({
             </p>
 
             {result.appleStatus === "launched" ? (
-              <div className="grid grid-cols-[1fr_auto] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                 <Button size="sm" className="h-10 rounded-xl" onClick={onConfirmAppleSynced}>
                   <CheckCircle2 className="size-3.5" /> Conferma salvato in Salute
                 </Button>

@@ -196,7 +196,7 @@ export function DietPlanEditorDialog({ open, onOpenChange, planId, day }: Props)
 
               {newFoodMealId === meal.id && (
                 <div className="space-y-2 rounded-lg border border-dashed bg-background/60 p-2.5">
-                  <div className="grid gap-2 sm:grid-cols-[1fr_72px_68px]">
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_72px_68px]">
                     <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome alimento" className="h-8 rounded-lg text-xs" />
                     <Input type="number" value={newQty} onChange={(e) => setNewQty(e.target.value)} placeholder="Qtà" className="h-8 rounded-lg text-xs tabular" />
                     <Input value={newUnit} onChange={(e) => setNewUnit(e.target.value)} placeholder="g" className="h-8 rounded-lg text-xs" />

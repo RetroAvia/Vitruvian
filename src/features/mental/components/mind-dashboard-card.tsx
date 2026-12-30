@@ -51,13 +51,13 @@ export function MindDashboardCard({ className }: { className?: string }) {
   }, [healthSummary, healthDays, today, todayLog, todayCog])
 
   if (logsQ.isPending) {
-    return <Skeleton className={cn("h-[88px] rounded-2xl sm:rounded-[20px]", className)} />
+    return <Skeleton className={cn("h-[104px] w-full rounded-2xl", className)} />
   }
 
   const meta = BAND_LABEL[readiness.band]
 
   return (
-    <GlassCard raised accent={meta.accent} className={cn("flex h-full flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-center sm:p-4", className)}>
+    <GlassCard raised accent={meta.accent} className={cn("flex h-full flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-center sm:p-4 lg:flex-col lg:items-stretch xl:flex-row xl:items-center", className)}>
       <div className="flex min-w-0 items-center gap-3">
         <ScoreRing score={readiness.score} size={58} stroke={6} tone={meta.ring} valueClassName="text-base" />
         <div className="min-w-0 space-y-0.5">

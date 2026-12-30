@@ -66,7 +66,7 @@ function Bar({ muscle, value, other, otherLabel }: { muscle: Muscle; value: numb
   const pct = (x: number) => `${Math.min(x / MAX, 1) * 100}%`
   const tone = value < VOLUME_ZONES.low ? "bg-warn" : value > VOLUME_ZONES.high ? "bg-danger" : value >= VOLUME_ZONES.optimalMin ? "bg-gain" : "bg-neon"
   return (
-    <div className="grid grid-cols-[100px_1fr_36px] items-center gap-2 text-xs sm:grid-cols-[150px_1fr_48px] sm:gap-3">
+    <div className="grid grid-cols-[92px_minmax(0,1fr)_36px] items-center gap-2 text-xs sm:grid-cols-[150px_minmax(0,1fr)_48px] sm:gap-3">
       <span className="truncate text-muted-foreground">{MUSCLES[muscle]}</span>
       <div className="relative h-3 rounded-full bg-muted/60" title={other !== null ? `${formatNumber(other, 1)} ${otherLabel}` : undefined}>
         <div className="absolute inset-y-0 rounded-full bg-gain/15 ring-1 ring-inset ring-gain/25" style={{ left: pct(VOLUME_ZONES.optimalMin), width: `calc(${pct(VOLUME_ZONES.optimalMax)} - ${pct(VOLUME_ZONES.optimalMin)})` }} />

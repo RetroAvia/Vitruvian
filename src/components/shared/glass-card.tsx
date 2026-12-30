@@ -34,7 +34,7 @@ export function GlassCard({
       className={cn(
         raised ? "glass-raised" : "glass",
         interactive && "card-interactive",
-        "relative rounded-2xl",
+        "relative min-w-0 max-w-full rounded-2xl",
         accent !== "none" && "overflow-hidden",
         className,
       )}

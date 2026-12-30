@@ -362,7 +362,7 @@ function ExerciseDetail({
         </div>
       </DialogHeader>
 
-      <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
+      <div className="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)]">
         <div className="flex h-44 justify-center gap-1 rounded-2xl bg-accent/30 p-2">
           <MuscleFigure primary={def.primary} secondary={def.secondary} view="front" figure={figure} />
           <MuscleFigure primary={def.primary} secondary={def.secondary} view="back" figure={figure} />

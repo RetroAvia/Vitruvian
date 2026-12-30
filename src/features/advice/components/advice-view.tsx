@@ -72,7 +72,7 @@ export function AdviceView() {
     return (
       <>
         {header}
-        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Skeleton className="h-72 rounded-2xl" />
           <Skeleton className="h-72 rounded-2xl" />
         </div>
@@ -107,7 +107,7 @@ export function AdviceView() {
     <>
       {header}
 
-      <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <GlassCard raised className="flex flex-col items-center p-6 text-center">
           <ScoreRing score={score?.score ?? null} size={148} stroke={12} label="Indice salute" />
           <p className="mt-4 max-w-[260px] text-xs text-muted-foreground">
@@ -132,7 +132,7 @@ export function AdviceView() {
           </div>
         </GlassCard>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="stagger grid grid-cols-3 gap-3">
             <CountTile n={counts.high} label="Priorità alta" className="text-danger" />
             <CountTile n={counts.medium} label="Da fare" className="text-warn" />
@@ -312,9 +312,9 @@ export function AdviceCard({ a, compact }: { a: Advice; compact?: boolean }) {
         </span>
         <span className="text-[11px] text-muted-foreground">{ADVICE_CATEGORY_LABELS[a.category]}</span>
       </div>
-      <h3 className="mt-2 text-sm font-semibold leading-snug">{a.title}</h3>
-      {!compact && <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{a.why}</p>}
-      <div className={cn("mt-3 rounded-xl p-3 text-xs leading-relaxed", a.positive ? "bg-gain/[0.06]" : "bg-neon/[0.06]")}>
+      <h3 className="mt-2 break-words text-sm font-semibold leading-snug">{a.title}</h3>
+      {!compact && <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">{a.why}</p>}
+      <div className={cn("mt-3 break-words rounded-xl p-3 text-xs leading-relaxed", a.positive ? "bg-gain/[0.06]" : "bg-neon/[0.06]")}>
         <span className="font-semibold text-foreground">{a.positive ? "Consiglio: " : "Cosa fare: "}</span>
         {a.action}
       </div>
