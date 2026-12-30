@@ -1,11 +1,59 @@
 /**
  * Estrae il JSON dalla risposta di un'IA esterna, tollerando:
- *  - blocchi ```json … ```
- *  - testo prima/dopo l'oggetto
+ *  - blocchi ```json … ``` (anche multipli o con testo prima/dopo)
+ *  - commenti inline `// …` fuori dalle stringhe
  *  - virgole finali prima di } o ]
- *  - virgolette tipografiche “ ” (frequenti copiando da app mobile)
+ *  - virgolette tipografiche “ ” ‘ ’ (frequenti copiando da app mobile)
  */
 export type ExtractResult = { ok: true; data: unknown } | { ok: false; error: string }
+
+/** Rimuove commenti // e /* ... *\/ fuori dalle stringhe JSON. */
+function stripJsonComments(input: string): string {
+  let out = ""
+  let inStr = false
+  let i = 0
+  while (i < input.length) {
+    const ch = input[i]
+    const next = input[i + 1]
+    if (inStr) {
+      out += ch
+      if (ch === "\\" && i + 1 < input.length) {
+        out += input[i + 1]
+        i += 2
+        continue
+      }
+      if (ch === '"') inStr = false
+      i++
+      continue
+    }
+    if (ch === '"') {
+      inStr = true
+      out += ch
+      i++
+      continue
+    }
+    if (ch === "/" && next === "/") {
+      while (i < input.length && input[i] !== "\n") i++
+      continue
+    }
+    if (ch === "/" && next === "*") {
+      i += 2
+      while (i + 1 < input.length && !(input[i] === "*" && input[i + 1] === "/")) i++
+      i += 2
+      continue
+    }
+    out += ch
+    i++
+  }
+  return out
+}
+
+function repairJsonText(text: string): string {
+  return stripJsonComments(text)
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/,\s*([}\]])/g, "$1")
+}
 
 /**
  * @param expectSchema se la risposta contiene più blocchi JSON (es. scheda + dieta
@@ -40,10 +88,7 @@ export function extractJson(raw: string, expectSchema?: string): ExtractResult {
   if (end <= start) return { ok: false, error: "Il JSON sembra troncato: manca la parentesi di chiusura." }
   text = text.slice(start, end + 1)
 
-  const candidates = [
-    text,
-    text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, "$1"),
-  ]
+  const candidates = [text, repairJsonText(text)]
   let lastError = ""
   for (const c of candidates) {
     try {

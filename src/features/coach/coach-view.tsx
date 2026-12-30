@@ -21,6 +21,7 @@ import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
 import { buildSnapshot, SECTION_LABELS, type SnapshotSections } from "./coach-data"
+import { buildScenarioDossier, COACH_SCENARIOS } from "./coach-scenarios"
 import {
   buildCoachInterviewPrompt,
   buildCoachPrompt,
@@ -211,6 +212,41 @@ export function CoachView() {
     <>
       {header}
       <div className="space-y-5">
+        {/* Dossier Compatti 1-Click (€0/mese, minimi token) */}
+        <GlassCard className="p-4 sm:p-5">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold">Dossier compatti 1-click</p>
+              <p className="text-[11px] text-muted-foreground">Copia solo il contesto ad alto segnale da incollare in Gemini, ChatGPT o Claude</p>
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {COACH_SCENARIOS.map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => {
+                  const text = buildScenarioDossier(sc.id, input)
+                  void navigator.clipboard.writeText(text).then(
+                    () => {
+                      playSound("check")
+                      toast.success(`Dossier “${sc.label}” copiato`)
+                    },
+                    () => toast.error("Copia non riuscita"),
+                  )
+                }}
+                className="surface-inset rounded-xl p-3 text-left transition-colors hover:border-primary/40"
+              >
+                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                  <ClipboardCopy className="size-3.5 text-primary" />
+                  {sc.label}
+                </p>
+                <p className="mt-1 text-[10.5px] leading-snug text-muted-foreground">{sc.hint}</p>
+              </button>
+            ))}
+          </div>
+        </GlassCard>
+
         {/* 1. Cosa */}
         <Step n={1} title="Cosa vuoi ricevere?">
           <div className="grid grid-cols-3 gap-2">

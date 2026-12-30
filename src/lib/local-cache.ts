@@ -31,6 +31,9 @@ const USER_SCOPED_PREFIXES = [
   "vitruvian-nutrition-saved",
   "vitruvian-nutrition-custom-foods",
   "vitruvian-nutrition-hydration",
+  "vitruvian:mesocycles",
+  "vitruvian:custom-exercises",
+  "vitruvian:exercise-cues",
 ]
 
 interface Stored {

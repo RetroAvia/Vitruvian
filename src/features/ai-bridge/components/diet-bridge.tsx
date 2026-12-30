@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { Emoji } from "@/components/shared/emoji"
 import { Button } from "@/components/ui/button"
 import { MEAL_SLOT_LABELS } from "@/config/constants"
-import { useImportDietPlan } from "@/features/nutrition/api/nutrition"
+import { useDietPlans, useImportDietPlan } from "@/features/nutrition/api/nutrition"
 import { mealText } from "@/features/nutrition/engine/meal-text"
 import { dayTotals, macroKcal, mealTotals } from "@/features/nutrition/engine/totals"
 import type { DayWithMeals, MealWithItems } from "@/features/nutrition/types"
@@ -20,6 +20,7 @@ import { useParsedImport } from "../lib/use-parsed-import"
 import { useBridgeSnapshot } from "../lib/use-bridge-snapshot"
 import { buildDietPrompt, type BridgeMode } from "../prompts/diet-prompt"
 import { dietImportSchema, normalizeDietInput, type DietImport } from "../schemas/diet-import"
+import { BridgeDiffPreview } from "./bridge-diff-preview"
 import { BridgeModeToggle, PasteStep, PromptStep, StepCard } from "./bridge-steps"
 
 const LABELS = { days: "Giorno", meals: "Pasto", items: "Alimento" }
@@ -76,6 +77,8 @@ function toTree(d: DietImport): DayWithMeals[] {
  *        e incolla, solo verifica e import della parte "vitruvian.diet.v1".
  */
 export function DietBridge({ embeddedText, onImported }: { embeddedText?: string; onImported?: () => void } = {}) {
+  const plansQ = useDietPlans()
+  const activeDiet = (plansQ.data ?? []).find((p) => p.is_active) ?? null
   const importM = useImportDietPlan()
   const [text, setText] = useState("")
   const [activate, setActivate] = useState(true)
@@ -217,6 +220,37 @@ export function DietBridge({ embeddedText, onImported }: { embeddedText?: string
               ))}
             </ul>
           )}
+
+          <div className="mb-4">
+            <BridgeDiffPreview
+              title="Confronto rapido con il piano attivo"
+              entries={[
+                {
+                  label: "Nome piano",
+                  before: activeDiet?.name ?? null,
+                  after: parsed.data.name,
+                  kind: activeDiet ? (activeDiet.name === parsed.data.name ? "same" : "changed") : "added",
+                },
+                {
+                  label: "Obiettivo kcal",
+                  before: activeDiet?.target_kcal ? `${formatNumber(activeDiet.target_kcal, 0)} kcal` : null,
+                  after: preview.target !== null ? `${formatNumber(preview.target, 0)} kcal` : null,
+                  kind:
+                    activeDiet?.target_kcal && preview.target !== null
+                      ? activeDiet.target_kcal === preview.target
+                        ? "same"
+                        : "changed"
+                      : "added",
+                },
+                {
+                  label: "Giorni inclusi",
+                  before: null,
+                  after: `${preview.days.length} giorni`,
+                  kind: "added",
+                },
+              ]}
+            />
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             {preview.days.map(({ d, t }) => (

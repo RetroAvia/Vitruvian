@@ -19,6 +19,7 @@ import { useBridgeSnapshot } from "../lib/use-bridge-snapshot"
 import type { BridgeMode } from "../prompts/diet-prompt"
 import { buildTrainingPrompt } from "../prompts/training-prompt"
 import { normalizeTrainingInput, trainingImportSchema, type TrainingImport } from "../schemas/training-import"
+import { BridgeDiffPreview } from "./bridge-diff-preview"
 import { BridgeModeToggle, PasteStep, PromptStep, StepCard } from "./bridge-steps"
 
 const LABELS = { plan: "Scheda", days: "Giorno", exercises: "Esercizio", history: "Sessione", sets: "Serie" }
@@ -208,6 +209,31 @@ export function TrainingBridge({ embeddedText, onImported }: { embeddedText?: st
                   >
                     {preview.existingPlan ? "Sostituisce la scheda con lo stesso nome" : "Nuova scheda"}
                   </span>
+                </div>
+                <div className="mb-3">
+                  <BridgeDiffPreview
+                    title="Confronto rapido scheda"
+                    entries={[
+                      {
+                        label: "Scheda",
+                        before: preview.existingPlan?.name ?? null,
+                        after: preview.d.plan.name,
+                        kind: preview.existingPlan ? "changed" : "added",
+                      },
+                      {
+                        label: "Frequenza",
+                        before: preview.existingPlan?.days_per_week ? `${preview.existingPlan.days_per_week} gg/sett.` : null,
+                        after: `${preview.d.plan.days_per_week ?? preview.d.plan.days.length} gg/sett.`,
+                        kind: "changed",
+                      },
+                      {
+                        label: "Esercizi totali",
+                        before: null,
+                        after: `${preview.d.plan.days.reduce((a, d) => a + d.exercises.length, 0)} esercizi`,
+                        kind: "added",
+                      },
+                    ]}
+                  />
                 </div>
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {preview.d.plan.days.map((day) => (

@@ -39,6 +39,8 @@ import { analyzeMindBodyCorrelations } from "../engine/correlations"
 import { extractMeditationStats } from "../engine/meditation"
 import { computeMindBodyReadiness } from "../engine/readiness"
 import { MentalCheckinCard } from "./mental-checkin-card"
+import { QuickCbtCard } from "./quick-cbt-card"
+import { StudyTrainingPanel } from "./study-training-panel"
 
 const TabSkeleton = () => <Skeleton className="h-80 rounded-2xl" />
 
@@ -561,6 +563,8 @@ export function MindView() {
           </div>
 
           <div className="hidden space-y-5 lg:block">
+            <StudyTrainingPanel cognitiveLogs={cognitiveLoads} mentalLogs={mentalLogs} workouts={workoutsQ.data ?? []} />
+            <QuickCbtCard />
             <ThoughtDrawer entries={thoughts} />
             <MindBodyCharts
               mentalLogs={mentalLogs}
@@ -578,15 +582,23 @@ export function MindView() {
 
       {activeTab === "reset" && <BreathingPlayer sessions={sessions} />}
 
-      {activeTab === "thoughts" && <ThoughtDrawer entries={thoughts} />}
+      {activeTab === "thoughts" && (
+        <div className="space-y-5">
+          <QuickCbtCard />
+          <ThoughtDrawer entries={thoughts} />
+        </div>
+      )}
 
       {activeTab === "trends" && (
-        <MindBodyCharts
-          mentalLogs={mentalLogs}
-          healthDays={healthDays}
-          cognitiveLoads={cognitiveLoads}
-          insights={insights}
-        />
+        <div className="space-y-5">
+          <StudyTrainingPanel cognitiveLogs={cognitiveLoads} mentalLogs={mentalLogs} workouts={workoutsQ.data ?? []} />
+          <MindBodyCharts
+            mentalLogs={mentalLogs}
+            healthDays={healthDays}
+            cognitiveLoads={cognitiveLoads}
+            insights={insights}
+          />
+        </div>
       )}
       </div>
     </div>
