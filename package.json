@@ -13,7 +13,9 @@
     "lint": "biome lint src",
     "test": "vitest",
     "test:e2e": "playwright test",
-    "db:types": "supabase gen types typescript --linked --schema public > src/types/database.types.ts"
+    "db:types": "node scripts/db-types.mjs --write",
+    "db:types:check": "node scripts/db-types.mjs --check",
+    "db:schema:check": "node scripts/db-types.mjs --check-static"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.0",

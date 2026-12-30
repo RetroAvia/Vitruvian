@@ -8,13 +8,14 @@
  */
 import { useCallback, useEffect, useState } from "react"
 
+import { listOutbox } from "@/core/offline/outbox"
+import { supplementStockOutboxId, syncSupplementStockRemote } from "@/core/offline/v2-sync-handlers"
 import { createClient } from "@/lib/supabase/client"
 
 import { applyStockDelta, type SupplementStockEntry, type SupplementStockMap } from "../engine/stock"
 
 const STOCK_PREFIX = "vitruvian-sup-stock:"
 const STOCK_EVENT = "vitruvian-sup-stock-changed"
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function storageKey(userId: string) {
   return `${STOCK_PREFIX}${userId}`
@@ -43,21 +44,6 @@ export function writeSupplementStock(userId: string, map: SupplementStockMap) {
   }
 }
 
-function pushStockRemote(supplementId: string, servingsRemaining: number | null, servingsPerPack: number | null) {
-  if (!UUID_RE.test(supplementId)) return
-  void Promise.resolve(
-    createClient()
-      .from("supplements")
-      .update({
-        servings_remaining: servingsRemaining,
-        servings_per_pack: servingsPerPack,
-      })
-      .eq("id", supplementId),
-  ).catch(() => {
-    /* offline o colonna mancante: resta salvato in locale */
-  })
-}
-
 export function useSupplementStock(userId: string) {
   const [stockMap, setStockMap] = useState<SupplementStockMap>(() => readSupplementStock(userId))
 
@@ -75,19 +61,24 @@ export function useSupplementStock(userId: string) {
     window.addEventListener(STOCK_EVENT, onChange)
     window.addEventListener("storage", onChange)
 
-    void Promise.resolve(
-      createClient()
-        .from("supplements")
-        .select("id, servings_remaining, servings_per_pack, updated_at")
-        .not("servings_remaining", "is", null),
-    )
-      .then(({ data, error }) => {
+    void Promise.all([
+      Promise.resolve(
+        createClient()
+          .from("supplements")
+          .select("id, servings_remaining, servings_per_pack, updated_at")
+          .not("servings_remaining", "is", null),
+      ),
+      listOutbox(userId),
+    ])
+      .then(([{ data, error }, outbox]) => {
         if (!active || error || !data || data.length === 0) return
+        const queuedIds = new Set(outbox.map((item) => item.id))
         const local = readSupplementStock(userId)
         const merged: SupplementStockMap = { ...local }
         let changed = false
         for (const row of data) {
           if (row.servings_remaining === null || row.servings_remaining === undefined) continue
+          if (queuedIds.has(supplementStockOutboxId(row.id))) continue
           const nextEntry: SupplementStockEntry = {
             servingsRemaining: Number(row.servings_remaining),
             servingsPerPack: row.servings_per_pack !== null && row.servings_per_pack !== undefined ? Number(row.servings_per_pack) : null,
@@ -131,7 +122,11 @@ export function useSupplementStock(userId: string) {
       const next = { ...current, [supplementId]: entry }
       writeSupplementStock(userId, next)
       setStockMap(next)
-      pushStockRemote(supplementId, entry.servingsRemaining, entry.servingsPerPack ?? null)
+      void syncSupplementStockRemote(userId, {
+        supplementId,
+        servingsRemaining: entry.servingsRemaining,
+        servingsPerPack: entry.servingsPerPack ?? null,
+      })
     },
     [userId],
   )
@@ -144,7 +139,11 @@ export function useSupplementStock(userId: string) {
       const next = { ...current, [supplementId]: entry }
       writeSupplementStock(userId, next)
       setStockMap(next)
-      pushStockRemote(supplementId, entry.servingsRemaining, entry.servingsPerPack ?? null)
+      void syncSupplementStockRemote(userId, {
+        supplementId,
+        servingsRemaining: entry.servingsRemaining,
+        servingsPerPack: entry.servingsPerPack ?? null,
+      })
     },
     [userId],
   )
@@ -157,7 +156,11 @@ export function useSupplementStock(userId: string) {
       delete next[supplementId]
       writeSupplementStock(userId, next)
       setStockMap(next)
-      pushStockRemote(supplementId, null, null)
+      void syncSupplementStockRemote(userId, {
+        supplementId,
+        servingsRemaining: null,
+        servingsPerPack: null,
+      })
     },
     [userId],
   )

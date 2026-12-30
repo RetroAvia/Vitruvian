@@ -9,8 +9,17 @@
  */
 import { useCallback, useEffect, useState } from "react"
 
+import { listOutbox } from "@/core/offline/outbox"
+import {
+  hydrationOutboxId,
+  savedMealDeleteOutboxId,
+  savedMealSaveOutboxId,
+  syncCustomFoodRemote,
+  syncDeleteSavedMealRemote,
+  syncHydrationLogRemote,
+  syncSavedMealRemote,
+} from "@/core/offline/v2-sync-handlers"
 import { createClient } from "@/lib/supabase/client"
-import type { Json } from "@/types/database.types"
 
 import type { CustomFoodEntry } from "../engine/meal-log-details"
 
@@ -103,24 +112,31 @@ export function useSavedMeals(userId: string) {
     }
     window.addEventListener(CHANGE_EVENT, onChange)
 
-    void Promise.resolve(
-      createClient()
-        .from("nutrition_saved_meals")
-        .select("id, title, items, total_kcal, created_at")
-        .order("created_at", { ascending: false })
-        .limit(40),
-    )
-      .then(({ data, error }) => {
+    void Promise.all([
+      Promise.resolve(
+        createClient()
+          .from("nutrition_saved_meals")
+          .select("id, title, items, total_kcal, created_at")
+          .order("created_at", { ascending: false })
+          .limit(40),
+      ),
+      listOutbox(userId),
+    ])
+      .then(([{ data, error }, outbox]) => {
         if (!active || error || !data) return
-        const remote: SavedMealCombo[] = data.map((row) => ({
-          id: row.id,
-          title: row.title,
-          items: Array.isArray(row.items) ? (row.items as unknown as CustomFoodEntry[]) : [],
-          totalKcal: Number(row.total_kcal ?? 0),
-          createdAt: row.created_at,
-        }))
+        const queuedIds = new Set(outbox.map((item) => item.id))
+        const remote: SavedMealCombo[] = data
+          .filter((row) => !queuedIds.has(savedMealDeleteOutboxId(row.id)))
+          .map((row) => ({
+            id: row.id,
+            title: row.title,
+            items: Array.isArray(row.items) ? (row.items as unknown as CustomFoodEntry[]) : [],
+            totalKcal: Number(row.total_kcal ?? 0),
+            createdAt: row.created_at,
+          }))
         const local = readJson<SavedMealCombo[]>(key, [])
-        const merged = mergeById(remote, local, 40)
+        const remoteSafe = remote.filter((row) => !queuedIds.has(savedMealSaveOutboxId(row.id)))
+        const merged = mergeById(remoteSafe, local, 40).filter((row) => !queuedIds.has(savedMealDeleteOutboxId(row.id)))
         writeJson(key, merged)
         setMeals(merged)
       })
@@ -149,16 +165,12 @@ export function useSavedMeals(userId: string) {
       setMeals(next)
 
       if (userId) {
-        void Promise.resolve(
-          createClient().from("nutrition_saved_meals").insert({
-            id: nextItem.id,
-            user_id: userId,
-            title: nextItem.title,
-            items: nextItem.items as unknown as NonNullable<Json>,
-            total_kcal: nextItem.totalKcal,
-          }),
-        ).catch(() => {
-          /* offline: resta salvato in locale */
+        void syncSavedMealRemote(userId, {
+          id: nextItem.id,
+          userId,
+          title: nextItem.title,
+          items: nextItem.items,
+          totalKcal: nextItem.totalKcal,
         })
       }
       return nextItem
@@ -168,14 +180,14 @@ export function useSavedMeals(userId: string) {
 
   const deleteMeal = useCallback(
     (id: string) => {
-      const next = readJson<SavedMealCombo[]>(key, []).filter((m) => m.id !== id)
+      const current = readJson<SavedMealCombo[]>(key, [])
+      const existingTitle = current.find((m) => m.id === id)?.title
+      const next = current.filter((m) => m.id !== id)
       writeJson(key, next)
       setMeals(next)
 
       if (userId && UUID_RE.test(id)) {
-        void Promise.resolve(createClient().from("nutrition_saved_meals").delete().eq("id", id)).catch(() => {
-          /* offline: resta rimosso in locale */
-        })
+        void syncDeleteSavedMealRemote(userId, id, existingTitle)
       }
     },
     [key, userId],
@@ -250,51 +262,19 @@ export function useCustomFoods(userId: string) {
       setFoods(next)
 
       if (userId) {
-        const client = createClient()
-        const payload = {
-          user_id: userId,
+        void syncCustomFoodRemote(userId, {
+          id: record.id,
+          userId,
           name: record.name,
           brand: record.brand ?? null,
           barcode: record.barcode ?? null,
-          kcal_100g: record.kcal100g,
-          protein_100g: record.protein100g,
-          carbs_100g: record.carbs100g,
-          fat_100g: record.fat100g,
-          fiber_100g: record.fiber100g,
-          serving_g: record.servingG ?? null,
-        }
-        if (record.barcode) {
-          void Promise.resolve(
-            client
-              .from("nutrition_custom_foods")
-              .upsert(
-                { id: record.id, ...payload },
-                { onConflict: "user_id,barcode", ignoreDuplicates: false },
-              ),
-          )
-            .then(async ({ error }) => {
-              // Indice univoco parziale: se PostgREST non lo accetta in onConflict, prova update -> insert
-              if (!error) return
-              const { data: existingRow } = await client
-                .from("nutrition_custom_foods")
-                .select("id")
-                .eq("user_id", userId)
-                .eq("barcode", record.barcode ?? "")
-                .maybeSingle()
-              if (existingRow?.id) {
-                await client.from("nutrition_custom_foods").update(payload).eq("id", existingRow.id)
-              } else {
-                await client.from("nutrition_custom_foods").insert({ id: record.id, ...payload })
-              }
-            })
-            .catch(() => {
-              /* offline: resta salvato in locale */
-            })
-        } else {
-          void Promise.resolve(client.from("nutrition_custom_foods").insert({ id: record.id, ...payload })).catch(() => {
-            /* offline: resta salvato in locale */
-          })
-        }
+          kcal100g: record.kcal100g,
+          protein100g: record.protein100g,
+          carbs100g: record.carbs100g,
+          fat100g: record.fat100g,
+          fiber100g: record.fiber100g,
+          servingG: record.servingG ?? null,
+        })
       }
       return record
     },
@@ -326,15 +306,19 @@ export function useHydrationLog(userId: string, date: string) {
     }
     window.addEventListener(CHANGE_EVENT, onChange)
 
-    void Promise.resolve(
-      createClient()
-        .from("nutrition_hydration_logs")
-        .select("log_date, water_ml, caffeine_mg, last_caffeine_hour, electrolytes_taken")
-        .eq("log_date", date)
-        .maybeSingle(),
-    )
-      .then(({ data, error }) => {
+    void Promise.all([
+      Promise.resolve(
+        createClient()
+          .from("nutrition_hydration_logs")
+          .select("log_date, water_ml, caffeine_mg, last_caffeine_hour, electrolytes_taken")
+          .eq("log_date", date)
+          .maybeSingle(),
+      ),
+      listOutbox(userId),
+    ])
+      .then(([{ data, error }, outbox]) => {
         if (!active || error || !data) return
+        if (outbox.some((item) => item.id === hydrationOutboxId(date))) return
         const remote: HydrationDayLog = {
           waterMl: data.water_ml,
           caffeineMg: data.caffeine_mg,
@@ -382,22 +366,13 @@ export function useHydrationLog(userId: string, date: string) {
       setAll(nextAll)
 
       if (userId && date) {
-        void Promise.resolve(
-          createClient()
-            .from("nutrition_hydration_logs")
-            .upsert(
-              {
-                user_id: userId,
-                log_date: date,
-                water_ml: nextDay.waterMl,
-                caffeine_mg: nextDay.caffeineMg,
-                last_caffeine_hour: nextDay.lastCaffeineHour,
-                electrolytes_taken: nextDay.electrolytesTaken,
-              },
-              { onConflict: "user_id,log_date" },
-            ),
-        ).catch(() => {
-          /* offline: resta salvato in locale */
+        void syncHydrationLogRemote(userId, {
+          userId,
+          logDate: date,
+          waterMl: nextDay.waterMl,
+          caffeineMg: nextDay.caffeineMg,
+          lastCaffeineHour: nextDay.lastCaffeineHour,
+          electrolytesTaken: nextDay.electrolytesTaken,
         })
       }
     },

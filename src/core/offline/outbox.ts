@@ -66,6 +66,8 @@ export async function enqueueOutboxMutation<T>(input: {
   label?: string
   payload: T
   createdAt?: number
+  status?: "pending" | "failed"
+  lastError?: string
 }): Promise<OutboxEntry<T>> {
   const id = input.id ?? newId()
   const entry: OutboxEntry<T> = {
@@ -78,7 +80,8 @@ export async function enqueueOutboxMutation<T>(input: {
     createdAt: input.createdAt ?? Date.now(),
     attempts: 0,
     nextRetryAt: 0,
-    status: "pending",
+    status: input.status ?? "pending",
+    lastError: input.lastError,
   }
   // Idempotenza: stesso id sostituisce la voce esistente senza creare duplicati
   await idbSet("outbox", id, entry)

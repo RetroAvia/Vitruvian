@@ -12,9 +12,11 @@ import {
   listOutbox,
   OUTBOX_CHANGED_EVENT,
   retryAllOutbox,
+  retryOutboxEntry,
   type OutboxDomain,
   type OutboxEntry,
 } from "./outbox"
+import { registerV2OutboxHandlers } from "./v2-sync-handlers"
 
 export const OUTBOX_MANUAL_FLUSH_EVENT = "vitruvian:universal-outbox-flush"
 
@@ -38,7 +40,7 @@ function invalidateDomains(qc: ReturnType<typeof useQueryClient>, domains: Outbo
         void qc.invalidateQueries({ queryKey: queryKeys.diet.allLogs })
         break
       case "supplement":
-        void qc.invalidateQueries({ queryKey: queryKeys.supplements.allLogs })
+        void qc.invalidateQueries({ queryKey: queryKeys.supplements.all })
         break
       case "skincare":
         void qc.invalidateQueries({ queryKey: queryKeys.skincare.logs })
@@ -63,6 +65,7 @@ export function UniversalOutboxProvider({ userId }: { userId: string }) {
   const running = useRef(false)
 
   useEffect(() => {
+    registerV2OutboxHandlers()
     let timer: ReturnType<typeof setTimeout> | undefined
 
     async function runFlush() {
@@ -128,6 +131,14 @@ export function useOutboxSummary(userId: string) {
     return () => window.removeEventListener(OUTBOX_CHANGED_EVENT, onChange)
   }, [refresh])
 
+  const retryOne = useCallback(
+    async (id: string) => {
+      await retryOutboxEntry(userId, id)
+      triggerOutboxFlush()
+    },
+    [userId],
+  )
+
   const retryAll = useCallback(async () => {
     await retryAllOutbox(userId)
     triggerOutboxFlush()
@@ -147,6 +158,7 @@ export function useOutboxSummary(userId: string) {
     items,
     pendingCount,
     failedCount,
+    retryOne,
     retryAll,
     discard,
   }
