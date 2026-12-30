@@ -1,8 +1,20 @@
 "use client"
 
+import {
+  Activity,
+  BarChart3,
+  CalendarClock,
+  Compass,
+  Gauge,
+  LayoutDashboard,
+  PersonStanding,
+  ScanLine,
+  Stethoscope,
+  TriangleAlert,
+} from "lucide-react"
 import dynamic from "next/dynamic"
-import { Activity, CalendarClock, Compass, Gauge, LayoutDashboard, PersonStanding, ScanLine, Stethoscope, TriangleAlert } from "lucide-react"
 import Link from "next/link"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { TimeRangeControl } from "@/components/charts/time-range-control"
 import { useSessionUser } from "@/components/layout/session-user-context"
@@ -13,6 +25,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { SectionHeader } from "@/components/shared/section-header"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ProOnly } from "@/core/experience/experience-gate"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { CheckinBanner } from "@/features/checkin/components/checkin-banner"
 import { DailyCoachCard } from "@/features/coach/components/daily-coach-card"
@@ -22,22 +35,26 @@ import { DeloadDashboardBanner } from "@/features/training/components/deload-das
 import { WeeklySummaryCard } from "@/features/training/components/weekly-card"
 import { useTraining } from "@/features/training/hooks/use-training"
 import { QuickWorkoutCard } from "@/features/training/session/quick-workout"
+import { draftInfo, DRAFT_EVENT } from "@/features/training/session/storage"
 import { formatDate, formatNumber, shiftISO, todayISO } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
 
-import { EnergyCard } from "./energy-card"
+import { DAY_CONTEXT_META, DAY_CONTEXT_OPTIONS, resolveDayContext, type ResolvedDayContext } from "../engine/day-context"
 import { ExecutionScoreCard } from "./execution-score-card"
-import { HealthStatusCard } from "./health-status-card"
-import { HeroCard } from "./hero-card"
-import { KpiSection } from "./kpi-section"
 import { QuickActionsBar } from "./quick-actions-bar"
-import { RecompositionHistory } from "./recomposition-history"
 import { TodayCard } from "./today-card"
 
-// Grafici e mappa caricati su richiesta: non pesano sul primo caricamento
-const BodyMapCard = dynamic(() => import("@/features/body/body-view").then((m) => m.BodyMapCard), { ssr: false, loading: () => <Skeleton className="h-[420px] rounded-2xl" /> })
-const CompositionChart = dynamic(() => import("./composition-chart").then((m) => m.CompositionChart), { ssr: false, loading: () => <Skeleton className="h-[420px] rounded-2xl" /> })
-const WeightChart = dynamic(() => import("./weight-chart").then((m) => m.WeightChart), { ssr: false, loading: () => <Skeleton className="h-[360px] rounded-2xl" /> })
+// Vista analitica Biometria & Grafici: caricata SOLO quando aperta per tenere "Oggi" leggera su mobile
+const LazySkeleton = () => <Skeleton className="h-[340px] rounded-2xl" />
+const HeroCard = dynamic(() => import("./hero-card").then((m) => m.HeroCard), { ssr: false, loading: LazySkeleton })
+const KpiSection = dynamic(() => import("./kpi-section").then((m) => m.KpiSection), { ssr: false, loading: LazySkeleton })
+const EnergyCard = dynamic(() => import("./energy-card").then((m) => m.EnergyCard), { ssr: false, loading: LazySkeleton })
+const HealthStatusCard = dynamic(() => import("./health-status-card").then((m) => m.HealthStatusCard), { ssr: false, loading: LazySkeleton })
+const RecompositionHistory = dynamic(() => import("./recomposition-history").then((m) => m.RecompositionHistory), { ssr: false, loading: LazySkeleton })
+const BodyMapCard = dynamic(() => import("@/features/body/body-view").then((m) => m.BodyMapCard), { ssr: false, loading: LazySkeleton })
+const CompositionChart = dynamic(() => import("./composition-chart").then((m) => m.CompositionChart), { ssr: false, loading: LazySkeleton })
+const WeightChart = dynamic(() => import("./weight-chart").then((m) => m.WeightChart), { ssr: false, loading: LazySkeleton })
 
 const STALE_DAYS = 120
 
@@ -54,25 +71,76 @@ function cleanFirstName(displayName: string, email: string) {
   return name.split(/\s+/)[0] ?? null
 }
 
+function PairRow({ left, right }: { left: ReactNode; right: ReactNode }) {
+  return (
+    <div className="grid items-stretch gap-4 lg:grid-cols-2">
+      <div className="min-w-0 [&>*]:h-full">{left}</div>
+      <div className="min-w-0 [&>*]:h-full">{right}</div>
+    </div>
+  )
+}
+
 export function DashboardView() {
   const user = useSessionUser()
-  const experienceMode = useUiStore((s) => s.experienceMode)
+  const contextPref = useUiStore((s) => s.dashboardContext)
+  const setContextPref = useUiStore((s) => s.setDashboardContext)
+  const [viewMode, setViewMode] = useState<"focus" | "biometrics">("focus")
+  const [hasActiveWorkout, setHasActiveWorkout] = useState(false)
+
+  useEffect(() => {
+    const sync = () => setHasActiveWorkout(Boolean(draftInfo(user.id)))
+    sync()
+    window.addEventListener(DRAFT_EVENT, sync)
+    return () => window.removeEventListener(DRAFT_EVENT, sync)
+  }, [user.id])
+
   const { report, profile, isPending, error } = useBiometricReport()
   const training = useTraining()
   const workouts14d = training.workouts.filter((w) => w.workout_date >= shiftISO(todayISO(), -13)).length
+
+  const hour = new Date().getHours()
+  const resolvedContext: ResolvedDayContext = resolveDayContext(contextPref, hour, { hasActiveWorkout })
   const firstName = cleanFirstName(user.displayName, user.email)
-  const greeting = `${greetingForHour(new Date().getHours())}${firstName ? `, ${firstName}` : ""}`
+  const greeting = `${greetingForHour(hour)}${firstName ? `, ${firstName}` : ""}`
+
+  const contextPill = (
+    <div
+      className="spatial-segmented inline-flex items-center gap-0.5 rounded-xl p-1"
+      role="group"
+      aria-label="Contesto dashboard Oggi"
+    >
+      {DAY_CONTEXT_OPTIONS.map((opt) => {
+        const active = contextPref === opt
+        return (
+          <button
+            key={opt}
+            type="button"
+            aria-pressed={active}
+            title={DAY_CONTEXT_META[opt].hint}
+            onClick={() => setContextPref(opt)}
+            className={cn(
+              "rounded-lg px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap transition-colors",
+              active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {DAY_CONTEXT_META[opt].label}
+          </button>
+        )
+      })}
+    </div>
+  )
 
   const header = (
     <PageHeader
       icon={LayoutDashboard}
-      eyebrow={greeting}
+      eyebrow={`${greeting} · Modalità ${DAY_CONTEXT_META[resolvedContext].label}`}
       title="Oggi"
       description={
         report?.latest
-          ? `${formatDate(todayISO())} · ${report.chronological.length} controlli dal ${formatDate(report.chronological[0]?.checkup_date, "medium")}`
-          : `${formatDate(todayISO())} · Il tuo centro di controllo per corpo, allenamento e mente.`
+          ? `${formatDate(todayISO())} · ${DAY_CONTEXT_META[resolvedContext].hint}`
+          : `${formatDate(todayISO())} · Il tuo centro operativo per corpo, allenamento e mente.`
       }
+      actions={contextPill}
     />
   )
 
@@ -80,12 +148,11 @@ export function DashboardView() {
     return (
       <>
         {header}
-        <div className="space-y-6">
-          <Skeleton className="h-64 rounded-2xl" />
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-36 rounded-2xl" />
-            ))}
+        <div className="space-y-4">
+          <Skeleton className="h-24 rounded-2xl" />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Skeleton className="h-56 rounded-2xl" />
+            <Skeleton className="h-56 rounded-2xl" />
           </div>
         </div>
       </>
@@ -103,57 +170,83 @@ export function DashboardView() {
 
   const latest = report?.latest ?? null
   const stale = Boolean(latest && report?.daysSinceLatest !== null && (report?.daysSinceLatest ?? 0) > STALE_DAYS)
-  // Il banner copre già l'avviso "dati vecchi": niente doppioni nella lista
   const insights = report ? (stale ? report.insights.filter((i) => i.id !== "stale") : report.insights) : []
-  const jumpLinks = latest
-    ? [
-        { href: "#sec-body", label: "Corpo" },
-        { href: "#sec-today", label: "Quadro" },
-        { href: "#sec-kpi", label: "Indicatori" },
-        ...(experienceMode === "pro"
-          ? [
-              { href: "#sec-trend", label: "Andamento" },
-              { href: "#sec-analysis", label: "Analisi" },
-            ]
-          : []),
-      ]
-    : [{ href: "#sec-today", label: "Quadro" }]
+
+  const slots = {
+    coach: <DailyCoachCard />,
+    workout: <QuickWorkoutCard />,
+    mind: <MindDashboardCard />,
+    today: <TodayCard />,
+    execution: <ExecutionScoreCard hasAnyCheckup={Boolean(latest)} />,
+    activity: <ActivityCard />,
+    weekly: <WeeklySummaryCard />,
+  }
 
   return (
     <>
       {header}
       <QuickActionsBar />
-      <nav aria-label="Vai rapido alle sezioni" className="no-scrollbar -mx-3.5 mb-5 flex gap-1.5 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:mb-6 sm:px-0">
-        {jumpLinks.map((j) => (
-          <a
-            key={j.href}
-            href={j.href}
-            className="spatial-pill inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+
+      {latest && report && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div
+            className="spatial-segmented inline-flex items-center gap-1 rounded-xl p-1"
+            role="group"
+            aria-label="Vista Dashboard"
           >
-            {j.label}
-          </a>
-        ))}
-      </nav>
-      <div className="space-y-6 sm:space-y-9">
+            <button
+              type="button"
+              aria-pressed={viewMode === "focus"}
+              onClick={() => setViewMode("focus")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                viewMode === "focus" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Compass className="size-3.5" />
+              Focus Oggi
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "biometrics"}
+              onClick={() => setViewMode("biometrics")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                viewMode === "biometrics" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <BarChart3 className="size-3.5" />
+              Biometria &amp; Grafici
+            </button>
+          </div>
+          {hasActiveWorkout && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-[11px] font-medium text-primary">
+              Allenamento in corso
+            </span>
+          )}
+        </div>
+      )}
+
+      {viewMode === "focus" ? (
         <div className="space-y-4">
           <CheckinBanner />
           <DeloadDashboardBanner />
           {stale && report && (
             <div
               role="status"
-              className="glass flex flex-wrap items-center justify-between gap-3 rounded-[20px] border-warn/30 bg-warn/[0.06] px-4 py-3 text-sm"
+              className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border-warn/30 bg-warn/[0.06] px-4 py-3 text-sm"
             >
               <span className="flex items-center gap-2">
                 <CalendarClock className="size-4 shrink-0 text-warn" />
                 Ultimo controllo {report.daysSinceLatest} giorni fa: i dati potrebbero non riflettere la situazione attuale.
               </span>
-              <Button asChild size="sm" variant="outline" className="rounded-full">
+              <Button asChild size="sm" variant="outline" className="rounded-xl">
                 <Link href="/checkups?new=1">Aggiungi visita</Link>
               </Button>
             </div>
           )}
           {!latest && (
-            <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3.5 text-sm">
+            <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-sm">
               <span className="flex items-center gap-2.5">
                 <ScanLine className="size-4 shrink-0 text-primary" />
                 <span>
@@ -161,150 +254,156 @@ export function DashboardView() {
                 </span>
               </span>
               <div className="flex flex-wrap gap-2">
-                <Button asChild size="sm" className="rounded-full">
+                <Button asChild size="sm" className="rounded-xl">
                   <Link href="/checkups?new=1">Prima visita</Link>
                 </Button>
-                <Button asChild size="sm" variant="outline" className="rounded-full">
+                <Button asChild size="sm" variant="outline" className="rounded-xl">
                   <Link href="/bridge">Importa con AI</Link>
                 </Button>
               </div>
             </div>
           )}
+
           <GuidedIntro
-            title="Il tuo centro di controllo giornaliero"
-            description="Qui vedi subito cosa fare oggi senza perderti tra i grafici. Quando vuoi approfondire, apri le sezioni tecniche con un tocco."
+            title="Il tuo centro operativo giornaliero"
+            description="La vista si adatta a Mattina, Palestra e Sera mostrando subito le azioni prioritarie senza muri di grafici."
             steps={[
-              "Usa le azioni rapide qui sopra per registrare in 1 tocco",
-              "Controlla le priorità del Coach e la scheda di oggi",
-              "Fai un check-in mentale rapido di 15s",
+              "Scegli Auto o una fascia oraria in alto",
+              "Completa le azioni rapide in 1 tocco",
+              "Apri Biometria & Grafici quando vuoi analizzare i trend",
             ]}
           />
-          <DailyCoachCard />
-          <div className="grid items-stretch gap-4 lg:grid-cols-2">
-            <div className="min-w-0 [&>*]:h-full">
-              <QuickWorkoutCard />
-            </div>
-            <div className="min-w-0 [&>*]:h-full">
-              <MindDashboardCard />
-            </div>
-          </div>
-          {experienceMode === "pro" && latest && report && (
-            <GlassCard className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
-              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">FFMI</p>
-                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">{formatNumber(report.latestBia?.ffmi ?? latest.ffmi, 2)}</p>
-              </div>
-              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">WHtR (Vita/Alt.)</p>
-                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">{formatNumber(latest.waist_to_height, 3)}</p>
-              </div>
-              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">TDEE stimato</p>
-                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">
-                  {formatNumber(report.energy.tdee, 0)}
-                  <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
-                </p>
-              </div>
-              <div className="surface-inset rounded-2xl px-3.5 py-2.5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Sedute 14gg</p>
-                <p className="mt-1 font-display text-xl font-semibold tabular tracking-tight">{workouts14d}</p>
-              </div>
-            </GlassCard>
-          )}
-          <ExecutionScoreCard hasAnyCheckup={Boolean(latest)} />
+
           {latest && report && (
-            experienceMode === "guided" ? (
-              <AdvancedDisclosure
-                title="Riepilogo composizione corporea"
-                subtitle="Dettaglio ultima visita, obiettivo e metriche BIA principali"
-              >
-                <HeroCard report={report} profile={profile} user={user} />
-              </AdvancedDisclosure>
-            ) : (
-              <HeroCard report={report} profile={profile} user={user} />
-            )
+            <ProOnly>
+              <GlassCard className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 sm:gap-3 sm:p-3.5">
+                <div className="surface-inset rounded-xl px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">FFMI</p>
+                  <p className="mt-0.5 font-display text-lg font-semibold tabular tracking-tight">
+                    {formatNumber(report.latestBia?.ffmi ?? latest.ffmi, 2)}
+                  </p>
+                </div>
+                <div className="surface-inset rounded-xl px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">WHtR</p>
+                  <p className="mt-0.5 font-display text-lg font-semibold tabular tracking-tight">
+                    {formatNumber(latest.waist_to_height, 3)}
+                  </p>
+                </div>
+                <div className="surface-inset rounded-xl px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">TDEE stimato</p>
+                  <p className="mt-0.5 font-display text-lg font-semibold tabular tracking-tight">
+                    {formatNumber(report.energy.tdee, 0)}
+                    <span className="ml-1 text-[11px] font-normal text-muted-foreground">kcal</span>
+                  </p>
+                </div>
+                <div className="surface-inset rounded-xl px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Sedute 14gg</p>
+                  <p className="mt-0.5 font-display text-lg font-semibold tabular tracking-tight">{workouts14d}</p>
+                </div>
+              </GlassCard>
+            </ProOnly>
+          )}
+
+          {resolvedContext === "morning" && (
+            <>
+              {slots.coach}
+              <PairRow left={slots.mind} right={slots.today} />
+              <PairRow left={slots.workout} right={slots.execution} />
+            </>
+          )}
+
+          {resolvedContext === "training" && (
+            <>
+              <PairRow left={slots.workout} right={slots.coach} />
+              <PairRow left={slots.execution} right={slots.weekly} />
+              <PairRow left={slots.mind} right={slots.today} />
+            </>
+          )}
+
+          {resolvedContext === "evening" && (
+            <>
+              <PairRow left={slots.execution} right={slots.mind} />
+              <PairRow left={slots.activity} right={slots.today} />
+              <PairRow left={slots.coach} right={slots.weekly} />
+            </>
+          )}
+
+          {latest && report && (
+            <div className="flex justify-center pt-2">
+              <Button variant="outline" className="rounded-xl" onClick={() => setViewMode("biometrics")}>
+                <BarChart3 className="size-4" />
+                Apri Biometria, Mappa Corporea &amp; Grafici
+              </Button>
+            </div>
           )}
         </div>
+      ) : latest && report ? (
+        <div className="animate-page-in space-y-6 sm:space-y-8">
+          <HeroCard report={report} profile={profile} user={user} />
 
-        {latest && report && (
           <section id="sec-body" aria-labelledby="sec-body-title" className="scroll-mt-24">
-            <SectionHeader id="sec-body-title" icon={PersonStanding} title="Il tuo corpo" description="Circonferenze e variazioni degli ultimi mesi, cuore e analisi in un colpo d'occhio." />
+            <SectionHeader
+              id="sec-body-title"
+              icon={PersonStanding}
+              title="Il tuo corpo"
+              description="Circonferenze, variazioni recenti, cuore e analisi in un colpo d'occhio."
+            />
             <BodyMapCard />
           </section>
-        )}
 
-        <section id="sec-today" aria-labelledby="sec-today-title" className="scroll-mt-24">
-          <SectionHeader
-            id="sec-today-title"
-            icon={Compass}
-            title="Il tuo quadro"
-            description="Indice di salute, le azioni più utili adesso e cosa c'è in programma oggi."
-          />
-          <TodayCard />
-          <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-2">
-            <div className="min-w-0 [&>*]:h-full">
-              <ActivityCard />
-            </div>
-            <div className="min-w-0 [&>*]:h-full">
-              <WeeklySummaryCard />
-            </div>
-          </div>
-        </section>
+          <section id="sec-kpi" aria-labelledby="sec-kpi-title" className="scroll-mt-24">
+            <SectionHeader
+              id="sec-kpi-title"
+              icon={Gauge}
+              title="Indicatori"
+              description="Valori dell'ultima misura. Passa sul simbolo di informazione per la spiegazione di ogni termine."
+            />
+            <KpiSection report={report} />
+          </section>
 
-        {latest && report && (
-          <>
-            <section id="sec-kpi" aria-labelledby="sec-kpi-title" className="scroll-mt-24">
+          <PairRow left={slots.activity} right={slots.weekly} />
+
+          <AdvancedDisclosure
+            title="Andamento storico e grafici avanzati"
+            subtitle="Composizione corporea, curve di peso e bilancio energetico"
+          >
+            <section id="sec-trend" aria-labelledby="sec-trend-title" className="scroll-mt-24">
               <SectionHeader
-                id="sec-kpi-title"
-                icon={Gauge}
-                title="Indicatori"
-                description="Valori dell'ultima misura. Passa sul simbolo ⓘ per la spiegazione di ogni termine."
+                id="sec-trend-title"
+                icon={Activity}
+                title="Andamento"
+                description="Come sono cambiati peso e composizione nel periodo selezionato."
+                actions={<TimeRangeControl />}
               />
-              <KpiSection report={report} />
+              <div className="space-y-4">
+                <CompositionChart report={report} />
+                <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                  <WeightChart report={report} />
+                  <EnergyCard report={report} profile={profile} />
+                </div>
+              </div>
             </section>
+          </AdvancedDisclosure>
 
-            <AdvancedDisclosure
-              title="Andamento storico e grafici avanzati"
-              subtitle="Composizione corporea, curve di peso e bilancio energetico"
-            >
-              <section id="sec-trend" aria-labelledby="sec-trend-title" className="scroll-mt-24">
-                <SectionHeader
-                  id="sec-trend-title"
-                  icon={Activity}
-                  title="Andamento"
-                  description="Come sono cambiati peso e composizione nel periodo selezionato."
-                  actions={<TimeRangeControl />}
-                />
-                <div className="space-y-4">
-                  <CompositionChart report={report} />
-                  <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-                    <WeightChart report={report} />
-                    <EnergyCard report={report} profile={profile} />
-                  </div>
-                </div>
-              </section>
-            </AdvancedDisclosure>
-
-            <AdvancedDisclosure
-              title="Analisi biometrica e ricomposizione"
-              subtitle="Osservazioni automatiche del motore e storico per intervallo"
-            >
-              <section id="sec-analysis" aria-labelledby="sec-analysis-title" className="scroll-mt-24">
-                <SectionHeader
-                  id="sec-analysis-title"
-                  icon={Stethoscope}
-                  title="Analisi"
-                  description="Osservazioni automatiche del motore biometrico e storico della ricomposizione."
-                />
-                <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-                  <HealthStatusCard insights={insights} notes={report.notes} />
-                  <RecompositionHistory intervals={report.intervals} />
-                </div>
-              </section>
-            </AdvancedDisclosure>
-          </>
-        )}
-      </div>
+          <AdvancedDisclosure
+            title="Analisi biometrica e ricomposizione"
+            subtitle="Osservazioni automatiche del motore e storico per intervallo"
+          >
+            <section id="sec-analysis" aria-labelledby="sec-analysis-title" className="scroll-mt-24">
+              <SectionHeader
+                id="sec-analysis-title"
+                icon={Stethoscope}
+                title="Analisi"
+                description="Osservazioni automatiche del motore biometrico e storico della ricomposizione."
+              />
+              <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+                <HealthStatusCard insights={insights} notes={report.notes} />
+                <RecompositionHistory intervals={report.intervals} />
+              </div>
+            </section>
+          </AdvancedDisclosure>
+        </div>
+      ) : null}
     </>
   )
 }

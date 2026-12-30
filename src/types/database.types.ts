@@ -36,6 +36,7 @@ export type Database = {
           activity_level: Database["public"]["Enums"]["activity_level"]
           goal: string | null
           training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
+          experience_mode?: "guided" | "pro"
           checkin_cadence_days?: number
           cycle_tracking_enabled?: boolean
           cycle_last_start?: string | null
@@ -59,6 +60,7 @@ export type Database = {
           activity_level?: Database["public"]["Enums"]["activity_level"]
           goal?: string | null
           training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
+          experience_mode?: "guided" | "pro"
           checkin_cadence_days?: number
           cycle_tracking_enabled?: boolean
           cycle_last_start?: string | null
@@ -82,6 +84,7 @@ export type Database = {
           activity_level?: Database["public"]["Enums"]["activity_level"]
           goal?: string | null
           training_phase?: "auto" | "bulk" | "cut" | "recomp" | "maintenance" | "deload" | null
+          experience_mode?: "guided" | "pro"
           checkin_cadence_days?: number
           cycle_tracking_enabled?: boolean
           cycle_last_start?: string | null

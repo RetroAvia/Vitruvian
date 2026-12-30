@@ -1,17 +1,21 @@
 "use client"
 
 /**
- * Cache locale della sessione (avvio istantaneo).
- * Salva in localStorage lo stato delle query riuscite, legato all'utente e
- * valido 7 giorni (serve anche ad aprire l'app offline, es. in palestra); al riavvio i dati compaiono subito mentre arrivano quelli
- * aggiornati dal server. Cancellata al logout e alla disconnessione automatica.
+ * Cache locale della sessione (Local-First Light · IndexedDB asincrono).
+ * Salva in IndexedDB lo stato delle query riuscite, legato all'utente e
+ * valido 7 giorni (avvio istantaneo e apertura offline in palestra).
+ * Migra automaticamente ed elimina eventuali vecchie copie in localStorage.
+ * Cancellata integralmente al logout e alla disconnessione automatica.
  */
 import { dehydrate, hydrate, type QueryClient } from "@tanstack/react-query"
 
+import { idbClearAllStores, idbDelete, idbGet, idbSet } from "@/core/offline/idb"
+import { OUTBOX_CHANGED_EVENT } from "@/core/offline/outbox"
 import { clearTrainingStorage } from "@/features/training/session/storage"
 import { DEFAULT_UI_STATE, useUiStore } from "@/stores/ui-store"
 
-const KEY = "vitruvian-cache-v1"
+const LEGACY_LS_KEY = "vitruvian-cache-v1"
+const IDB_CACHE_KEY = "query-cache"
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const USER_SCOPED_PREFIXES = [
   "vitruvian-report-questions",
@@ -21,6 +25,7 @@ const USER_SCOPED_PREFIXES = [
   "vitruvian-last-activity",
   "vitruvian-diet-pdf-options",
   "vitruvian-deload-snooze-until",
+  "vitruvian-mind-guide-dismissed",
 ]
 
 interface Stored {
@@ -29,37 +34,67 @@ interface Stored {
   state: ReturnType<typeof dehydrate>
 }
 
-export function restoreCache(qc: QueryClient, userId: string) {
+function isValidStored(s: Stored | null | undefined, userId: string): s is Stored {
+  if (!s || typeof s !== "object") return false
+  return s.userId === userId && typeof s.savedAt === "number" && Date.now() - s.savedAt <= MAX_AGE_MS
+}
+
+export async function restoreCache(qc: QueryClient, userId: string): Promise<boolean> {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return
-    const s = JSON.parse(raw) as Stored
-    if (s.userId !== userId || Date.now() - s.savedAt > MAX_AGE_MS) {
-      localStorage.removeItem(KEY)
-      return
+    let stored = await idbGet<Stored>("kv", IDB_CACHE_KEY)
+
+    // Migrazione one-shot da localStorage sincrono legacy → IndexedDB asincrono
+    if (!stored && typeof localStorage !== "undefined") {
+      const legacyRaw = localStorage.getItem(LEGACY_LS_KEY)
+      if (legacyRaw) {
+        try {
+          const parsed = JSON.parse(legacyRaw) as Stored
+          localStorage.removeItem(LEGACY_LS_KEY)
+          if (isValidStored(parsed, userId)) {
+            stored = parsed
+            await idbSet("kv", IDB_CACHE_KEY, parsed)
+          }
+        } catch {
+          localStorage.removeItem(LEGACY_LS_KEY)
+        }
+      }
     }
-    hydrate(qc, s.state)
+
+    if (!stored) return false
+    if (!isValidStored(stored, userId)) {
+      await idbDelete("kv", IDB_CACHE_KEY)
+      return false
+    }
+
+    hydrate(qc, stored.state)
+    return true
   } catch {
-    /* cache corrotta o storage non disponibile: si ignora */
+    return false
   }
 }
 
-export function saveCache(qc: QueryClient, userId: string) {
+export async function saveCache(qc: QueryClient, userId: string): Promise<void> {
   try {
     const state = dehydrate(qc, {
       shouldDehydrateQuery: (q) =>
         q.state.status === "success" && !(q.queryKey[0] === "photos" && q.queryKey[1] === "urls"),
     })
-    localStorage.setItem(KEY, JSON.stringify({ userId, savedAt: Date.now(), state } satisfies Stored))
+    await idbSet<Stored>("kv", IDB_CACHE_KEY, { userId, savedAt: Date.now(), state })
+    try {
+      localStorage.removeItem(LEGACY_LS_KEY)
+    } catch {
+      /* ignore */
+    }
   } catch {
-    /* quota piena o storage bloccato: nessun problema, si lavora solo online */
+    /* storage bloccato: si continua online */
   }
 }
 
-/** Rimuove solo la cache offline delle pagine/query senza toccare timer o sessioni in corso (es. toggle Avvio istantaneo). */
-export function clearOfflineCacheOnly() {
+/** Rimuove solo la cache offline delle pagine/query senza toccare timer o outbox. */
+export async function clearOfflineCacheOnly(): Promise<void> {
   try {
-    localStorage.removeItem(KEY)
+    await idbDelete("kv", IDB_CACHE_KEY)
+    localStorage.removeItem(LEGACY_LS_KEY)
     localStorage.removeItem("vitruvian-sw-warm")
     navigator.serviceWorker?.controller?.postMessage({ type: "clear" })
     void caches?.keys().then((names) => Promise.all(names.filter((n) => n.startsWith("vt-pages-")).map((n) => caches.delete(n))))
@@ -68,10 +103,10 @@ export function clearOfflineCacheOnly() {
   }
 }
 
-/** Rimuove TUTTI i dati sanitari e preferenze personali dal dispositivo (logout, uscita automatica, cambio account). */
-export function clearLocalData(qc?: QueryClient) {
+/** Rimuove TUTTI i dati sanitari, outbox e preferenze personali dal dispositivo (logout / cambio account). */
+export function clearLocalData(qc?: QueryClient): Promise<void> {
   try {
-    localStorage.removeItem(KEY)
+    localStorage.removeItem(LEGACY_LS_KEY)
     localStorage.removeItem("vitruvian-sw-warm")
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i)
@@ -80,7 +115,6 @@ export function clearLocalData(qc?: QueryClient) {
       }
     }
     clearTrainingStorage()
-    // Ripristina le preferenze UI condivise per isolare account su dispositivi condivisi
     localStorage.removeItem("vitruvian-ui")
     useUiStore.setState({
       ...DEFAULT_UI_STATE,
@@ -92,7 +126,6 @@ export function clearLocalData(qc?: QueryClient) {
     /* ignore */
   }
   qc?.clear()
-  // copie delle pagine salvate dal service worker (funzionamento offline)
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: "clear" })
     navigator.serviceWorker?.controller?.postMessage({ type: "rest-clear" })
@@ -100,4 +133,13 @@ export function clearLocalData(qc?: QueryClient) {
   } catch {
     /* ignore */
   }
+  return idbClearAllStores()
+    .catch(() => {})
+    .finally(() => {
+      try {
+        window.dispatchEvent(new Event(OUTBOX_CHANGED_EVENT))
+      } catch {
+        /* SSR */
+      }
+    })
 }

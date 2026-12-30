@@ -1,28 +1,35 @@
 # Vitruvian — Project Guide
 
-> **Cos'è questo file**: Riferimento operativo sintetico per sviluppare, verificare e rilasciare **Vitruvian** (Health, Body Composition, Training, Nutrition, Skincare & Mind-Body OS PWA privata).
+> **Cos'è questo file**: Riferimento operativo sintetico per sviluppare, verificare e rilasciare **Vitruvian v2** (Health, Body Composition, Training, Nutrition, Skincare & Mind-Body OS PWA privata).
 
 ## Stack & Deployment
 - **Frontend**: Next.js 16 (App Router, `src/proxy.ts`), React 19.2, TypeScript strict, Tailwind CSS v4, Radix UI / shadcn, Recharts v3, Lucide SVG.
-- **State & Data**: TanStack Query v5 (`localStorage` persistence scoped per `userId`), Zustand (`vitruvian-ui` palette/mode/coach preferences), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
+- **State & Local-First Light**: TanStack Query v5 con persistenza **IndexedDB asincrona** (`src/core/offline/idb.ts`, `src/lib/local-cache.ts`, migrazione automatica da `localStorage` legacy, TTL 7gg, scoped per `userId`), **Universal Idempotent Outbox** (`src/core/offline/outbox.ts` + `UniversalOutboxProvider`), Zustand (`vitruvian-ui` v2 con accenti normalizzati e `dashboardContext`), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
 - **Deploy**: GitHub `RetroAvia/Vitruvian` → Vercel (`prj_vt64DgWW0H1O5JfulzByPwsViTaO`, regione `fra1`). Push su `main` con `git -c http.sslBackend=openssl push origin main`.
-- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v10` corrente), `<meta name="theme-color">` sincronizzato live da `ThemeColorSync`.
+- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v11` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
 
-## Architettura Query & Prestazioni
+## Architettura Query, Esperienza & Prestazioni
+- **6 Hub & Route Preservation**: `src/config/nav.ts` organizza le 19 route esistenti in 6 Hub (`Oggi`, `Allenamento`, `Nutrizione`, `Corpo & Salute`, `Mente & Cura`, `Coach & Dati`) con `HubSubNav` route-backed (`<nav>` + `<Link aria-current="page">`, mai ARIA `tablist`), breadcrumb 2 livelli in `Topbar` e dock mobile 4 Hub + `Esplora`.
+- **Dashboard "Oggi" Adattiva**: `src/features/dashboard/engine/day-context.ts` adatta ordine e priorità tra `Mattina`, `Palestra` (anche automatica se c'è un allenamento attivo) e `Sera`, con override pill `Auto · Mattina · Palestra · Sera` e split lazy `Focus Oggi` / `Biometria & Grafici`.
+- **Experience Tier per Account**: `profiles.experience_mode` (`20261230000001_profile_experience_mode.sql`, con fallback `42703` retrocompatibile) gestito da `src/core/experience/use-experience-tier.ts`, `<ProOnly>` e `<GuidedOnly>`.
 - **Canonical Query Keys (Zero Duplicate Fetch & Zero Truncation)**:
   - `useHealthDays(days)`: fetch canonico `90` giorni su `queryKeys.health.days(90)`, slicing via `select`.
   - `useSkincareLogs(limit)`: fetch canonico `30` righe su `queryKeys.skincare.logs`, slicing via `select`.
   - `useMentalDailyLogs`, `useThoughtJournal`, `useRegulationSessions`, `useCognitiveDailyLoad`: chiavi canoniche (`60` / `80` / `40` / `60`) con slicing via `select`.
   - `DailyCoachCard`: condivide `useMealLogs(from30)` con `TodayCard`, `ExecutionScoreCard` e `useHealthContext`.
-- **Dynamic Imports**: Recharts, `BodyMapCard` e i pannelli secondari di `/training`, `/mind`, `/trends`, `/labs` usano `next/dynamic(..., { ssr: false })`.
-- **Modern Web Platform**: Preferire `.toSorted()`, `.toReversed()`, `.findLast()` e `AbortSignal.timeout(ms)` (mantenere `modern-web-guidance legacy-scan src` a `0` finding).
+- **Dynamic Imports**: Recharts, `BodyMapCard`, la vista analitica `Biometria & Grafici` su `/dashboard` e i pannelli secondari di `/training`, `/mind`, `/trends`, `/labs` usano `next/dynamic(..., { ssr: false })`.
+- **Modern Web Platform**: Preferire `.toSorted()`, `.toReversed()`, `.findLast()` e `AbortSignal.timeout(ms)`. `scrollbar-color` con fallback `@supports not (scrollbar-color: auto)` (senza transizioni su `scrollbar-color`), `accent-color: var(--primary)`.
 
 ## Design System & Invarianti UX/Sicurezza
+- **Precision Biometric (Whoop × Linear × Oura)**: dark OLED `#090B0E` / `#11141A` / `#171B23` e porcellana light `#F7F8FA` / `#FFFFFF`, **zero `backdrop-filter` sulle card di contenuto** (blur leggero solo su nav/popover/pillole fisse), 3 accenti discreti (`precision_teal`, `titanium_amber`, `clinical_emerald` con normalizzazione automatica dai 5 ID legacy) + accenti di dominio semantici fissi (`--domain-training`, `--domain-nutrition`, `--domain-body`, `--domain-mind`, `--domain-coach`).
 - **Zero Raw UI Emojis in JSX**: `<Emoji e={...} />` risolve icone vettoriali Lucide tramite `src/components/shared/emoji-map.ts`; usare solo icone SVG in tutto il markup `src/**/*.tsx`.
-- **Temi & Accessibilità**: Design system **Apple Spatial Glass** adattivo (Chiaro/Scuro/Auto, stile Room-OS: vetro smerigliato, bordo speculare 1px, sfondo radiale silenzioso, navigazione a 2 livelli con sezioni collassabili + dock mobile `Esplora` e Quick Actions 1-tap su `/dashboard`), 5 palette (`equilibrio`, `obsidian_gold`, `botanical`, `nordic_coral`, `cyber_cyan`), `ThemeColorSync`, indicatori tab geometrici WCAG 1.4.1 (`::after` + `forced-colors: Highlight`) e scorciatoie `Ctrl/⌘ + K` e `/`.
-- **Sicurezza (non negoziabile)**: Mantenere gate `proxy.ts` + `AppLayout` (`aal2` MFA), CSP in produzione (`next.config.ts`), `clearLocalData()` al logout, rate-limit API e HMAC bridge. Non toccare `README.md`.
+- **Sicurezza (non negoziabile)**: Mantenere gate `proxy.ts` + `AppLayout` (`aal2` MFA), CSP in produzione (`next.config.ts`), `clearLocalData()` al logout (svuota `localStorage`, IndexedDB `kv`+`outbox`, `useUiStore` e cache SW), rate-limit API e HMAC bridge. Non toccare `README.md`.
 
 ## Verifica Pre-Rilascio
 ```powershell
 npm run typecheck; npm run lint; npx vitest run; npm run build
+```
+Per i test E2E smoke Playwright (`e2e/critical-flows.spec.ts`):
+```powershell
+npm run test:e2e
 ```

@@ -11,7 +11,7 @@
  *  - Notifiche del recupero: "push" dal server a fine recupero, "rest-show" dalla
  *    pagina quando blocchi il telefono (esercizio, serie, ora di fine).
  */
-const VERSION = "v10"
+const VERSION = "v11"
 const STATIC = `vt-static-${VERSION}`
 const PAGES = `vt-pages-${VERSION}`
 const ASSETS = `vt-assets-${VERSION}`
@@ -142,7 +142,7 @@ async function navigation(event) {
     return await network
   } catch {
     return new Response(
-      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vitruvian · offline</title><body style="font-family:system-ui;background:#0b0f17;color:#e6edf3;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px"><div><h1 style="font-size:20px">Sei offline</h1><p style="opacity:.7">Questa pagina non è ancora salvata sul dispositivo.</p><p><a href="/training" style="display:inline-block;margin:8px;padding:10px 18px;border-radius:12px;background:#22d3ee;color:#0b0f17;text-decoration:none;font-weight:600">Allenamento</a><a href="/dashboard" style="display:inline-block;margin:8px;padding:10px 18px;border-radius:12px;border:1px solid #2a3442;color:#e6edf3;text-decoration:none">Dashboard</a></p></div></body>',
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vitruvian · offline</title><body style="font-family:system-ui;background:#090B0E;color:#F4F6FA;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px"><div><h1 style="font-size:20px">Sei offline</h1><p style="opacity:.7">Questa pagina non è ancora salvata sul dispositivo.</p><p><a href="/training" style="display:inline-block;margin:8px;padding:10px 18px;border-radius:12px;background:#2ba4b5;color:#090B0E;text-decoration:none;font-weight:600">Allenamento</a><a href="/dashboard" style="display:inline-block;margin:8px;padding:10px 18px;border-radius:12px;border:1px solid #2a3140;color:#F4F6FA;text-decoration:none">Oggi</a></p></div></body>',
       { status: 503, headers: { "content-type": "text/html; charset=utf-8" } },
     )
   }

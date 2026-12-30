@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { useUiStore } from "@/stores/ui-store"
+import { normalizePaletteId, useUiStore } from "@/stores/ui-store"
 
 function makeQueryClient() {
   return new QueryClient({
@@ -22,7 +22,7 @@ function makeQueryClient() {
   })
 }
 
-const THEME_COLORS = { light: "#f7f6f2", dark: "#090c14" } as const
+const THEME_COLORS = { light: "#F7F8FA", dark: "#090B0E" } as const
 
 function ThemeColorSync() {
   const { resolvedTheme } = useTheme()
@@ -59,7 +59,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   // Sincronizza la palette colori selezionata sul tag <html>
   useEffect(() => {
-    document.documentElement.dataset.palette = palette || "equilibrio"
+    document.documentElement.dataset.palette = normalizePaletteId(palette)
   }, [palette])
 
   return (

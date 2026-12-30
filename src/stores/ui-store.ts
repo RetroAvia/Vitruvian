@@ -26,9 +26,25 @@ export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
 
 export type CheckupColumnGroup = "bia" | "circ" | "index"
 
-export type PaletteId = "equilibrio" | "obsidian_gold" | "botanical" | "nordic_coral" | "cyber_cyan"
+export type PaletteId = "precision_teal" | "titanium_amber" | "clinical_emerald"
 export type ExperienceMode = "guided" | "pro"
 export type CoachTone = "intense" | "balanced" | "calm"
+export type DashboardContextMode = "auto" | "morning" | "training" | "evening"
+
+/** Normalizza anche gli ID legacy delle vecchie 5 palette verso i 3 accenti Precision Biometric. */
+export function normalizePaletteId(value: unknown): PaletteId {
+  switch (value) {
+    case "titanium_amber":
+    case "obsidian_gold":
+    case "nordic_coral":
+      return "titanium_amber"
+    case "clinical_emerald":
+    case "botanical":
+      return "clinical_emerald"
+    default:
+      return "precision_teal"
+  }
+}
 
 export const PALETTES: Array<{
   id: PaletteId
@@ -37,34 +53,22 @@ export const PALETTES: Array<{
   swatches: [string, string, string]
 }> = [
   {
-    id: "equilibrio",
-    label: "Equilibrio",
-    description: "Ottanio minerale e salvia calda: pulito, senza tempo, adatto a chiunque.",
-    swatches: ["#3892a1", "#4ca382", "#c89a45"],
+    id: "precision_teal",
+    label: "Ottanio Precisione",
+    description: "Identità principale Vitruvian: nitida, clinica e riposante su OLED e porcellana.",
+    swatches: ["#2BA4B5", "#27B07D", "#D59632"],
   },
   {
-    id: "obsidian_gold",
-    label: "Ossidiana & Oro",
-    description: "Contrasto editoriale caldo con ambra dorata e accenti cremesi.",
-    swatches: ["#e0aa47", "#48a684", "#cf5558"],
+    id: "titanium_amber",
+    label: "Ambra Titanio",
+    description: "Contrasto caldo ad alta leggibilità ispirato a cronografi tecnici in titanio.",
+    swatches: ["#DFA845", "#27B07D", "#D75F62"],
   },
   {
-    id: "botanical",
-    label: "Salvia & Bosco",
-    description: "Verde botanico riposante e terracotta leggera per lunghe sessioni.",
-    swatches: ["#5aa074", "#c5875e", "#6c87b0"],
-  },
-  {
-    id: "nordic_coral",
-    label: "Corallo & Ardesia",
-    description: "Energico ma raffinato: corallo morbido e blu ardesia scandinavo.",
-    swatches: ["#d66e64", "#5589a8", "#50a388"],
-  },
-  {
-    id: "cyber_cyan",
-    label: "Ciano Tecnico",
-    description: "Stile strumentale ad alta precisione con ciano e indaco luminosi.",
-    swatches: ["#22b8d4", "#8e82ec", "#39c496"],
+    id: "clinical_emerald",
+    label: "Smeraldo Clinico",
+    description: "Biometria sobria e naturale, ideale per consultazione prolungata di grafici e referti.",
+    swatches: ["#37B37F", "#2BA4B5", "#D59632"],
   },
 ]
 
@@ -77,6 +81,8 @@ export const COACH_TONES: Array<{ id: CoachTone; label: string; hint: string }> 
 interface UiState {
   sidebarCollapsed: boolean
   timeRange: TimeRange
+  /** Contesto temporale della Dashboard Oggi */
+  dashboardContext: DashboardContextMode
   /** Palette colori universale */
   palette: PaletteId
   /** Livello esperienza: Guidata (principianti) vs Esperta (pro) */
@@ -115,6 +121,7 @@ interface UiState {
   dismissedAdvice: Record<string, string>
   toggleSidebar: () => void
   setTimeRange: (range: TimeRange) => void
+  setDashboardContext: (ctx: DashboardContextMode) => void
   setPalette: (palette: PaletteId) => void
   setExperienceMode: (mode: ExperienceMode) => void
   setCoachTone: (tone: CoachTone) => void
@@ -140,7 +147,8 @@ interface UiState {
 export const DEFAULT_UI_STATE = {
   sidebarCollapsed: false,
   timeRange: "all" as TimeRange,
-  palette: "equilibrio" as PaletteId,
+  dashboardContext: "auto" as DashboardContextMode,
+  palette: "precision_teal" as PaletteId,
   experienceMode: "pro" as ExperienceMode,
   coachTone: "intense" as CoachTone,
   autoCoachEnabled: true,
@@ -169,7 +177,8 @@ export const useUiStore = create<UiState>()(
       dismissedAdvice: {},
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTimeRange: (timeRange) => set({ timeRange }),
-      setPalette: (palette) => set({ palette }),
+      setDashboardContext: (dashboardContext) => set({ dashboardContext }),
+      setPalette: (palette) => set({ palette: normalizePaletteId(palette) }),
       setExperienceMode: (experienceMode) => set({ experienceMode }),
       setCoachTone: (coachTone) => set({ coachTone }),
       setAutoCoachEnabled: (autoCoachEnabled) => set({ autoCoachEnabled }),
@@ -204,7 +213,18 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "vitruvian-ui",
-      version: 1,
+      version: 2,
+      migrate: (persistedState) => {
+        const s = (persistedState ?? {}) as Record<string, unknown>
+        return {
+          ...s,
+          palette: normalizePaletteId(s.palette),
+          dashboardContext:
+            s.dashboardContext === "morning" || s.dashboardContext === "training" || s.dashboardContext === "evening"
+              ? s.dashboardContext
+              : "auto",
+        } as unknown as UiState
+      },
       storage: createJSONStorage(() =>
         typeof window !== "undefined" && window.localStorage ? window.localStorage : noopStorage,
       ),

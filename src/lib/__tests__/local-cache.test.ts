@@ -1,6 +1,8 @@
 import { QueryClient } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { __resetIdbForTests } from "@/core/offline/idb"
+
 function createStorageMock() {
   const store = new Map<string, string>()
   return {
@@ -25,12 +27,13 @@ function createStorageMock() {
   }
 }
 
-describe("local-cache", () => {
+describe("local-cache (IndexedDB async)", () => {
   let storage: ReturnType<typeof createStorageMock>
   let postMessageMock: ReturnType<typeof vi.fn>
   let cacheDeleteMock: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
+    __resetIdbForTests()
     storage = createStorageMock()
     postMessageMock = vi.fn()
     cacheDeleteMock = vi.fn().mockResolvedValue(true)
@@ -41,12 +44,13 @@ describe("local-cache", () => {
       serviceWorker: { controller: { postMessage: postMessageMock } },
     })
     vi.stubGlobal("caches", {
-      keys: vi.fn().mockResolvedValue(["vt-pages-v3", "vt-static-v3"]),
+      keys: vi.fn().mockResolvedValue(["vt-pages-v10", "vt-static-v10"]),
       delete: cacheDeleteMock,
     })
   })
 
   afterEach(() => {
+    __resetIdbForTests()
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
@@ -57,19 +61,35 @@ describe("local-cache", () => {
     qc.setQueryData(["profile", "u1"], { name: "Mario" })
     qc.setQueryData(["photos", "urls"], ["https://signed.url"])
 
-    saveCache(qc, "u1")
+    await saveCache(qc, "u1")
 
     const qcOther = new QueryClient()
-    restoreCache(qcOther, "u2")
+    expect(await restoreCache(qcOther, "u2")).toBe(false)
     expect(qcOther.getQueryData(["profile", "u1"])).toBeUndefined()
-    expect(storage.getItem("vitruvian-cache-v1")).toBeNull()
 
-    // Risalva e ripristina per u1
-    saveCache(qc, "u1")
+    await saveCache(qc, "u1")
     const qcSame = new QueryClient()
-    restoreCache(qcSame, "u1")
+    expect(await restoreCache(qcSame, "u1")).toBe(true)
     expect(qcSame.getQueryData(["profile", "u1"])).toEqual({ name: "Mario" })
     expect(qcSame.getQueryData(["photos", "urls"])).toBeUndefined()
+  })
+
+  it("migra automaticamente una cache legacy da localStorage ed elimina la chiave sincrona", async () => {
+    const { restoreCache } = await import("../local-cache")
+    const qcSource = new QueryClient()
+    qcSource.setQueryData(["health", "days", 90], [{ day: "2026-06-01", steps: 8500 }])
+
+    const { dehydrate } = await import("@tanstack/react-query")
+    storage.setItem(
+      "vitruvian-cache-v1",
+      JSON.stringify({ userId: "u1", savedAt: Date.now(), state: dehydrate(qcSource) }),
+    )
+
+    const qcTarget = new QueryClient()
+    const restored = await restoreCache(qcTarget, "u1")
+    expect(restored).toBe(true)
+    expect(qcTarget.getQueryData(["health", "days", 90])).toEqual([{ day: "2026-06-01", steps: 8500 }])
+    expect(storage.getItem("vitruvian-cache-v1")).toBeNull()
   })
 
   it("scarta la cache scaduta dopo 7 giorni", async () => {
@@ -79,18 +99,18 @@ describe("local-cache", () => {
     const { restoreCache, saveCache } = await import("../local-cache")
     const qc = new QueryClient()
     qc.setQueryData(["biometrics"], { weight: 75 })
-    saveCache(qc, "u1")
+    await saveCache(qc, "u1")
 
     vi.advanceTimersByTime(7 * 24 * 60 * 60 * 1000 + 1000)
 
     const qc2 = new QueryClient()
-    restoreCache(qc2, "u1")
+    expect(await restoreCache(qc2, "u1")).toBe(false)
     expect(qc2.getQueryData(["biometrics"])).toBeUndefined()
-    expect(storage.getItem("vitruvian-cache-v1")).toBeNull()
   })
 
-  it("clearLocalData rimuove tutte le chiavi utente e ripristina DEFAULT_UI_STATE", async () => {
+  it("clearLocalData rimuove tutte le chiavi utente, outbox IDB e ripristina DEFAULT_UI_STATE", async () => {
     const { clearLocalData } = await import("../local-cache")
+    const { enqueueOutboxMutation, listOutbox } = await import("@/core/offline/outbox")
     const { DEFAULT_UI_STATE, useUiStore } = await import("@/stores/ui-store")
 
     useUiStore.setState({
@@ -106,21 +126,26 @@ describe("local-cache", () => {
     storage.setItem("vitruvian-sw-warm", "123")
     storage.setItem("vitruvian-diet-pdf-options", "{}")
     storage.setItem("vitruvian-deload-snooze-until", "2026-06-20")
+    storage.setItem("vitruvian-mind-guide-dismissed", "1")
     storage.setItem("vitruvian-workout-draft-v3:u1", "{}")
     storage.setItem("vitruvian-outbox-v1:u1", "[]")
     storage.setItem("vitruvian-ui", "{}")
 
+    await enqueueOutboxMutation({ userId: "u1", domain: "hydration", action: "add", payload: { ml: 250 } })
+
     const qc = new QueryClient()
     qc.setQueryData(["test"], 1)
 
-    clearLocalData(qc)
+    await clearLocalData(qc)
 
     expect(storage.getItem("vitruvian-cache-v1")).toBeNull()
     expect(storage.getItem("vitruvian-diet-pdf-options")).toBeNull()
     expect(storage.getItem("vitruvian-deload-snooze-until")).toBeNull()
+    expect(storage.getItem("vitruvian-mind-guide-dismissed")).toBeNull()
     expect(storage.getItem("vitruvian-workout-draft-v3:u1")).toBeNull()
     expect(storage.getItem("vitruvian-outbox-v1:u1")).toBeNull()
     expect(storage.getItem("vitruvian-ui")).toBeNull()
+    expect(await listOutbox("u1")).toEqual([])
 
     const state = useUiStore.getState()
     expect(state.restSound).toBe(DEFAULT_UI_STATE.restSound)

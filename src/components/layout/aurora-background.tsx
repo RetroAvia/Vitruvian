@@ -1,12 +1,11 @@
 /**
- * Sfondo ambientale stile Apple Spatial / Room-OS:
- * due aloni radiali morbidi e silenziosi (niente griglia tecnica né linee neon).
+ * Sfondo Precision Biometric: superficie pulita OLED/porcellana con un velo
+ * radiale superiore statico solo su desktop (zero animazioni GPU costose).
  */
 export function AuroraBackground() {
   return (
     <div aria-hidden className="no-print pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
-      <div className="aurora-blob absolute -left-[18%] -top-[28%] h-[68vmax] w-[68vmax] rounded-full opacity-60 dark:opacity-100 [background:radial-gradient(closest-side,color-mix(in_oklab,var(--neon)_9%,transparent),transparent_72%)]" />
-      <div className="aurora-blob absolute -right-[18%] -top-[16%] h-[60vmax] w-[60vmax] rounded-full opacity-55 dark:opacity-100 [animation-delay:-11s] [background:radial-gradient(closest-side,color-mix(in_oklab,var(--bia)_7%,transparent),transparent_72%)]" />
+      <div className="hidden lg:block [background:radial-gradient(60%_42%_at_50%_-6%,color-mix(in_oklab,var(--primary)_7%,transparent),transparent_72%)] absolute inset-0" />
     </div>
   )
 }
