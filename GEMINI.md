@@ -6,7 +6,12 @@
 - **Frontend**: Next.js 16 (App Router, `src/proxy.ts`), React 19.2, TypeScript strict, Tailwind CSS v4, Radix UI / shadcn, Recharts v3, Lucide SVG.
 - **State & Local-First Light**: TanStack Query v5 con persistenza **IndexedDB asincrona** (`src/core/offline/idb.ts`, `src/lib/local-cache.ts`, migrazione automatica da `localStorage` legacy, TTL 7gg, scoped per `userId`), **Universal Idempotent Outbox** (`src/core/offline/outbox.ts` + `UniversalOutboxProvider`), Zustand (`vitruvian-ui` v2 con accenti normalizzati e `dashboardContext`), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
 - **Deploy**: GitHub `RetroAvia/Vitruvian` → Vercel (`prj_vt64DgWW0H1O5JfulzByPwsViTaO`, regione `fra1`). Push su `main` con `git -c http.sslBackend=openssl push origin main`.
-- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v14` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v15` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+
+## Corpo/Clinico Pro & Correlazioni N=1 (v2 Fase 5)
+- **Correlazioni Personali N=1**: `src/features/trends/engine/n1-correlations.ts` (Pearson `r` & Spearman `rho`, lag-0/lag-1, soglia rigorosa `n >= 14`, `|r| >= 0.30`, `p <= 0.05`, disclaimer causale) + `N1CorrelationsCard` in `/trends`.
+- **Progress Photos Pro**: BIA Delta Strip (`Δ Peso`, `Δ MG%`, `Δ FFM`, `Δ Vita`) in `before-after-slider.tsx` + `ghost-camera-dialog.tsx` (Ghost Overlay di allineamento rispetto alla foto precedente, EXIF sempre rimossi da `image-process.ts`).
+- **Range Ottimali Atletici & Report 2.0**: `src/features/labs/engine/optimal-ranges.ts` + toggle `Clinico / Ottimale Atletico` in `/labs`; `report-view.tsx` aggiornato con filtri sezioni stampabili, TDEE reale adattivo, esami ottimali e mesociclo attivo.
 
 ## Hub Nutrizione Pro (v2 Fase 4)
 - **Checklist Decomposta & Lazy Catalog**: `meal-checklist.tsx` spezzato in `checklist/meal-done-editor.tsx`, `checklist/meal-swap-editor.tsx`, `checklist/meal-extra-section.tsx` con dynamic import di `FoodPicker` e `food-catalog.ts` (44 KB).

@@ -20,17 +20,22 @@ import { useHealthDays } from "@/features/health/api/health"
 import { summarizeHealth } from "@/features/health/engine/health"
 import { useLabResults } from "@/features/labs/api/labs"
 import { derivedFlag } from "@/features/labs/engine/derived"
+import { evaluateOptimalRange, formatOptimalRangeLabel } from "@/features/labs/engine/optimal-ranges"
 import { analyzeLabs } from "@/features/labs/engine/report"
 import { FLAG_LABELS } from "@/features/labs/engine/status"
 import { useMedicalReports } from "@/features/medical/api/medical"
 import { useDietPlans, useMealLogs, usePlanTree } from "@/features/nutrition/api/nutrition"
+import { computeAdaptiveTdee } from "@/features/nutrition/engine/adaptive-tdee"
 import { adherenceScore, adherenceSeries } from "@/features/nutrition/engine/adherence"
 import { energyBalance, perKg } from "@/features/nutrition/engine/balance"
+import { effectiveMealTotals } from "@/features/nutrition/engine/meal-log-details"
 import { dayForDate, dayTotals } from "@/features/nutrition/engine/totals"
 import { useSkincareProducts, useSkincareRoutines } from "@/features/skincare/api/skincare"
 import { useSupplements } from "@/features/supplements/api/supplements"
 import { computeTotals } from "@/features/supplements/engine/analysis"
+import { useMesocycles } from "@/features/training/api/mesocycles"
 import { MUSCLES } from "@/features/training/engine/catalog"
+import { computeMesocycleProgress } from "@/features/training/engine/mesocycle"
 import { useTraining } from "@/features/training/hooks/use-training"
 import { GOAL_LABELS } from "@/features/training/types"
 import { formatDate, formatNumber, formatSigned, isNum, shiftISO, todayISO } from "@/lib/format"
@@ -60,8 +65,16 @@ export function ReportView() {
   // domande per il nutrizionista: per utente, sul solo dispositivo
   const NOTES_KEY = `vitruvian-report-questions:${user.id}`
   const logsQ = useMealLogs(from)
-  const { report: training } = useTraining()
+  const { report: training, workouts } = useTraining()
+  const mesocyclesQ = useMesocycles()
   const supplementsQ = useSupplements()
+  const [sections, setSections] = useState({
+    biometrics: true,
+    nutrition: true,
+    training: true,
+    labs: true,
+    extras: true,
+  })
   const medicalQ = useMedicalReports()
   const healthQ = useHealthDays(14)
   const skincareRoutQ = useSkincareRoutines()
@@ -214,8 +227,31 @@ export function ReportView() {
     const balance = energyBalance(kcal, report.energy.tdee, report.energy.bmr)
     const protein = totals && totals.protein_g > 0 ? totals.protein_g : tree.plan.target_protein_g
     const adh = adherenceScore(adherenceSeries(tree.days, logsQ.data ?? [], todayISO(), 14, tree.plan.valid_from))
-    return { plan: tree.plan, kcal, balance, proteinKg: perKg(protein, report.latest?.weight_kg), adh }
+    const byDate = new Map<string, number>()
+    const mealById = new Map(tree.days.flatMap((d) => d.meals.map((m) => [m.id, m])))
+    for (const l of logsQ.data ?? []) {
+      if (l.status !== "done" && l.status !== "swapped") continue
+      const m = mealById.get(l.meal_id)
+      if (!m) continue
+      byDate.set(l.log_date, (byDate.get(l.log_date) ?? 0) + effectiveMealTotals(m, l).macros.kcal)
+    }
+    const adaptive = computeAdaptiveTdee({
+      weights: report.chronological.filter((c) => isNum(c.weight_kg)).map((c) => ({ date: c.checkup_date, weightKg: c.weight_kg as number })),
+      intakes: [...byDate.entries()].map(([date, kcalVal]) => ({ date, kcal: kcalVal })),
+      formulaTdee: report.energy.tdee,
+      today: todayISO(),
+    })
+    return { plan: tree.plan, kcal, balance, proteinKg: perKg(protein, report.latest?.weight_kg), adh, adaptive }
   }, [treeQ.data, report, logsQ.data])
+
+  const activeMesoStatus = useMemo(() => {
+    const active = (mesocyclesQ.data ?? []).find((m) => m.status === "active")
+    if (!active) return null
+    return {
+      name: active.name,
+      progress: computeMesocycleProgress(active, workouts, todayISO(), training?.plan?.sessionsPerWeek ?? 4),
+    }
+  }, [mesocyclesQ.data, workouts, training?.plan?.sessionsPerWeek])
 
   const header = (
     <PageHeader
@@ -278,6 +314,31 @@ export function ReportView() {
   return (
     <>
       {header}
+      <div className="no-print mx-auto mb-4 flex max-w-4xl flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sezioni PDF:</span>
+        {(
+          [
+            ["biometrics", "Biometria"],
+            ["nutrition", "Dieta & TDEE"],
+            ["training", "Allenamento"],
+            ["labs", "Esami"],
+            ["extras", "Integratori & Salute"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={sections[key]}
+            onClick={() => setSections((p) => ({ ...p, [key]: !p[key] }))}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+              sections[key] ? "border-primary/40 bg-primary/12 text-primary" : "border-border text-muted-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <article className="print-sheet glass-raised mx-auto max-w-4xl space-y-8 rounded-2xl p-6 text-sm sm:p-10">
         {/* Intestazione */}
         <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
@@ -304,6 +365,7 @@ export function ReportView() {
           </div>
         </header>
 
+        {sections.biometrics && (
         <Section title="Misure e variazioni">
           <div className="overflow-x-auto">
             <table className="w-full tabular">
@@ -347,6 +409,7 @@ export function ReportView() {
             n.c. = non confrontabile: valore BIA misurato con uno strumento diverso. Massa magra (FFM) = peso − massa grassa.
           </p>
         </Section>
+        )}
 
         {(report.lastRecomp || report.segmentRecomp) && (
           <Section title="Ricomposizione corporea">
@@ -402,16 +465,21 @@ export function ReportView() {
           </Section>
         )}
 
-        {nutrition && (
-          <Section title="Alimentazione">
+        {sections.nutrition && nutrition && (
+          <Section title="Alimentazione & TDEE Adattivo">
             <ul className="space-y-1">
               <li>
                 Piano attivo: <strong>{nutrition.plan.name}</strong>
                 {nutrition.kcal !== null && ` · ${formatNumber(nutrition.kcal, 0)} kcal`}
               </li>
+              {nutrition.adaptive.estimatedTdee !== null && (
+                <li>
+                  TDEE reale adattivo: <strong>{formatNumber(nutrition.adaptive.estimatedTdee, 0)} kcal</strong> (confidenza {nutrition.adaptive.confidence} · peso trend EMA {formatNumber(nutrition.adaptive.latestTrendKg, 1)} kg)
+                </li>
+              )}
               {nutrition.balance.status !== "unknown" && (
                 <li>
-                  Bilancio stimato: {formatSigned(nutrition.balance.delta, 0)} kcal/giorno rispetto al TDEE ({formatNumber(nutrition.balance.tdee, 0)} kcal)
+                  Bilancio stimato: {formatSigned(nutrition.balance.delta, 0)} kcal/giorno rispetto al TDEE formula ({formatNumber(nutrition.balance.tdee, 0)} kcal)
                 </li>
               )}
               {nutrition.proteinKg !== null && <li>Proteine: {formatNumber(nutrition.proteinKg, 1)} g/kg di peso</li>}
@@ -429,9 +497,14 @@ export function ReportView() {
           </Section>
         )}
 
-        {training?.hasData && (
-          <Section title="Allenamento">
+        {sections.training && training?.hasData && (
+          <Section title="Allenamento & Mesociclo">
             <ul className="space-y-1">
+              {activeMesoStatus && (
+                <li>
+                  Mesociclo attivo: <strong>{activeMesoStatus.name}</strong> — Settimana {activeMesoStatus.progress.currentWeek}/{activeMesoStatus.progress.weeksTotal} ({activeMesoStatus.progress.currentPhase.phaseLabel})
+                </li>
+              )}
               {training.tree && (
                 <li>
                   Scheda: <strong>{training.tree.plan.name}</strong> · {GOAL_LABELS[training.tree.plan.goal] ?? training.tree.plan.goal} ·{" "}
@@ -442,6 +515,7 @@ export function ReportView() {
                 Ultime 4 settimane: {formatNumber(training.logged.sessionsPerWeek, 1)} sessioni/settimana
                 {training.adherence !== null && ` (costanza ${training.adherence}%)`}
                 {training.logged.cardioMinPerWeek > 0 && ` · cardio ${formatNumber(training.logged.cardioMinPerWeek, 0)} min/settimana`}
+                {workouts.length > 0 && ` · ${workouts.length} sedute totali`}
               </li>
               {training.progress.filter((p) => p.kind === "load").slice(0, 4).length > 0 && (
                 <li>
@@ -460,10 +534,10 @@ export function ReportView() {
           </Section>
         )}
 
-        {labs?.latestDate && (
+        {sections.labs && labs?.latestDate && (
           <Section title={`Analisi del sangue · ${formatDate(labs.latestDate, "long")}`}>
             {labs.series.filter((s) => s.latest.date === labs.latestDate && (s.latest.flag === "high" || s.latest.flag === "low")).length === 0 ? (
-              <p>Tutti gli esami con range di riferimento sono nella norma.</p>
+              <p>Tutti gli esami con range clinico di riferimento sono nella norma.</p>
             ) : (
               <ul className="list-disc space-y-1 pl-4">
                 {labs.series
@@ -475,6 +549,25 @@ export function ReportView() {
                   ))}
               </ul>
             )}
+            {(() => {
+              const subopt = labs.series
+                .map((s) => ({
+                  s,
+                  opt: evaluateOptimalRange({ code: s.code, name: s.name, value: s.latest.value, sex: profile?.sex ?? null }),
+                }))
+                .filter((x) => x.opt && (x.opt.status === "suboptimal_low" || x.opt.status === "suboptimal_high"))
+              if (subopt.length === 0) return null
+              return (
+                <div className="mt-2.5 text-xs text-muted-foreground">
+                  <p className="font-semibold text-foreground">Fuori target ottimale atletico (pur se eventualmente nei limiti clinici):</p>
+                  <p className="mt-0.5">
+                    {subopt
+                      .map(({ s, opt }) => `${s.name} ${formatNumber(s.latest.value, s.digits)} (ottimale ${formatOptimalRangeLabel(opt!)})`)
+                      .join(" · ")}
+                  </p>
+                </div>
+              )
+            })()}
             {labs.derived.length > 0 && (
               <p className="mt-2 text-muted-foreground">
                 Indici:{" "}
@@ -486,7 +579,7 @@ export function ReportView() {
           </Section>
         )}
 
-        {activeSupplements.length > 0 && (
+        {sections.extras && activeSupplements.length > 0 && (
           <Section title="Integratori attivi">
             <ul className="grid gap-1 sm:grid-cols-2">
               {activeSupplements.map((s) => (
@@ -508,7 +601,7 @@ export function ReportView() {
           </Section>
         )}
 
-        {recentMedical.length > 0 && (
+        {sections.extras && recentMedical.length > 0 && (
           <Section title="Referti medici recenti">
             <ul className="space-y-1">
               {recentMedical.map((m) => (
@@ -521,7 +614,7 @@ export function ReportView() {
           </Section>
         )}
 
-        {health14 && (
+        {sections.extras && health14 && (
           <Section title="Apple Salute (media ultimi 14 giorni)">
             <p>
               {[
@@ -536,7 +629,7 @@ export function ReportView() {
           </Section>
         )}
 
-        {activeSkincareRoutines.length > 0 && (
+        {sections.extras && activeSkincareRoutines.length > 0 && (
           <Section title="Skincare attiva">
             <ul className="space-y-1">
               {activeSkincareRoutines.map((r) => (

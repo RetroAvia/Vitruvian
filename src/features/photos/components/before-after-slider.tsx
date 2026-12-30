@@ -5,7 +5,7 @@ import { ArrowLeftRight, Download } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { formatDate, formatNumber } from "@/lib/format"
+import { formatDate, formatNumber, formatSigned, isNum } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { Checkup, ProgressPhoto } from "@/types/domain"
 
@@ -170,6 +170,47 @@ export function BeforeAfterSlider({ before, after, beforeUrl, afterUrl, blurred,
         />
         <span className="text-[11px] text-muted-foreground">Dopo</span>
       </div>
+
+      {cBefore && cAfter && (
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            {
+              label: "Δ Peso",
+              val: isNum(cBefore.weight_kg) && isNum(cAfter.weight_kg) ? cAfter.weight_kg - cBefore.weight_kg : null,
+              unit: "kg",
+              digits: 1,
+            },
+            {
+              label: "Δ MG%",
+              val: isNum(cBefore.fat_mass_pct) && isNum(cAfter.fat_mass_pct) ? cAfter.fat_mass_pct - cBefore.fat_mass_pct : null,
+              unit: "%",
+              digits: 1,
+            },
+            {
+              label: "Δ FFM",
+              val: isNum(cBefore.ffm_kg) && isNum(cAfter.ffm_kg) ? cAfter.ffm_kg - cBefore.ffm_kg : null,
+              unit: "kg",
+              digits: 1,
+            },
+            {
+              label: "Δ Vita",
+              val:
+                isNum(cBefore.waist_cm) && isNum(cAfter.waist_cm)
+                  ? cAfter.waist_cm - cBefore.waist_cm
+                  : null,
+              unit: "cm",
+              digits: 1,
+            },
+          ].map((d) => (
+            <div key={d.label} className="surface-inset rounded-xl px-2.5 py-2 text-center">
+              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{d.label}</p>
+              <p className="mt-0.5 text-xs font-semibold tabular">
+                {d.val !== null ? `${formatSigned(d.val, d.digits)} ${d.unit}` : "—"}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Posizioni rapide confronto">
         {(
