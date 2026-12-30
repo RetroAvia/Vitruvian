@@ -44,6 +44,8 @@ import { DAY_CONTEXT_META, DAY_CONTEXT_OPTIONS, resolveDayContext, type Resolved
 import { ExecutionScoreCard } from "./execution-score-card"
 import { QuickActionsBar } from "./quick-actions-bar"
 import { TodayCard } from "./today-card"
+import { UnifiedRoutineCard } from "./unified-routine-card"
+import { VitruvianStateCard } from "./vitruvian-state-card"
 
 // Vista analitica Biometria & Grafici: caricata SOLO quando aperta per tenere "Oggi" leggera su mobile
 const LazySkeleton = () => <Skeleton className="h-[340px] rounded-2xl" />
@@ -303,6 +305,9 @@ export function DashboardView() {
               </GlassCard>
             </ProOnly>
           )}
+
+          <VitruvianStateCard />
+          <UnifiedRoutineCard />
 
           {resolvedContext === "morning" && (
             <>

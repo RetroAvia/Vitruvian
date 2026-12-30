@@ -6,7 +6,12 @@
 - **Frontend**: Next.js 16 (App Router, `src/proxy.ts`), React 19.2, TypeScript strict, Tailwind CSS v4, Radix UI / shadcn, Recharts v3, Lucide SVG.
 - **State & Local-First Light**: TanStack Query v5 con persistenza **IndexedDB asincrona** (`src/core/offline/idb.ts`, `src/lib/local-cache.ts`, migrazione automatica da `localStorage` legacy, TTL 7gg, scoped per `userId`), **Universal Idempotent Outbox** (`src/core/offline/outbox.ts` + `UniversalOutboxProvider`), Zustand (`vitruvian-ui` v2 con accenti normalizzati e `dashboardContext`), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
 - **Deploy**: GitHub `RetroAvia/Vitruvian` → Vercel (`prj_vt64DgWW0H1O5JfulzByPwsViTaO`, regione `fra1`). Push su `main` con `git -c http.sslBackend=openssl push origin main`.
-- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v12` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v13` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+
+## Vitruvian State 0–100 & Routine Unificata (v2 Fase 3)
+- **Motore Vitruvian State 0–100**: `src/features/dashboard/engine/vitruvian-state.ts` unifica 5 pilastri (Sonno & HRV, Recupero Muscolare, Mente & Stress, Nutrizione & Caffeina, Carico Cognitivo) con re-weighting automatico e breakdown causale esplicito (`VitruvianStateCard` su Dashboard `Oggi`).
+- **Routine Giornaliera Unificata**: `src/features/dashboard/components/unified-routine-card.tsx` integra in una sola card AM / Pre-Post WO / PM integratori, skincare (con alert conflitti/PAO), check-in mentale 15s e trigger respirazione.
+- **Integratori Decomposti + Scorte**: `supplements-view.tsx` spezzato in `supplement-checklist-section.tsx`, `supplement-stock-card.tsx`, `supplement-totals-section.tsx`, `supplement-catalog-section.tsx` + motore `stock.ts` e store locale `stock-store.ts` (`20261230000003_supplement_stock.sql`, fallback zero-downtime, alert `<= 7 gg`).
 
 ## Hub Allenamento Pro (v2 Fase 2)
 - **Workout Player 2.0 Decomposto**: `workout-player.tsx` orchestratore snello con `player-header.tsx` (riordino esercizi al volo `<`/`>`), `player-exercise-stage.tsx` (badge superserie abbinate, note setup personali persistenti in `exercise-cues-store.ts`, banner adattamento recupero **strettamente opt-in** con controllo manuale 100%, telemetria Pro via `useExperienceTier().isPro`), `player-set-list.tsx` (micro-ritocco carico `−2,5/+2,5 kg` sulla serie attiva) e `player-session-footer.tsx`.

@@ -26,6 +26,8 @@ const USER_SCOPED_PREFIXES = [
   "vitruvian-diet-pdf-options",
   "vitruvian-deload-snooze-until",
   "vitruvian-mind-guide-dismissed",
+  "vitruvian-sup-stock",
+  "vitruvian-sup-training-day",
 ]
 
 interface Stored {
