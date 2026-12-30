@@ -54,6 +54,7 @@ const TABLES = [
   "thought_journal_entries",
   "mind_regulation_sessions",
   "cognitive_daily_load",
+  "dream_journal_entries",
 ] as const
 
 type TableName = (typeof TABLES)[number]
@@ -64,6 +65,7 @@ export const TABLE_ORDER: Partial<Record<TableName, string>> = {
   reminder_preferences: "user_id",
   mental_daily_logs: "log_date",
   cognitive_daily_load: "day",
+  dream_journal_entries: "dream_date",
 }
 
 /** Tabella delle serie della migrazione 0007 (backup precedenti alla 0008). */
@@ -600,6 +602,20 @@ export async function restoreBackup(client: Client, b: BackupFile, onStep?: (lab
       const { user_id: _u, updated_at: _up, ...rest } = first
       const { error: re } = await client.from("reminder_preferences").upsert(rest)
       if (re && re.code !== "42P01" && re.code !== "PGRST205") throw new Error(`Promemoria: ${re.message}`)
+    }
+  }
+
+  /* 13. Diario dei Sogni (privato Vitruvian) */
+  const dreams = rows<Tables<"dream_journal_entries">>(b, "dream_journal_entries")
+  if (dreams.length) {
+    const payload = dreams.map(({ user_id: _u, created_at: _c, updated_at: _up, ...rest }) => ({
+      ...rest,
+      // Evita errori FK se thought_journal_entries non è stato ripristinato in questo file
+      linked_thought_id: null,
+    }))
+    for (let i = 0; i < payload.length; i += 200) {
+      const { error: de } = await client.from("dream_journal_entries").upsert(payload.slice(i, i + 200), { onConflict: "id" })
+      if (de && de.code !== "42P01" && de.code !== "PGRST205") throw new Error(`Diario dei Sogni: ${de.message}`)
     }
   }
 

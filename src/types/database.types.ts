@@ -580,6 +580,78 @@ export type Database = {
           },
         ]
       }
+      dream_journal_entries: {
+        Row: {
+          action_items: string[]
+          ai_analysis: string | null
+          content: string
+          created_at: string
+          dream_date: string
+          emotion_intensity: number
+          has_multiple_awakenings: boolean
+          id: string
+          is_lucid: boolean
+          is_nightmare: boolean
+          is_recurring: boolean
+          linked_thought_id: string | null
+          recorded_at: string
+          tags: string[]
+          title: string | null
+          updated_at: string
+          user_id: string
+          waking_emotion: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_items?: string[]
+          ai_analysis?: string | null
+          content: string
+          created_at?: string
+          dream_date?: string
+          emotion_intensity?: number
+          has_multiple_awakenings?: boolean
+          id?: string
+          is_lucid?: boolean
+          is_nightmare?: boolean
+          is_recurring?: boolean
+          linked_thought_id?: string | null
+          recorded_at?: string
+          tags?: string[]
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+          waking_emotion: string
+        }
+        Update: {
+          action_items?: string[]
+          ai_analysis?: string | null
+          content?: string
+          created_at?: string
+          dream_date?: string
+          emotion_intensity?: number
+          has_multiple_awakenings?: boolean
+          id?: string
+          is_lucid?: boolean
+          is_nightmare?: boolean
+          is_recurring?: boolean
+          linked_thought_id?: string | null
+          recorded_at?: string
+          tags?: string[]
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+          waking_emotion?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_journal_entries_linked_thought_id_fkey"
+            columns: ["linked_thought_id"]
+            isOneToOne: false
+            referencedRelation: "thought_journal_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exercise_goals: {
         Row: {
           achieved_at: string | null

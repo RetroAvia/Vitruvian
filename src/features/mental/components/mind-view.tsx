@@ -12,6 +12,7 @@ import {
   Flower2,
   HelpCircle,
   MessageSquarePlus,
+  Moon,
   ShieldCheck,
   Sparkles,
   Wind,
@@ -34,8 +35,10 @@ import { todayISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
 
+import { useDreamJournal } from "../api/dreams"
 import { useCognitiveDailyLoad, useMentalDailyLogs, useRegulationSessions, useThoughtJournal } from "../api/mental"
 import { analyzeMindBodyCorrelations } from "../engine/correlations"
+import { evaluateDreamSoftAlert } from "../engine/dreams"
 import { extractMeditationStats } from "../engine/meditation"
 import { computeMindBodyReadiness } from "../engine/readiness"
 import { MentalCheckinCard } from "./mental-checkin-card"
@@ -60,10 +63,18 @@ const ThoughtDrawer = dynamic(() => import("./thought-drawer").then((m) => m.Tho
   ssr: false,
   loading: TabSkeleton,
 })
+const DreamJournalView = dynamic(() => import("./dreams/dream-journal-view").then((m) => m.DreamJournalView), {
+  ssr: false,
+  loading: TabSkeleton,
+})
+const DreamPatternsCard = dynamic(() => import("./dreams/dream-patterns-card").then((m) => m.DreamPatternsCard), {
+  ssr: false,
+  loading: TabSkeleton,
+})
 
-type MindTab = "overview" | "checkin" | "meditation" | "reset" | "thoughts" | "trends"
+type MindTab = "overview" | "checkin" | "meditation" | "reset" | "thoughts" | "dreams" | "trends"
 
-const VALID_TABS: MindTab[] = ["overview", "checkin", "meditation", "reset", "thoughts", "trends"]
+const VALID_TABS: MindTab[] = ["overview", "checkin", "meditation", "reset", "thoughts", "dreams", "trends"]
 const GUIDE_STORAGE_KEY = "vitruvian-mind-guide-dismissed"
 
 const BAND_META = {
@@ -134,6 +145,7 @@ export function MindView() {
 
   const logsQ = useMentalDailyLogs(60)
   const thoughtsQ = useThoughtJournal(80)
+  const dreamsQ = useDreamJournal(60)
   const sessionsQ = useRegulationSessions(40)
   const cognitiveQ = useCognitiveDailyLoad(60)
   const healthQ = useHealthDays(60)
@@ -142,10 +154,14 @@ export function MindView() {
   const mentalLogs = logsQ.data?.rows ?? []
   const migrationMissing = Boolean(logsQ.data?.migrationMissing || thoughtsQ.data?.migrationMissing)
   const thoughts = thoughtsQ.data?.rows ?? []
+  const dreams = dreamsQ.data?.rows ?? []
+  const dreamsUsingLocalFallback = Boolean(dreamsQ.data?.usingLocalFallback)
   const sessions = sessionsQ.data ?? []
   const cognitiveLoads = cognitiveQ.data ?? []
   const healthDays = healthQ.data ?? []
   const workouts = workoutsQ.data ?? []
+
+  const dreamAlert = useMemo(() => evaluateDreamSoftAlert(dreams, today), [dreams, today])
 
   const todayLog = useMemo(() => mentalLogs.find((l) => l.log_date === today) ?? null, [mentalLogs, today])
   // Fix: only use exact-today cognitive load for Readiness so stale days never distort today's policy
@@ -227,6 +243,7 @@ export function MindView() {
     },
     { id: "reset", label: "Reset Respiro", icon: Wind, badge: "90s", badgeTone: "muted" },
     { id: "thoughts", label: "Pensieri CBT", icon: MessageSquarePlus, badge: parkedCount > 0 ? String(parkedCount) : undefined, badgeTone: "warn" },
+    { id: "dreams", label: "Sogni", icon: Moon, badge: dreams.length > 0 ? String(dreams.length) : undefined, badgeTone: dreamAlert ? "warn" : "muted" },
     { id: "trends", label: "Trend & Analisi", icon: Activity, badge: insights.length > 0 ? String(insights.length) : undefined, badgeTone: "gain" },
   ]
 
@@ -389,8 +406,8 @@ export function MindView() {
           </div>
         </div>
 
-        {/* Active signal chips + Pro biometric ratios */}
-        {(readiness.signals.length > 0 || (experienceMode === "pro" && (healthSummary?.hrv_ms?.avg7 != null || healthSummary?.resting_hr?.avg7 != null))) && (
+        {/* Active signal chips + Pro biometric ratios + non-scoring dream soft alert */}
+        {(readiness.signals.length > 0 || dreamAlert || (experienceMode === "pro" && (healthSummary?.hrv_ms?.avg7 != null || healthSummary?.resting_hr?.avg7 != null))) && (
           <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3.5">
             {experienceMode === "pro" && healthSummary?.hrv_ms?.avg7 != null && (
               <span className="rounded-full border border-neon/30 bg-neon/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-neon">
@@ -404,7 +421,7 @@ export function MindView() {
                 {healthSummary.resting_hr.avg28 != null ? ` / 28gg: ${Math.round(healthSummary.resting_hr.avg28)}` : ""}
               </span>
             )}
-            {readiness.signals.length > 0 && (
+            {(readiness.signals.length > 0 || dreamAlert) && (
               <span className="ml-1 mr-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Segnali:</span>
             )}
             {readiness.signals.map((sig) => (
@@ -412,6 +429,17 @@ export function MindView() {
                 {sig}
               </span>
             ))}
+            {dreamAlert && (
+              <button
+                type="button"
+                onClick={() => setTab("dreams")}
+                title={dreamAlert.detail}
+                className="inline-flex items-center gap-1 rounded-full border border-neon/35 bg-neon/10 px-2.5 py-0.5 text-[11px] font-medium text-neon transition-colors hover:bg-neon/15"
+              >
+                <Moon className="size-3" />
+                {dreamAlert.headline}
+              </button>
+            )}
           </div>
         )}
       </GlassCard>
@@ -539,19 +567,38 @@ export function MindView() {
 
             <button
               type="button"
-              onClick={() => setTab("trends")}
+              onClick={() => setTab("dreams")}
               className="glass flex flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition-transform active:scale-[0.98]"
             >
               <div className="flex items-center justify-between">
-                <span className="grid size-8 place-items-center rounded-xl bg-gain/15 text-gain">
-                  <Activity className="size-4" />
+                <span className="grid size-8 place-items-center rounded-xl bg-neon/15 text-neon">
+                  <Moon className="size-4" />
                 </span>
                 <ArrowRight className="size-3.5 text-muted-foreground" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-foreground">Trend &amp; Analisi</p>
-                <p className="text-[10.5px] text-muted-foreground">{insights.length > 0 ? `${insights.length} pattern attivi` : "Grafici 21 gg"}</p>
+                <p className="text-xs font-semibold text-foreground">Sogni</p>
+                <p className="text-[10.5px] text-muted-foreground">
+                  {dreams.length > 0 ? `${dreams.length} registrati` : "Diario & prompt AI"}
+                </p>
               </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab("trends")}
+              className="glass col-span-2 flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-transform active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gain/15 text-gain">
+                  <Activity className="size-4" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-foreground">Trend &amp; Analisi</p>
+                  <p className="text-[10.5px] text-muted-foreground">{insights.length > 0 ? `${insights.length} pattern attivi · incl. sogni` : "Grafici 21 gg & pattern sogni"}</p>
+                </div>
+              </div>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
             </button>
           </div>
 
@@ -566,6 +613,12 @@ export function MindView() {
             <StudyTrainingPanel cognitiveLogs={cognitiveLoads} mentalLogs={mentalLogs} workouts={workoutsQ.data ?? []} />
             <QuickCbtCard />
             <ThoughtDrawer entries={thoughts} />
+            <DreamPatternsCard
+              dreams={dreams}
+              mentalLogs={mentalLogs}
+              healthDays={healthDays}
+              onOpenDreams={() => setTab("dreams")}
+            />
             <MindBodyCharts
               mentalLogs={mentalLogs}
               healthDays={healthDays}
@@ -589,9 +642,25 @@ export function MindView() {
         </div>
       )}
 
+      {activeTab === "dreams" && (
+        <DreamJournalView
+          dreams={dreams}
+          usingLocalFallback={dreamsUsingLocalFallback}
+          healthDays={healthDays}
+          mentalLogs={mentalLogs}
+          onJumpToThoughts={() => setTab("thoughts")}
+        />
+      )}
+
       {activeTab === "trends" && (
         <div className="space-y-5">
           <StudyTrainingPanel cognitiveLogs={cognitiveLoads} mentalLogs={mentalLogs} workouts={workoutsQ.data ?? []} />
+          <DreamPatternsCard
+            dreams={dreams}
+            mentalLogs={mentalLogs}
+            healthDays={healthDays}
+            onOpenDreams={() => setTab("dreams")}
+          />
           <MindBodyCharts
             mentalLogs={mentalLogs}
             healthDays={healthDays}

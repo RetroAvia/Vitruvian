@@ -61,5 +61,6 @@ export const queryKeys = {
     thoughts: ["mental", "thoughts"] as const,
     sessions: ["mental", "sessions"] as const,
     cognitive: ["mental", "cognitive"] as const,
+    dreams: ["mental", "dreams"] as const,
   },
 } as const

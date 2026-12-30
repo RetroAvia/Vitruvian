@@ -1,6 +1,6 @@
 "use client"
 
-import { Activity, ArrowRight, CheckCircle2, Info, Sparkles, TriangleAlert } from "lucide-react"
+import { Activity, ArrowRight, CheckCircle2, Info, Moon, Sparkles, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import { useMemo } from "react"
 
@@ -11,7 +11,9 @@ import { getActivePeriodContext } from "@/features/calendar/engine/holidays"
 import { useCalendarPeriods } from "@/features/checkin/api/checkin"
 import { useHealthDays } from "@/features/health/api/health"
 import { summarizeHealth } from "@/features/health/engine/health"
+import { useDreamJournal } from "@/features/mental/api/dreams"
 import { useCognitiveDailyLoad, useMentalDailyLogs } from "@/features/mental/api/mental"
+import { evaluateDreamSoftAlert } from "@/features/mental/engine/dreams"
 import { useDietPlans, useMealLogs, usePlanTree } from "@/features/nutrition/api/nutrition"
 import { adherenceScore, adherenceSeries } from "@/features/nutrition/engine/adherence"
 import { useRecentWorkoutDetails } from "@/features/training/api/training"
@@ -52,6 +54,7 @@ export function VitruvianStateCard() {
 
   const healthQ = useHealthDays(90)
   const mentalQ = useMentalDailyLogs(60)
+  const dreamsQ = useDreamJournal(14)
   const cognitiveQ = useCognitiveDailyLoad(60)
   const periodsQ = useCalendarPeriods()
   const plansQ = useDietPlans()
@@ -86,6 +89,8 @@ export function VitruvianStateCard() {
       cognitiveLogs: cognitiveQ.data ?? [],
     })
   }, [healthQ.data, periodsQ.data, treeQ.data, mealLogsQ.data, training.workouts, recentQ.data, mentalQ.data, cognitiveQ.data, today])
+
+  const dreamAlert = useMemo(() => evaluateDreamSoftAlert(dreamsQ.data?.rows ?? [], today), [dreamsQ.data, today])
 
   const style = state.band ? BAND_STYLES[state.band] : null
   const scoreVal = state.score ?? 0
@@ -177,8 +182,8 @@ export function VitruvianStateCard() {
         ))}
       </div>
 
-      {/* Breakdown causale trasparente */}
-      {(state.positiveDrivers.length > 0 || state.negativeDrivers.length > 0) && (
+      {/* Breakdown causale trasparente + eventuale alert sogni non-scoring */}
+      {(state.positiveDrivers.length > 0 || state.negativeDrivers.length > 0 || dreamAlert) && (
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/60 pt-3">
           {state.positiveDrivers.map((d) => (
             <span
@@ -202,6 +207,17 @@ export function VitruvianStateCard() {
               <span className="hidden opacity-80 sm:inline">· {d.detail}</span>
             </span>
           ))}
+          {dreamAlert && (
+            <Link
+              href="/mind?tab=dreams"
+              className="inline-flex items-center gap-1 rounded-full bg-neon/10 px-2.5 py-1 text-[11px] text-neon ring-1 ring-inset ring-neon/25 transition-colors hover:bg-neon/15"
+              title={dreamAlert.detail}
+            >
+              <Moon className="size-3 shrink-0" />
+              <span className="font-medium">{dreamAlert.headline}</span>
+              <span className="hidden opacity-80 sm:inline">· Diario Sogni</span>
+            </Link>
+          )}
           {isPro && (
             <span className="ml-auto inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
               <Info className="size-3" />
