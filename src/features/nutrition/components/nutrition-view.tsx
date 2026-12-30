@@ -1,6 +1,7 @@
 "use client"
 
-import { Bot, FileText, Flame, LoaderCircle, RefreshCw, Salad, Sparkles, Star, Trash2, TriangleAlert } from "lucide-react"
+import { Bot, FileText, Flame, LoaderCircle, Pencil, RefreshCw, Salad, ScanBarcode, Sparkles, Star, Trash2, TriangleAlert } from "lucide-react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -38,10 +39,32 @@ import { energyBalance, perKg } from "../engine/balance"
 import { buildNutritionInsights } from "../engine/insights"
 import { effectiveMealTotals } from "../engine/meal-log-details"
 import { dayForDate, dayShortLabel, dayTotals } from "../engine/totals"
+import { useSessionUser } from "@/components/layout/session-user-context"
+import { useLabResults } from "@/features/labs/api/labs"
+import { analyzeLabs } from "@/features/labs/engine/report"
+import { useProfile } from "@/features/profile/api/profile"
+import { useSupplements } from "@/features/supplements/api/supplements"
+import { computeTotals } from "@/features/supplements/engine/analysis"
+import { useTraining } from "@/features/training/hooks/use-training"
+import { useAddExtraMeal, useExtraMeals } from "../api/extra-meals"
+import { computeAdaptiveTdee } from "../engine/adaptive-tdee"
+import { buildMicronutrientBridge } from "../engine/micronutrient-bridge"
+import { AdaptiveTdeeCard } from "./adaptive-tdee-card"
 import { AdherenceCard } from "./adherence-card"
 import { EnergyBalanceCard, MacroCard } from "./energy-macro-cards"
+import { HydrationPeriWorkoutCard } from "./hydration-periworkout-card"
 import { MealChecklist } from "./meal-checklist"
+import { MicronutrientBridgeCard } from "./micronutrient-bridge-card"
 import { RecipesCard } from "./recipes-card"
+
+const DietPlanEditorDialog = dynamic(() => import("./diet-plan-editor-dialog").then((m) => m.DietPlanEditorDialog), {
+  ssr: false,
+  loading: () => null,
+})
+const BarcodeScannerDialog = dynamic(() => import("./barcode-scanner-dialog").then((m) => m.BarcodeScannerDialog), {
+  ssr: false,
+  loading: () => null,
+})
 
 function daysAgo(n: number) {
   const d = new Date()
@@ -51,6 +74,7 @@ function daysAgo(n: number) {
 }
 
 export function NutritionView() {
+  const user = useSessionUser()
   const plansQ = useDietPlans()
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null)
   const plans = plansQ.data ?? []
@@ -59,16 +83,24 @@ export function NutritionView() {
 
   const from = useMemo(() => daysAgo(30), [])
   const logsQ = useMealLogs(from)
+  const extrasQ = useExtraMeals(from)
+  const addExtra = useAddExtraMeal(from)
   const setLog = useSetMealLog(from)
   const activate = useActivatePlan()
   const del = useDeletePlan()
   const recipesQ = useDietRecipes(planId)
   const periodsQ = useCalendarPeriods()
+  const profileQ = useProfile()
+  const supQ = useSupplements()
+  const labsQ = useLabResults()
+  const training = useTraining()
   const { report } = useBiometricReport()
 
   const [date, setDate] = useState(todayISO())
   const [dayChoice, setDayChoice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [barcodeOpen, setBarcodeOpen] = useState(false)
   const [coachSpark, setCoachSpark] = useState(0)
 
   const experienceMode = useUiStore((s) => s.experienceMode)
@@ -172,13 +204,63 @@ export function NutritionView() {
     })
   }, [day, analysis, autoCoachEnabled, logsQ.data, date, tree, coachTone, experienceMode, coachSpark])
 
+  const isTrainingDay = useMemo(() => {
+    if (training.workouts.some((w) => w.workout_date === date)) return true
+    if (date === todayISO() && training.report?.tree?.days.every((d) => d.day_of_week)) {
+      return !training.report.today.rest || Boolean(training.report.today.doneToday)
+    }
+    return false
+  }, [training.workouts, training.report, date])
+
+  const adaptiveTdee = useMemo(() => {
+    const weights = (report?.chronological ?? [])
+      .filter((c) => typeof c.weight_kg === "number")
+      .map((c) => ({ date: c.checkup_date, weightKg: c.weight_kg as number }))
+    const byDate = new Map<string, number>()
+    if (tree) {
+      const mealById = new Map(tree.days.flatMap((d) => d.meals.map((m) => [m.id, m])))
+      for (const l of logsQ.data ?? []) {
+        if (l.status !== "done" && l.status !== "swapped") continue
+        const m = mealById.get(l.meal_id)
+        if (!m) continue
+        const eff = effectiveMealTotals(m, l)
+        byDate.set(l.log_date, (byDate.get(l.log_date) ?? 0) + eff.macros.kcal)
+      }
+    }
+    for (const ex of extrasQ.data ?? []) {
+      if (ex.est_kcal) byDate.set(ex.log_date, (byDate.get(ex.log_date) ?? 0) + ex.est_kcal)
+    }
+    const intakes = [...byDate.entries()].map(([d, kcal]) => ({ date: d, kcal }))
+    return computeAdaptiveTdee({
+      weights,
+      intakes,
+      formulaTdee: report?.energy.tdee ?? null,
+      today: todayISO(),
+      windowDays: 28,
+    })
+  }, [report?.chronological, report?.energy.tdee, tree, logsQ.data, extrasQ.data])
+
+  const microBridge = useMemo(() => {
+    const supTotals = computeTotals(supQ.data ?? [], profileQ.data?.sex ?? null, todayISO()).totals
+    const labs = labsQ.data && labsQ.data.length > 0 ? analyzeLabs(labsQ.data, profileQ.data ?? null) : null
+    return buildMicronutrientBridge({ day: day ?? null, supTotals, labs })
+  }, [day, supQ.data, profileQ.data, labsQ.data])
+
   const header = (
     <PageHeader
       icon={Salad}
       title="Nutrizione"
-      description="Il piano del nutrizionista, la checklist dei pasti e il confronto con il tuo fabbisogno."
+      description="Il piano del nutrizionista, la checklist dei pasti, TDEE adattivo e barcode scanner."
       actions={
         <>
+          <Button type="button" variant="outline" className="rounded-xl" onClick={() => setBarcodeOpen(true)}>
+            <ScanBarcode className="size-4" /> Barcode
+          </Button>
+          {planId && day && (
+            <Button type="button" variant="outline" className="rounded-xl" onClick={() => setEditorOpen(true)}>
+              <Pencil className="size-4" /> Modifica piano
+            </Button>
+          )}
           {planId && (
             <Button asChild variant="outline" className="rounded-xl">
               <Link href={`/nutrition/pdf?plan=${planId}`}>
@@ -440,6 +522,7 @@ export function NutritionView() {
           />
           <div className="space-y-4">
             <EnergyBalanceCard balance={analysis.balance} source={analysis.source} />
+            <HydrationPeriWorkoutCard userId={user.id} date={date} isTrainingDay={isTrainingDay} weightKg={analysis.weight} />
             <MacroCard
               day={analysis.totals}
               weight={analysis.weight}
@@ -453,6 +536,9 @@ export function NutritionView() {
             />
           </div>
         </div>
+
+        <AdaptiveTdeeCard result={adaptiveTdee} />
+        <MicronutrientBridgeCard items={microBridge} />
 
         <AdvancedDisclosure
           title="Osservazioni tecniche e aderenza 14 giorni"
@@ -470,6 +556,25 @@ export function NutritionView() {
 
         {(recipesQ.data ?? []).length > 0 && <RecipesCard recipes={recipesQ.data ?? []} />}
       </div>
+
+      {editorOpen && planId && day && (
+        <DietPlanEditorDialog open={editorOpen} onOpenChange={setEditorOpen} planId={planId} day={day} />
+      )}
+      {barcodeOpen && (
+        <BarcodeScannerDialog
+          open={barcodeOpen}
+          onOpenChange={setBarcodeOpen}
+          userId={user.id}
+          onProductSaved={(prod, grams) => {
+            void addExtra.mutateAsync({
+              log_date: date,
+              label: `${prod.name} (${grams} g)`,
+              est_kcal: Math.round((prod.kcal100g * grams) / 100),
+              is_free_meal: false,
+            })
+          }}
+        />
+      )}
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>

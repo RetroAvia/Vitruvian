@@ -6,7 +6,13 @@
 - **Frontend**: Next.js 16 (App Router, `src/proxy.ts`), React 19.2, TypeScript strict, Tailwind CSS v4, Radix UI / shadcn, Recharts v3, Lucide SVG.
 - **State & Local-First Light**: TanStack Query v5 con persistenza **IndexedDB asincrona** (`src/core/offline/idb.ts`, `src/lib/local-cache.ts`, migrazione automatica da `localStorage` legacy, TTL 7gg, scoped per `userId`), **Universal Idempotent Outbox** (`src/core/offline/outbox.ts` + `UniversalOutboxProvider`), Zustand (`vitruvian-ui` v2 con accenti normalizzati e `dashboardContext`), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
 - **Deploy**: GitHub `RetroAvia/Vitruvian` → Vercel (`prj_vt64DgWW0H1O5JfulzByPwsViTaO`, regione `fra1`). Push su `main` con `git -c http.sslBackend=openssl push origin main`.
-- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v13` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v14` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+
+## Hub Nutrizione Pro (v2 Fase 4)
+- **Checklist Decomposta & Lazy Catalog**: `meal-checklist.tsx` spezzato in `checklist/meal-done-editor.tsx`, `checklist/meal-swap-editor.tsx`, `checklist/meal-extra-section.tsx` con dynamic import di `FoodPicker` e `food-catalog.ts` (44 KB).
+- **TDEE Reale Adattivo & EMA Trend Weight**: `src/features/nutrition/engine/adaptive-tdee.ts` + `AdaptiveTdeeCard` (stima su delta peso EMA + kcal registrate + confidenza `Alta/Media/Bassa`).
+- **Editor Piano In-App, Pasti 1-Tap & Barcode Scanner**: `diet-plan-editor-dialog.tsx` (edit diretto `meal_items`), `api/saved-meals.ts` (`20261230000004_nutrition_saved_and_hydration.sql`, fallback zero-downtime), `/api/nutrition/barcode` (proxy sicuro server-side Open Food Facts, CSP intatta) + `barcode-scanner-dialog.tsx`.
+- **Idratazione/Caffeina & Ponte Micronutrienti**: `hydration-periworkout-card.tsx` (target ON/OFF, alert cutoff caffeina) + `micronutrient-bridge.ts` (incrocio menu ↔ integratori ↔ esami del sangue).
 
 ## Vitruvian State 0–100 & Routine Unificata (v2 Fase 3)
 - **Motore Vitruvian State 0–100**: `src/features/dashboard/engine/vitruvian-state.ts` unifica 5 pilastri (Sonno & HRV, Recupero Muscolare, Mente & Stress, Nutrizione & Caffeina, Carico Cognitivo) con re-weighting automatico e breakdown causale esplicito (`VitruvianStateCard` su Dashboard `Oggi`).

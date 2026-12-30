@@ -28,6 +28,9 @@ const USER_SCOPED_PREFIXES = [
   "vitruvian-mind-guide-dismissed",
   "vitruvian-sup-stock",
   "vitruvian-sup-training-day",
+  "vitruvian-nutrition-saved",
+  "vitruvian-nutrition-custom-foods",
+  "vitruvian-nutrition-hydration",
 ]
 
 interface Stored {
