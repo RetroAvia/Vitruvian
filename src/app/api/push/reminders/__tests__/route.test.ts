@@ -157,4 +157,84 @@ describe("GET /api/push/reminders", () => {
     expect(mocks.sendPush).toHaveBeenCalledTimes(2)
     expect(deleteIn).toHaveBeenCalledWith("endpoint", ["https://fcm.googleapis.com/gone"])
   })
+
+  it("salta i promemoria integratori e skincare se già completati oggi", async () => {
+    // 2026-06-15T19:15:00Z = 21:15 Europe/Rome
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-06-15T19:15:00Z"))
+
+    const subsIn = vi.fn().mockResolvedValue({
+      data: [{ user_id: "u-pending", endpoint: "https://fcm.googleapis.com/ok", p256dh: "k1", auth: "a1" }],
+      error: null,
+    })
+
+    const fromMock = vi.fn((table: string) => {
+      if (table === "reminder_preferences") {
+        return {
+          select: () =>
+            Promise.resolve({
+              data: [
+                {
+                  user_id: "u-done",
+                  supplements_evening: true,
+                  supplements_hour: 21,
+                  skincare_pm: true,
+                  skincare_hour: 21,
+                  checkin_due: false,
+                },
+                {
+                  user_id: "u-pending",
+                  supplements_evening: true,
+                  supplements_hour: 21,
+                  skincare_pm: false,
+                  skincare_hour: 22,
+                  checkin_due: false,
+                },
+              ],
+              error: null,
+            }),
+        }
+      }
+      if (table === "supplement_logs") {
+        return {
+          select: () => ({
+            in: () => ({
+              eq: () => ({
+                eq: () => Promise.resolve({ data: [{ user_id: "u-done" }], error: null }),
+              }),
+            }),
+          }),
+        }
+      }
+      if (table === "skincare_logs") {
+        return {
+          select: () => ({
+            in: () => ({
+              eq: () => ({
+                eq: () => Promise.resolve({ data: [{ user_id: "u-done" }], error: null }),
+              }),
+            }),
+          }),
+        }
+      }
+      if (table === "push_subscriptions") {
+        return { select: () => ({ in: subsIn }) }
+      }
+      throw new Error(`Unexpected table: ${table}`)
+    })
+
+    mocks.createAdminClient.mockReturnValue({ from: fromMock })
+    mocks.sendPush.mockResolvedValue(201)
+
+    const res = await GET(
+      new Request("https://app.test/api/push/reminders", {
+        headers: { Authorization: "Bearer cron-secret-123" },
+      }),
+    )
+
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; hour: number; dispatched: number }
+    expect(body).toEqual({ ok: true, hour: 21, dispatched: 1 })
+    expect(subsIn).toHaveBeenCalledWith("user_id", ["u-pending"])
+  })
 })

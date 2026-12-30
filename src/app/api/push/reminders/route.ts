@@ -127,40 +127,61 @@ export async function GET(request: Request) {
     }
   }
 
-  // Passo 2: verifica in batch se il check-in è effettivamente in scadenza rispetto alla cadenza
+  // Passo 2: verifica in batch check-in in scadenza + skip condizionale se integratori/skincare già completati oggi
   const cadenceByUser = new Map<string, number>()
   const latestCheckinByUser = new Map<string, string>()
+  const supCandidateIds = candidates.filter((c) => c.kinds.includes("supplements")).map((c) => c.userId)
+  const skinCandidateIds = candidates.filter((c) => c.kinds.includes("skincare")).map((c) => c.userId)
+  const supDoneToday = new Set<string>()
+  const skinDoneToday = new Set<string>()
 
-  if (checkinCandidateIds.length > 0) {
-    const [profilesRes, checkinsRes] = await Promise.all([
-      admin.from("profiles").select("id, checkin_cadence_days").in("id", checkinCandidateIds),
-      admin
-        .from("wellbeing_checkins")
-        .select("user_id, checkin_date")
-        .in("user_id", checkinCandidateIds)
-        .order("checkin_date", { ascending: false }),
-    ])
+  const [profilesRes, checkinsRes, supLogsRes, skinLogsRes] = await Promise.all([
+    checkinCandidateIds.length > 0
+      ? admin.from("profiles").select("id, checkin_cadence_days").in("id", checkinCandidateIds)
+      : Promise.resolve({ data: null, error: null }),
+    checkinCandidateIds.length > 0
+      ? admin
+          .from("wellbeing_checkins")
+          .select("user_id, checkin_date")
+          .in("user_id", checkinCandidateIds)
+          .order("checkin_date", { ascending: false })
+      : Promise.resolve({ data: null, error: null }),
+    supCandidateIds.length > 0
+      ? admin.from("supplement_logs").select("user_id").in("user_id", supCandidateIds).eq("log_date", todayIso).eq("taken", true)
+      : Promise.resolve({ data: null, error: null }),
+    skinCandidateIds.length > 0
+      ? admin.from("skincare_logs").select("user_id").in("user_id", skinCandidateIds).eq("log_date", todayIso).eq("pm_done", true)
+      : Promise.resolve({ data: null, error: null }),
+  ])
 
-    if (!profilesRes.error) {
-      for (const row of profilesRes.data ?? []) {
-        if (typeof row.checkin_cadence_days === "number") {
-          cadenceByUser.set(row.id, row.checkin_cadence_days)
-        }
+  if (!profilesRes.error) {
+    for (const row of profilesRes.data ?? []) {
+      if (typeof row.checkin_cadence_days === "number") {
+        cadenceByUser.set(row.id, row.checkin_cadence_days)
       }
     }
-
-    if (!checkinsRes.error) {
-      for (const row of checkinsRes.data ?? []) {
-        if (!latestCheckinByUser.has(row.user_id)) {
-          latestCheckinByUser.set(row.user_id, row.checkin_date)
-        }
+  }
+  if (!checkinsRes.error) {
+    for (const row of checkinsRes.data ?? []) {
+      if (!latestCheckinByUser.has(row.user_id)) {
+        latestCheckinByUser.set(row.user_id, row.checkin_date)
       }
     }
+  }
+  if (!supLogsRes.error) {
+    for (const row of supLogsRes.data ?? []) supDoneToday.add(row.user_id)
+  }
+  if (!skinLogsRes.error) {
+    for (const row of skinLogsRes.data ?? []) skinDoneToday.add(row.user_id)
   }
 
   const matchedUsers: Array<{ userId: string; kinds: ReminderKind[] }> = []
   for (const c of candidates) {
-    const kinds = [...c.kinds]
+    const kinds = c.kinds.filter((k) => {
+      if (k === "supplements" && supDoneToday.has(c.userId)) return false
+      if (k === "skincare" && skinDoneToday.has(c.userId)) return false
+      return true
+    })
     if (c.checkCheckin) {
       const cadence = cadenceByUser.get(c.userId) ?? DEFAULT_CHECKIN_CADENCE_DAYS
       const latest = latestCheckinByUser.get(c.userId) ?? null

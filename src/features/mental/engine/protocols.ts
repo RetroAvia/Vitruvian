@@ -7,6 +7,8 @@ export type RegulationProtocolId =
   | "physiological_sigh"
   | "box_breathing"
   | "breathing_478"
+  | "pre_workout_priming"
+  | "pre_sleep_downreg"
   | "grounding_54321"
   | "worry_window"
   | "walk_reset"
@@ -75,6 +77,36 @@ export const REGULATION_PROTOCOLS: RegulationProtocol[] = [
       { label: "Inspira", seconds: 4, scale: 1.35, hint: "Silenzioso dal naso" },
       { label: "Trattieni", seconds: 7, scale: 1.35, hint: "Zero tensione alla mandibola" },
       { label: "Espira", seconds: 8, scale: 0.85, hint: "Soffio lungo e regolare" },
+    ],
+  },
+  {
+    id: "pre_workout_priming",
+    name: "Pre-Workout Priming",
+    subtitle: "Attivazione controllata e focus tecnico prima di serie pesanti.",
+    defaultCycles: 8,
+    durationLabel: "~64s",
+    whenToUse: "Negli ultimi 2 minuti prima dello squat, panca o stacco pesante.",
+    howItWorks: "Inspirazione decisa ed espirazione corta alzano leggermente il tono simpatico e la lucidità motoria senza bruciare energie.",
+    accent: "neon",
+    phases: [
+      { label: "Inspira", seconds: 3, scale: 1.4, hint: "Attiva il diaframma e allinea la postura" },
+      { label: "Trattieni", seconds: 2, scale: 1.4, hint: "Focus visivo sul gesto tecnico" },
+      { label: "Espira", seconds: 3, scale: 0.9, hint: "Scarica tensione superflua" },
+    ],
+  },
+  {
+    id: "pre_sleep_downreg",
+    name: "Pre-Sleep Down-Regulation",
+    subtitle: "Rallentamento graduale serale senza apnee faticose (rapporto 1:2).",
+    defaultCycles: 10,
+    durationLabel: "~140s",
+    whenToUse: "Nel letto a luci spente per spegnere il rimuginio post-studio o post-palestra.",
+    howItWorks: "Un'espirazione doppia rispetto all'inspirazione riduce la frequenza cardiaca e prepara il sistema nervoso al sonno profondo.",
+    accent: "gain",
+    phases: [
+      { label: "Inspira", seconds: 4, scale: 1.25, hint: "Lento dal naso, pancia morbida" },
+      { label: "Espira lungo", seconds: 8, scale: 0.82, hint: "Lascia affondare spalle e mandibola" },
+      { label: "Pausa", seconds: 2, scale: 0.82, hint: "Riposo naturale prima del prossimo ciclo" },
     ],
   },
 ]

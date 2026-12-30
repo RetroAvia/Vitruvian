@@ -6,7 +6,12 @@
 - **Frontend**: Next.js 16 (App Router, `src/proxy.ts`), React 19.2, TypeScript strict, Tailwind CSS v4, Radix UI / shadcn, Recharts v3, Lucide SVG.
 - **State & Local-First Light**: TanStack Query v5 con persistenza **IndexedDB asincrona** (`src/core/offline/idb.ts`, `src/lib/local-cache.ts`, migrazione automatica da `localStorage` legacy, TTL 7gg, scoped per `userId`), **Universal Idempotent Outbox** (`src/core/offline/outbox.ts` + `UniversalOutboxProvider`), Zustand (`vitruvian-ui` v2 con accenti normalizzati e `dashboardContext`), Supabase (Postgres + Auth + MFA `aal2` + RLS + Storage privato).
 - **Deploy**: GitHub `RetroAvia/Vitruvian` → Vercel (`prj_vt64DgWW0H1O5JfulzByPwsViTaO`, regione `fra1`). Push su `main` con `git -c http.sslBackend=openssl push origin main`.
-- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v15` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+- **PWA**: `public/sw.js` (incrementare `VERSION` ad ogni release con asset/shell cambiati; `v16` corrente, warm dei 6 Hub principali), `<meta name="color-scheme">` + `<meta name="theme-color">` sincronizzato live da `ThemeColorSync` (`#F7F8FA` / `#090B0E`).
+
+## Mente/Studio Pro, AI Bridge 2.0, Push Condizionali & Diagnostica (v2 Fase 6)
+- **Mente & Studio Pro**: `meditation.ts` spezzato con preset estratti in `meditation-presets.ts` (re-export retrocompatibili al 100%), nuovi protocolli `Pre-Workout Priming` e `Pre-Sleep Down-Regulation`, `QuickCbtCard` (riformulazione CBT 15s) e `StudyTrainingPanel` (incrocio carico studio ↔ palestra 14gg).
+- **AI Bridge / Coach 2.0 (€0/mese)**: `extract-json.ts` con riparazione tollerante (commenti `//`, markdown fences annidate, smart quotes, trailing comma), 4 Dossier compatti 1-click (`coach-scenarios.ts`) e `BridgeDiffPreview` in `DietBridge` e `TrainingBridge`.
+- **Push Condizionali & Diagnostica Salute**: `/api/push/reminders` salta automaticamente `supplements` e `skincare` se già completati nella giornata; `HealthDiagnosticsCard` in `HealthConnectCard` mostra matrice completezza 14gg e rilevatore metriche mancanti.
 
 ## Corpo/Clinico Pro & Correlazioni N=1 (v2 Fase 5)
 - **Correlazioni Personali N=1**: `src/features/trends/engine/n1-correlations.ts` (Pearson `r` & Spearman `rho`, lag-0/lag-1, soglia rigorosa `n >= 14`, `|r| >= 0.30`, `p <= 0.05`, disclaimer causale) + `N1CorrelationsCard` in `/trends`.

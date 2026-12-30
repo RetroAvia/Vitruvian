@@ -31,6 +31,7 @@ import { useUiStore } from "@/stores/ui-store"
 
 import { useCreateHealthToken, useDisconnectHealth, useHealthDays, useHealthLink } from "../api/health"
 import { formatMetric } from "../engine/health"
+import { HealthDiagnosticsCard } from "./health-diagnostics-card"
 
 function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false)
@@ -391,6 +392,8 @@ export function HealthConnectCard() {
           )}
         </>
       )}
+
+      <HealthDiagnosticsCard rows={daysQ.data ?? []} />
 
       <ConfirmDialog
         open={confirm}
