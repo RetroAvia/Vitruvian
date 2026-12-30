@@ -25,6 +25,8 @@ function makeSup(partial: Partial<Supplement>): Supplement {
     source: "manual",
     notes: null,
     raw_payload: null,
+    servings_per_pack: null,
+    servings_remaining: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
     ...partial,

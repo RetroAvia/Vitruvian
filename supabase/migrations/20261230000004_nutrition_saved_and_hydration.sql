@@ -1,5 +1,6 @@
 -- Vitruvian v2 · Phase 4: Optional cloud persistence for saved meals, custom foods & daily hydration
 -- Zero-downtime safe: app works fully via user-scoped localStorage before applying this migration.
+begin;
 
 create table if not exists public.nutrition_saved_meals (
   id uuid primary key default gen_random_uuid(),
@@ -29,9 +30,76 @@ create policy "nutrition_saved_meals_owner" on public.nutrition_saved_meals
 drop policy if exists "nutrition_saved_meals_mfa_required" on public.nutrition_saved_meals;
 create policy "nutrition_saved_meals_mfa_required" on public.nutrition_saved_meals
   as restrictive for all to authenticated
-  using (coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2' or not exists (
-    select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified'
-  ));
+  using (
+    coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+  )
+  with check (
+    coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+  );
+
+create table if not exists public.nutrition_custom_foods (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null,
+  brand text null,
+  barcode text null,
+  kcal_100g numeric not null default 0 check (kcal_100g >= 0),
+  protein_100g numeric not null default 0 check (protein_100g >= 0),
+  carbs_100g numeric not null default 0 check (carbs_100g >= 0),
+  fat_100g numeric not null default 0 check (fat_100g >= 0),
+  fiber_100g numeric not null default 0 check (fiber_100g >= 0),
+  serving_g numeric null check (serving_g is null or serving_g > 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_nutrition_custom_foods_user_barcode
+  on public.nutrition_custom_foods (user_id, barcode)
+  where barcode is not null;
+
+create index if not exists idx_nutrition_custom_foods_user_created
+  on public.nutrition_custom_foods (user_id, created_at desc);
+
+drop trigger if exists trg_nutrition_custom_foods_updated on public.nutrition_custom_foods;
+create trigger trg_nutrition_custom_foods_updated
+  before update on public.nutrition_custom_foods
+  for each row execute function public.tg_set_updated_at();
+
+alter table public.nutrition_custom_foods enable row level security;
+revoke all on table public.nutrition_custom_foods from public, anon;
+grant select, insert, update, delete on table public.nutrition_custom_foods to authenticated;
+
+drop policy if exists "nutrition_custom_foods_owner" on public.nutrition_custom_foods;
+create policy "nutrition_custom_foods_owner" on public.nutrition_custom_foods
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "nutrition_custom_foods_mfa_required" on public.nutrition_custom_foods;
+create policy "nutrition_custom_foods_mfa_required" on public.nutrition_custom_foods
+  as restrictive for all to authenticated
+  using (
+    coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+  )
+  with check (
+    coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+  );
 
 create table if not exists public.nutrition_hydration_logs (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -67,6 +135,19 @@ create policy "nutrition_hydration_owner" on public.nutrition_hydration_logs
 drop policy if exists "nutrition_hydration_mfa_required" on public.nutrition_hydration_logs;
 create policy "nutrition_hydration_mfa_required" on public.nutrition_hydration_logs
   as restrictive for all to authenticated
-  using (coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2' or not exists (
-    select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified'
-  ));
+  using (
+    coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+  )
+  with check (
+    coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+  );
+
+commit;

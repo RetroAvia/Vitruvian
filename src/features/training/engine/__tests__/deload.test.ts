@@ -27,8 +27,8 @@ const mkWorkout = (
   id: string,
   date: string,
   sets: NonNullable<Workout["exercises"][number]["s"]>,
-  opts: Partial<Workout> & { is_deload?: boolean | null } = {},
-): Workout & { is_deload?: boolean | null } => {
+  opts: Partial<Workout> = {},
+): Workout => {
   const working = sets.filter((s) => s[3] !== 1)
   const top = working.reduce<[number, number] | undefined>((best, s) => {
     const kg = s[1] ?? 0
@@ -53,6 +53,12 @@ const mkWorkout = (
     source: "manual",
     total_sets: working.length,
     total_volume: vol,
+    started_at: null,
+    ended_at: null,
+    activity_type: "traditional_strength_training",
+    est_active_kcal: null,
+    apple_health_synced_at: null,
+    is_deload: false,
     created_at: "",
     updated_at: "",
     exercises: [{ c: "bench_press", n: "Panca piana", s: sets }],

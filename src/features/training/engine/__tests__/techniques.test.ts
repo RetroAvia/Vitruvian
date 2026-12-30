@@ -114,6 +114,7 @@ describe("piramide flessibile e schema serie personalizzato", () => {
               duration_min: null,
               superset_group: null,
               notes: null,
+              alternatives: [],
               sort_order: 1,
               technique: "pyramid",
               set_scheme: scheme,

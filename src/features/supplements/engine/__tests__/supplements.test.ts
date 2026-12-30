@@ -25,6 +25,8 @@ const mkSup = (over: Partial<Supplement>): Supplement => ({
   sort_order: 10,
   source: "manual",
   raw_payload: null,
+  servings_per_pack: null,
+  servings_remaining: null,
   created_at: "2026-10-01T08:00:00Z",
   updated_at: "2026-10-01T08:00:00Z",
   ...over,

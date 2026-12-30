@@ -74,6 +74,7 @@ describe("Apple Fitness sync helper", () => {
       activity_type: "traditional_strength_training",
       est_active_kcal: null,
       apple_health_synced_at: null,
+      is_deload: false,
       created_at: "",
       updated_at: "",
     } satisfies WorkoutSummary

@@ -106,6 +106,7 @@ export function useSaveCustomExercise() {
       const name = input.name.trim()
       const code = slug(name) || `custom_${Date.now().toString(36)}`
       const payload = {
+        user_id: user.id,
         code,
         name,
         muscle_primary: input.pattern === "cardio" ? null : input.muscle_primary,
@@ -126,7 +127,6 @@ export function useSaveCustomExercise() {
           const existingIdx = input.id ? list.findIndex((x) => x.id === input.id) : list.findIndex((x) => x.code === code)
           const row: CustomExercise = {
             id: existingIdx >= 0 ? list[existingIdx]!.id : newId(),
-            user_id: user.id,
             ...payload,
             created_at: existingIdx >= 0 ? list[existingIdx]!.created_at : now,
             updated_at: now,

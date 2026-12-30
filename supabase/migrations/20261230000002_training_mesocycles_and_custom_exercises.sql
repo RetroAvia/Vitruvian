@@ -14,7 +14,7 @@ begin;
 
 create table if not exists public.training_mesocycles (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   plan_id uuid null references public.training_plans(id) on delete set null,
   name text not null,
   goal text not null default 'hypertrophy'
@@ -37,7 +37,7 @@ create index if not exists idx_training_mesocycles_user_status
 
 create table if not exists public.custom_exercises (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   code text not null,
   name text not null,
   muscle_primary text null,
@@ -90,15 +90,17 @@ begin
       create policy mfa_required on public.%I
         as restrictive for all to authenticated
         using (
-          array[(select auth.jwt() ->> 'aal')] <@ (
-            select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
-              from auth.mfa_factors where user_id = (select auth.uid()) and status = 'verified'
+          coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+          or not exists (
+            select 1 from auth.mfa_factors f
+            where f.user_id = (select auth.uid()) and f.status = 'verified'
           )
         )
         with check (
-          array[(select auth.jwt() ->> 'aal')] <@ (
-            select case when count(id) > 0 then array['aal2'] else array['aal1', 'aal2'] end
-              from auth.mfa_factors where user_id = (select auth.uid()) and status = 'verified'
+          coalesce(((select auth.jwt()) ->> 'aal'), 'aal1') = 'aal2'
+          or not exists (
+            select 1 from auth.mfa_factors f
+            where f.user_id = (select auth.uid()) and f.status = 'verified'
           )
         )
     $p$, t);

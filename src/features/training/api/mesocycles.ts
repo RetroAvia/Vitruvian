@@ -74,6 +74,7 @@ export function useCreateMesocycle() {
   return useMutation({
     mutationFn: async (input: CreateMesocycleInput): Promise<TrainingMesocycle> => {
       const payload = {
+        user_id: user.id,
         plan_id: input.plan_id ?? null,
         name: input.name.trim(),
         goal: input.goal,
@@ -91,7 +92,6 @@ export function useCreateMesocycle() {
           const now = new Date().toISOString()
           const row: TrainingMesocycle = {
             id: newId(),
-            user_id: user.id,
             ...payload,
             end_date: null,
             created_at: now,

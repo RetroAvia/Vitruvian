@@ -21,6 +21,12 @@ const baseProfile: Profile = {
   goals_start_date: null,
   target_date: "2027-03-01",
   last_backup_at: null,
+  training_phase: "auto",
+  experience_mode: "pro",
+  checkin_cadence_days: 14,
+  cycle_tracking_enabled: false,
+  cycle_last_start: null,
+  cycle_length_days: 28,
   created_at: "",
   updated_at: "",
 }

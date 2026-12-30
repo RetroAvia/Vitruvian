@@ -20,7 +20,7 @@ function w(id: string, date: string, volume: number, e1rm: number, rpe = 8, isDe
     summary: [{ c: "bench_press", n: "Panca piana bilanciere", sets: 4, vol: volume / 2, e1rm }],
     started_at: null,
     ended_at: null,
-    activity_type: null,
+    activity_type: "traditional_strength_training",
     est_active_kcal: null,
     is_deload: isDeload,
     apple_health_synced_at: null,

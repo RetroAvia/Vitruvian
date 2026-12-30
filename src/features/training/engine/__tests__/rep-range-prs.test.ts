@@ -20,7 +20,7 @@ function makeSummary(id: string, date: string, top: [number, number], vol: numbe
     summary: [{ c: "bench_press", n: "Panca piana bilanciere", sets: 4, vol, e1rm, top }],
     started_at: null,
     ended_at: null,
-    activity_type: null,
+    activity_type: "traditional_strength_training",
     est_active_kcal: null,
     is_deload: isDeload,
     apple_health_synced_at: null,

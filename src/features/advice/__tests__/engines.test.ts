@@ -26,6 +26,8 @@ const sup = (over: Partial<Supplement>): Supplement => ({
   sort_order: 100,
   source: "manual",
   raw_payload: null,
+  servings_per_pack: null,
+  servings_remaining: null,
   created_at: "",
   updated_at: "",
   ...over,
@@ -152,7 +154,7 @@ describe("tecniche e progressione", () => {
   })
   it("ricostruisce progressi e volume dai riepiloghi compatti", async () => {
     const { exerciseProgress, loggedVolume } = await import("@/features/training/engine/analysis")
-    const w = (date: string, e1rm: number) => ({ id: date, user_id: "u", workout_date: date, plan_day_id: null, title: "Push", duration_min: 60, session_rpe: 8, notes: null, source: "manual" as const, total_sets: 3, total_volume: 1800, created_at: "", updated_at: "", summary: [{ c: "bench_press", n: "Panca", sets: 3, reps: 24, vol: 1800, e1rm, top: [80, 8] as [number, number], maxr: 8 }] })
+    const w = (date: string, e1rm: number) => ({ id: date, user_id: "u", workout_date: date, plan_day_id: null, plan_id: null, title: "Push", duration_min: 60, session_rpe: 8, notes: null, source: "manual" as const, total_sets: 3, total_volume: 1800, started_at: null, ended_at: null, activity_type: "traditional_strength_training", est_active_kcal: null, apple_health_synced_at: null, is_deload: false, created_at: "", updated_at: "", summary: [{ c: "bench_press", n: "Panca", sets: 3, reps: 24, vol: 1800, e1rm, top: [80, 8] as [number, number], maxr: 8 }] })
     const ws = [w("2026-09-30", 104), w("2026-09-16", 100), w("2026-09-02", 98)]
     const p = exerciseProgress(ws, "2026-10-07")
     expect(p[0]?.best.value).toBe(104)
@@ -178,6 +180,7 @@ describe("tecniche e progressione", () => {
           user_id: "u",
           workout_date: "2026-10-01",
           plan_day_id: null,
+          plan_id: null,
           title: "Cardio",
           duration_min: 35,
           session_rpe: 6,
@@ -185,6 +188,12 @@ describe("tecniche e progressione", () => {
           source: "manual",
           total_sets: 0,
           total_volume: 0,
+          started_at: null,
+          ended_at: null,
+          activity_type: "traditional_strength_training",
+          est_active_kcal: null,
+          apple_health_synced_at: null,
+          is_deload: false,
           created_at: "",
           updated_at: "",
           summary: [{ c: "running", n: "Corsa", min: 30 }],

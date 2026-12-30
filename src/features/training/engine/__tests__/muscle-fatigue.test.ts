@@ -18,7 +18,7 @@ function makeWorkout(overrides: Partial<WorkoutSummary> & { id: string; workout_
     summary: [],
     started_at: null,
     ended_at: null,
-    activity_type: null,
+    activity_type: "traditional_strength_training",
     est_active_kcal: null,
     is_deload: false,
     apple_health_synced_at: null,

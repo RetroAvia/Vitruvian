@@ -91,6 +91,8 @@ describe("computeExecutionScore", () => {
       sort_order: 1,
       source: "manual" as const,
       raw_payload: null,
+      servings_per_pack: null,
+      servings_remaining: null,
       created_at: "",
       updated_at: "",
     }

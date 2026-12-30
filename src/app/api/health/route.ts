@@ -62,13 +62,13 @@ export async function POST(request: Request) {
   const supabase = createClient<Database>(env.supabaseUrl, env.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data, error } = await supabase.rpc("ingest_health", {
     p_token: input.token,
-    p_date: input.date ?? null,
-    p_steps: input.steps ?? null,
-    p_active_kcal: input.active_kcal ?? null,
-    p_resting_hr: input.resting_hr ?? null,
-    p_hrv: input.hrv ?? null,
-    p_sleep_hours: sleepHours(input.sleep_hours),
-    p_weight_kg: input.weight_kg ?? null,
+    p_date: input.date ?? undefined,
+    p_steps: input.steps ?? undefined,
+    p_active_kcal: input.active_kcal ?? undefined,
+    p_resting_hr: input.resting_hr ?? undefined,
+    p_hrv: input.hrv ?? undefined,
+    p_sleep_hours: sleepHours(input.sleep_hours) ?? undefined,
+    p_weight_kg: input.weight_kg ?? undefined,
   })
   if (error) {
     const status = error.code === "28000" ? 401 : 400
