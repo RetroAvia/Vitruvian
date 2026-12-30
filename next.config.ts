@@ -26,8 +26,8 @@ const csp = [
   "worker-src 'self'",
   "manifest-src 'self'",
   isPreview
-    ? "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vercel.live wss://ws-us3.pusher.com"
-    : "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    ? "connect-src 'self' http://127.0.0.1:3131 https://*.supabase.co wss://*.supabase.co https://vercel.live wss://ws-us3.pusher.com"
+    : "connect-src 'self' http://127.0.0.1:3131 https://*.supabase.co wss://*.supabase.co",
   isPreview ? "frame-src https://vercel.live" : "frame-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

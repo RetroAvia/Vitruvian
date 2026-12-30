@@ -1,6 +1,16 @@
-/** Pure deterministic Adaptive Daily Protocol engine for Vitruvian <-> Personal OS ecosystem sync. */
+/** Pure deterministic Adaptive Daily Protocol engine for Vitruvian <-> Personal OS & Google Calendar sync. */
 
 export type AdaptiveMode = "peak" | "balanced" | "recovery" | "winddown"
+
+export interface AdaptiveCalendarContext {
+  nowTitle?: string | null
+  nowCategory?: string | null
+  workoutEventTitle?: string | null
+  workoutEventTime?: string | null
+  busyHoursToday?: number | null
+  bestFreeSlotLabel?: string | null
+  bestFreeSlotMinutes?: number | null
+}
 
 export interface AdaptiveProtocolInput {
   readinessScore: number | null
@@ -10,6 +20,7 @@ export interface AdaptiveProtocolInput {
   hrvDeltaPct?: number | null
   hour?: number
   hasActiveWorkout?: boolean
+  calendar?: AdaptiveCalendarContext | null
 }
 
 export interface AdaptiveProtocol {
@@ -22,6 +33,35 @@ export interface AdaptiveProtocol {
   caffeineCutoff: string
   recommendedRoomMacro: "study-sprint" | "cinema-relax" | "night-stealth"
   roomLightingHint: string
+  calendarDirective: string | null
+  suggestedWorkoutWindow: string | null
+}
+
+function resolveCalendarGuidance(cal?: AdaptiveCalendarContext | null): {
+  calendarDirective: string | null
+  suggestedWorkoutWindow: string | null
+} {
+  if (!cal) return { calendarDirective: null, suggestedWorkoutWindow: null }
+
+  if (cal.workoutEventTitle) {
+    return {
+      suggestedWorkoutWindow: cal.workoutEventTime ?? null,
+      calendarDirective: `In agenda Google Calendar: ${cal.workoutEventTitle}${cal.workoutEventTime ? ` (${cal.workoutEventTime})` : ""}`,
+    }
+  }
+  if (cal.bestFreeSlotLabel && (cal.bestFreeSlotMinutes ?? 0) >= 45) {
+    return {
+      suggestedWorkoutWindow: cal.bestFreeSlotLabel,
+      calendarDirective: `Miglior finestra libera oggi: ${cal.bestFreeSlotLabel} (${cal.bestFreeSlotMinutes}m)`,
+    }
+  }
+  if ((cal.busyHoursToday ?? 0) >= 7) {
+    return {
+      suggestedWorkoutWindow: null,
+      calendarDirective: `Giornata densa (${cal.busyHoursToday}h impegnate): sessione compatta 35–40m ad alta resa.`,
+    }
+  }
+  return { calendarDirective: null, suggestedWorkoutWindow: null }
 }
 
 export function computeAdaptiveProtocol(input: AdaptiveProtocolInput): AdaptiveProtocol {
@@ -29,18 +69,22 @@ export function computeAdaptiveProtocol(input: AdaptiveProtocolInput): AdaptiveP
   const score = typeof input.readinessScore === "number" ? input.readinessScore : null
   const lowSleep = typeof input.sleepHours === "number" && input.sleepHours > 0 && input.sleepHours < 6.0
   const lowHrv = typeof input.hrvDeltaPct === "number" && input.hrvDeltaPct <= -12
+  const calGuide = resolveCalendarGuidance(input.calendar)
 
   if (hour >= 22 || hour < 5) {
     return {
       mode: "winddown",
       label: "Wind-Down Notturno",
       accent: "#a855f7",
-      trainingDirective: input.hasActiveWorkout ? "Chiudi la sessione e fai 5m di respirazione." : "Stop allenamento intenso, stretching leggero.",
+      trainingDirective: input.hasActiveWorkout
+        ? "Chiudi la sessione e fai 5m di respirazione."
+        : "Stop allenamento intenso, stretching leggero.",
       studyBlockMin: 25,
       breakMin: 10,
       caffeineCutoff: "Stop caffeina ora",
       recommendedRoomMacro: "night-stealth",
       roomLightingHint: "Luci ambra basse & monitor 35%",
+      ...calGuide,
     }
   }
 
@@ -55,6 +99,7 @@ export function computeAdaptiveProtocol(input: AdaptiveProtocolInput): AdaptiveP
       caffeineCutoff: "Entro le 13:30",
       recommendedRoomMacro: "cinema-relax",
       roomLightingHint: "Luce calda morbida anti-affaticamento",
+      ...calGuide,
     }
   }
 
@@ -69,6 +114,7 @@ export function computeAdaptiveProtocol(input: AdaptiveProtocolInput): AdaptiveP
       caffeineCutoff: "Entro le 15:00",
       recommendedRoomMacro: "study-sprint",
       roomLightingHint: "Luce nitida 5000K per massima lucidità",
+      ...calGuide,
     }
   }
 
@@ -82,5 +128,30 @@ export function computeAdaptiveProtocol(input: AdaptiveProtocolInput): AdaptiveP
     caffeineCutoff: "Entro le 14:30",
     recommendedRoomMacro: "study-sprint",
     roomLightingHint: "Luce neutra bilanciata scrivania + Govee",
+    ...calGuide,
   }
+}
+
+function toGcalStamp(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return (
+    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
+    `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`
+  )
+}
+
+export function buildGoogleCalendarWorkoutUrl(params: {
+  title: string
+  details?: string
+  startDate?: Date
+  durationMin?: number
+}): string {
+  const start = params.startDate ?? new Date(Date.now() + 20 * 60_000)
+  const end = new Date(start.getTime() + Math.max(20, params.durationMin ?? 60) * 60_000)
+  const url = new URL("https://calendar.google.com/calendar/render")
+  url.searchParams.set("action", "TEMPLATE")
+  url.searchParams.set("text", params.title)
+  url.searchParams.set("dates", `${toGcalStamp(start)}/${toGcalStamp(end)}`)
+  if (params.details) url.searchParams.set("details", params.details)
+  return url.toString()
 }
