@@ -26,6 +26,8 @@ export const queryKeys = {
     recent: ["training", "recent"] as const,
     detail: (id: string) => ["training", "detail", id] as const,
     goals: ["training", "goals"] as const,
+    mesocycles: ["training", "mesocycles"] as const,
+    customExercises: ["training", "custom-exercises"] as const,
   },
   health: {
     allDays: ["health", "days"] as const,

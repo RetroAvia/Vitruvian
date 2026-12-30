@@ -4,6 +4,9 @@ import { useMemo } from "react"
 
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { useCalendarPeriods } from "@/features/checkin/api/checkin"
+import { useHealthDays } from "@/features/health/api/health"
+import { summarizeHealth } from "@/features/health/engine/health"
+import { todayISO } from "@/lib/format"
 import { useOnline } from "@/lib/use-online"
 
 import { useRecentWorkoutDetails } from "../api/training"
@@ -22,7 +25,9 @@ export function WorkoutContainer({ userId }: { userId: string }) {
   const { report, planId, workouts, isPending } = useTraining()
   const recentQ = useRecentWorkoutDetails()
   const periodsQ = useCalendarPeriods()
+  const healthQ = useHealthDays()
   const phaseInfo = useTrainingPhase()
+  const healthSummary = useMemo(() => summarizeHealth(healthQ.data ?? [], todayISO()), [healthQ.data])
 
   // "oggi": giorno previsto; nei giorni di riposo il prossimo in programma; fatto → sessione libera
   const today = report?.today
@@ -48,6 +53,7 @@ export function WorkoutContainer({ userId }: { userId: string }) {
       planId={activePlanId}
       planDayIds={planDayIds}
       deloadPeriods={periodsQ.data ?? []}
+      health={healthSummary}
       phaseInfo={phaseInfo}
       weightKg={bio?.latest?.weight_kg ?? null}
       editId={request.kind === "edit" ? request.id : null}

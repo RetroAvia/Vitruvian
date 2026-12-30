@@ -18,13 +18,17 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 import { useRecentWorkoutDetails, useTrainingTree } from "../api/training"
+import { computeMuscleRecovery } from "../engine/muscle-fatigue"
 import { TECHNIQUES } from "../engine/techniques"
 import { TEMPLATES } from "../engine/templates"
 import { useTraining } from "../hooks/use-training"
 import { useTrainingPhase } from "../hooks/use-training-phase"
 import { useLocalWorkoutState, useWorkoutSession } from "../session/workout-session"
+import { todayISO } from "@/lib/format"
 import type { TrainingDay, WorkoutSummary } from "../types"
 import { DeloadCard } from "./deload-card"
+import { MesocycleCard } from "./mesocycle-card"
+import { MuscleRecoveryCard } from "./muscle-recovery-card"
 import { emptyPlan, fromPayload, fromTree, type EPlan } from "./plan-editor-utils"
 import { TodayPanel } from "./today-panel"
 import { WeeklySummaryCard } from "./weekly-card"
@@ -112,6 +116,16 @@ export function TrainingView() {
   }, [params, router, pathname, startSession])
 
   const prCodes = useMemo(() => new Set((report?.prs ?? []).map((p) => p.code)), [report])
+  const muscleRecovery = useMemo(
+    () =>
+      computeMuscleRecovery({
+        workouts,
+        recent: recentQ.data ?? [],
+        today: todayISO(),
+        deloadPeriods: periods,
+      }),
+    [workouts, recentQ.data, periods],
+  )
   const start = (day: TrainingDay | null) => startSession({ kind: "day", day })
   const edit = (w: WorkoutSummary) => startSession({ kind: "edit", id: w.id })
   const repeat = (w: WorkoutSummary) => startSession({ kind: "repeat", id: w.id, title: w.title })
@@ -222,7 +236,9 @@ export function TrainingView() {
             />
           ) : (
             <>
+              <MesocycleCard workouts={workouts} plans={plans} plannedSessionsPerWeek={report.plan?.sessionsPerWeek ?? 4} compact />
               <TodayPanel report={report} workouts={workouts} periods={periods} recent={recentQ.data ?? []} draft={Boolean(draft)} onStart={start} onEdit={edit} onRepeat={repeat} onShowHistory={() => selectTab("history")} onShowAnalysis={() => selectTab("analysis")} />
+              {(recentQ.data?.length ?? 0) > 0 && <MuscleRecoveryCard recovery={muscleRecovery} compact />}
               <WeeklySummaryCard />
             </>
           )}
@@ -241,6 +257,7 @@ export function TrainingView() {
               </Link>
             </Button>
           </div>
+          <MesocycleCard workouts={workouts} plans={plans} plannedSessionsPerWeek={report.plan?.sessionsPerWeek ?? 4} />
           {shownTreeQ.data ? (
             <PlanCard
               tree={shownTreeQ.data}
@@ -289,7 +306,7 @@ export function TrainingView() {
 
       {tab === "exercises" && (
         <div role="tabpanel" aria-labelledby="training-tab-exercises" className="animate-page-in space-y-6">
-          <ExerciseLibrary progress={report.progress} workouts={workouts} />
+          <ExerciseLibrary progress={report.progress} workouts={workouts} recent={recentQ.data ?? []} />
           <TrainingTools />
         </div>
       )}
@@ -304,6 +321,8 @@ export function TrainingView() {
       {tab === "analysis" && (
         <div role="tabpanel" aria-labelledby="training-tab-analysis" className="animate-page-in space-y-8">
           <DeloadCard assessment={report.deload} periods={periods} compact />
+          <MuscleRecoveryCard recovery={muscleRecovery} />
+          <MesocycleCard workouts={workouts} plans={plans} plannedSessionsPerWeek={report.plan?.sessionsPerWeek ?? 4} />
           <section>
             <SectionHeader title="Su cosa concentrarti" description="Incrocia circonferenze, proporzioni e volume per muscolo" />
             <FocusCard physique={report.physique} />

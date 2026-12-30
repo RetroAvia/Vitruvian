@@ -12,6 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Emoji } from "@/components/shared/emoji"
 import { cn } from "@/lib/utils"
 
+import { toExerciseDef, useCustomExercises } from "../api/custom-exercises"
 import { exerciseEmoji } from "../engine/analysis"
 import { EXERCISES, MUSCLE_KEYS, MUSCLES, PATTERN_LABELS, slug, type ExerciseDef, type Muscle, type Pattern } from "../engine/catalog"
 
@@ -46,6 +47,7 @@ export function ExercisePicker({
 }) {
   const { data: profile } = useProfile()
   const figure = profile?.sex === "female" ? "female" : "male"
+  const customQ = useCustomExercises()
   const [q, setQ] = useState("")
   const [muscle, setMuscle] = useState<Muscle | "all" | "cardio">("all")
   useEffect(() => {
@@ -56,13 +58,18 @@ export function ExercisePicker({
 
   const list = useMemo(() => {
     const t = norm(dq.trim())
-    return EXERCISES.filter((e) => {
-      if (muscle === "cardio" && e.pattern !== "cardio") return false
-      if (muscle !== "all" && muscle !== "cardio" && e.primary !== muscle && !e.secondary.includes(muscle)) return false
-      if (!t) return true
-      return norm(`${e.name} ${(e.aliases ?? []).join(" ")} ${e.primary ? MUSCLES[e.primary] : ""}`).includes(t)
-    }).sort((a, b) => Number(muscle !== "all" && muscle !== "cardio" && b.primary === muscle) - Number(muscle !== "all" && muscle !== "cardio" && a.primary === muscle))
-  }, [dq, muscle])
+    const customDefs = (customQ.data ?? []).map(toExerciseDef)
+    const seen = new Set(customDefs.map((e) => e.code))
+    const merged: ExerciseDef[] = [...customDefs, ...EXERCISES.filter((e) => !seen.has(e.code))]
+    return merged
+      .filter((e) => {
+        if (muscle === "cardio" && e.pattern !== "cardio") return false
+        if (muscle !== "all" && muscle !== "cardio" && e.primary !== muscle && !e.secondary.includes(muscle)) return false
+        if (!t) return true
+        return norm(`${e.name} ${(e.aliases ?? []).join(" ")} ${e.primary ? MUSCLES[e.primary] : ""}`).includes(t)
+      })
+      .sort((a, b) => Number(muscle !== "all" && muscle !== "cardio" && b.primary === muscle) - Number(muscle !== "all" && muscle !== "cardio" && a.primary === muscle))
+  }, [dq, muscle, customQ.data])
 
   function pick(e: ExerciseDef) {
     onPick({ code: e.code, name: e.name, primary: e.primary, secondary: e.secondary, pattern: e.pattern })
