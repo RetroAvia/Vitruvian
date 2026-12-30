@@ -3,8 +3,8 @@
 import { ChevronDown, ChevronUp, Compass, Gauge } from "lucide-react"
 import { useState, type ReactNode } from "react"
 
+import { useExperienceTier } from "@/core/experience/use-experience-tier"
 import { cn } from "@/lib/utils"
-import { useUiStore } from "@/stores/ui-store"
 
 import { GlassCard } from "./glass-card"
 
@@ -23,8 +23,7 @@ export function GuidedIntro({
   steps?: string[]
   className?: string
 }) {
-  const experienceMode = useUiStore((s) => s.experienceMode)
-  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
+  const { mode: experienceMode, setMode: setExperienceMode } = useExperienceTier()
 
   if (experienceMode !== "guided") return null
 
@@ -82,10 +81,10 @@ export function AdvancedDisclosure({
   defaultOpen?: boolean
   className?: string
 }) {
-  const experienceMode = useUiStore((s) => s.experienceMode)
+  const { isPro } = useExperienceTier()
   const [open, setOpen] = useState(defaultOpen)
 
-  if (experienceMode === "pro") return <>{children}</>
+  if (isPro) return <>{children}</>
 
   return (
     <div className={cn("space-y-3", className)}>

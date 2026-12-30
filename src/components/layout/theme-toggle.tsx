@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useExperienceTier } from "@/core/experience/use-experience-tier"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 import { COACH_TONES, PALETTES, useUiStore } from "@/stores/ui-store"
@@ -20,8 +21,7 @@ export function ThemeToggle() {
   const { theme, setTheme } = useTheme()
   const palette = useUiStore((s) => s.palette)
   const setPalette = useUiStore((s) => s.setPalette)
-  const experienceMode = useUiStore((s) => s.experienceMode)
-  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
+  const { mode: experienceMode, setMode: setExperienceMode } = useExperienceTier()
   const coachTone = useUiStore((s) => s.coachTone)
   const setCoachTone = useUiStore((s) => s.setCoachTone)
   const soundEnabled = useUiStore((s) => s.soundEnabled)

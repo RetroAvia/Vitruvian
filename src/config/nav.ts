@@ -7,14 +7,14 @@ import {
   ClipboardList,
   Droplets,
   Dumbbell,
-  HeartPulse,
-  History,
-  Lightbulb,
-  Pill,
   FileText,
   FlaskConical,
+  HeartPulse,
+  History,
   LayoutDashboard,
+  Lightbulb,
   PersonStanding,
+  Pill,
   Salad,
   Settings,
   Sparkles,
@@ -24,24 +24,34 @@ import {
 export interface NavItem {
   href: string
   label: string
-  /** Etichetta corta per la tab bar mobile */
+  /** Etichetta corta per la tab bar mobile e la sub-nav */
   short: string
   description: string
   icon: LucideIcon
 }
 
+export type HubId = "today" | "training" | "nutrition" | "body" | "mind" | "coach"
+
+export interface HubConfig extends NavItem {
+  id: HubId
+  /** Variabile CSS semantica fissa del dominio */
+  accentVar: string
+  /** Tutte le route appartenenti a questo Hub (la prima è la root) */
+  items: NavItem[]
+}
+
 export const NAV = {
   dashboard: {
     href: "/dashboard",
-    label: "Dashboard",
-    short: "Home",
-    description: "Sintesi, indicatori e andamento",
+    label: "Oggi",
+    short: "Oggi",
+    description: "Sintesi giornaliera adattiva, priorità e quadro biometrico",
     icon: LayoutDashboard,
   },
   body: {
     href: "/body",
     label: "Mappa corporea",
-    short: "Corpo",
+    short: "Mappa",
     description: "Il tuo corpo in un colpo d'occhio: misure, muscoli, cuore e analisi",
     icon: PersonStanding,
   },
@@ -105,14 +115,14 @@ export const NAV = {
     href: "/coach",
     label: "Coach AI",
     short: "Coach",
-    description: "Scheda e dieta su misura create da un'IA con tutti i tuoi dati",
+    description: "Scheda e dieta su misura create da un'IA esterna con i tuoi dati",
     icon: Bot,
   },
   bridge: {
     href: "/bridge",
     label: "AI Bridge",
-    short: "AI",
-    description: "Importa referti e diete tramite un'IA esterna",
+    short: "Bridge",
+    description: "Importa referti, schede e diete tramite un'IA esterna",
     icon: Sparkles,
   },
   report: {
@@ -126,14 +136,14 @@ export const NAV = {
     href: "/checkin",
     label: "Check-in & Periodi",
     short: "Check-in",
-    description: "Check-in benessere, festività e ricalibrazione AI",
+    description: "Check-in benessere, festività e ricalibrazione",
     icon: CalendarHeart,
   },
   mind: {
     href: "/mind",
     label: "Benessere Mentale",
     short: "Mente",
-    description: "Check-in mentale, respiro guidato, diario CBT e sync con lo studio",
+    description: "Check-in mentale, respiro guidato, diario CBT e sync studio",
     icon: Brain,
   },
   skincare: {
@@ -161,30 +171,84 @@ export const NAV = {
     href: "/settings",
     label: "Impostazioni",
     short: "Profilo",
-    description: "Profilo, obiettivi e strumenti di misura",
+    description: "Profilo, obiettivi, offline e strumenti di misura",
     icon: Settings,
   },
 } satisfies Record<string, NavItem>
 
-export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
-  { label: "Oggi", items: [NAV.dashboard, NAV.mind, NAV.training, NAV.nutrition, NAV.checkin] },
-  { label: "Corpo & Fisico", items: [NAV.body, NAV.checkups, NAV.trends, NAV.photos, NAV.timeline] },
-  { label: "Salute & Cura", items: [NAV.labs, NAV.reports, NAV.supplements, NAV.skincare] },
-  { label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
+/** Architettura Vitruvian v2: 6 Hub profondi senza rimuovere alcuna route esistente. */
+export const HUBS: HubConfig[] = [
+  {
+    id: "today",
+    href: "/dashboard",
+    label: "Oggi",
+    short: "Oggi",
+    description: "Centro operativo giornaliero adattivo",
+    icon: LayoutDashboard,
+    accentVar: "var(--primary)",
+    items: [NAV.dashboard],
+  },
+  {
+    id: "training",
+    href: "/training",
+    label: "Allenamento",
+    short: "Allena",
+    description: "Scheda, sessioni live e progressioni",
+    icon: Dumbbell,
+    accentVar: "var(--domain-training)",
+    items: [NAV.training],
+  },
+  {
+    id: "nutrition",
+    href: "/nutrition",
+    label: "Nutrizione",
+    short: "Dieta",
+    description: "Piano alimentare, checklist e bilancio",
+    icon: Salad,
+    accentVar: "var(--domain-nutrition)",
+    items: [NAV.nutrition],
+  },
+  {
+    id: "body",
+    href: "/body",
+    label: "Corpo & Salute",
+    short: "Corpo",
+    description: "Mappa corporea, visite, trend, foto e dossier clinico",
+    icon: PersonStanding,
+    accentVar: "var(--domain-body)",
+    items: [NAV.body, NAV.checkups, NAV.trends, NAV.photos, NAV.timeline, NAV.labs, NAV.reports],
+  },
+  {
+    id: "mind",
+    href: "/mind",
+    label: "Mente & Cura",
+    short: "Mente",
+    description: "Readiness mentale, integratori, skincare e check-in",
+    icon: Brain,
+    accentVar: "var(--domain-mind)",
+    items: [NAV.mind, NAV.supplements, NAV.skincare, NAV.checkin],
+  },
+  {
+    id: "coach",
+    href: "/coach",
+    label: "Coach & Dati",
+    short: "Coach",
+    description: "Coach AI, importatore, consigli e report clinico",
+    icon: Bot,
+    accentVar: "var(--domain-coach)",
+    items: [NAV.coach, NAV.bridge, NAV.advice, NAV.report],
+  },
 ]
 
-/** Navigazione a 2 livelli: i 6 pilastri quotidiani sempre in primo piano. */
-export const PRIMARY_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.mind, NAV.body, NAV.checkin]
+export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = HUBS.filter((h) => h.items.length > 1).map((h) => ({
+  label: h.label,
+  items: h.items,
+}))
 
-/** Sezioni secondarie raggruppate (collassabili nella sidebar in modalità Guidata). */
-export const SECONDARY_NAV_GROUPS: Array<{ id: string; label: string; items: NavItem[] }> = [
-  { id: "corpo", label: "Corpo & Storico", items: [NAV.checkups, NAV.trends, NAV.photos, NAV.timeline] },
-  { id: "salute", label: "Salute & Cura", items: [NAV.labs, NAV.reports, NAV.supplements, NAV.skincare] },
-  { id: "ai", label: "AI & Report", items: [NAV.advice, NAV.coach, NAV.bridge, NAV.report] },
-]
+export const PRIMARY_NAV: HubConfig[] = HUBS
 
-/** Barra inferiore su smartphone: 4 pilastri + "Esplora" (foglio con tutte le sezioni). */
-export const MOBILE_NAV: NavItem[] = [NAV.dashboard, NAV.training, NAV.nutrition, NAV.mind]
+/** Dock inferiore mobile: 4 pilastri quotidiani + "Esplora" (Corpo, Coach, Impostazioni). */
+export const MOBILE_NAV: HubConfig[] = [HUBS[0], HUBS[1], HUBS[2], HUBS[4]]
 
 export const SETTINGS_ITEM = NAV.settings
 export const ALL_NAV_ITEMS: NavItem[] = Object.values(NAV)
@@ -195,4 +259,12 @@ export function isActivePath(pathname: string, href: string) {
 
 export function findNavItem(pathname: string) {
   return ALL_NAV_ITEMS.find((item) => isActivePath(pathname, item.href))
+}
+
+export function findHubForPath(pathname: string): HubConfig | undefined {
+  return HUBS.find((hub) => hub.items.some((item) => isActivePath(pathname, item.href)))
+}
+
+export function isHubActive(pathname: string, hub: HubConfig) {
+  return hub.items.some((item) => isActivePath(pathname, item.href))
 }

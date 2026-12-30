@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { findNavItem } from "@/config/nav"
+import { findHubForPath, findNavItem } from "@/config/nav"
 import { useWorkoutSession } from "@/features/training/session/workout-session"
 import { formatDate, todayISO } from "@/lib/format"
 
@@ -25,6 +25,8 @@ export function Topbar() {
   const pathname = usePathname()
   const router = useRouter()
   const current = findNavItem(pathname)
+  const hub = findHubForPath(pathname)
+  const showHubCrumb = Boolean(hub && current && hub.items.length > 1 && hub.href !== current.href)
   const today = formatDate(todayISO())
   const [isMac, setIsMac] = useState(false)
 
@@ -41,7 +43,17 @@ export function Topbar() {
           </Link>
 
           <div className="hidden items-center gap-2 text-[13px] text-muted-foreground sm:flex">
-            <span className="font-medium text-foreground/65">Vitruvian</span>
+            <Link href="/dashboard" className="font-medium text-foreground/65 transition-colors hover:text-foreground">
+              Vitruvian
+            </Link>
+            {showHubCrumb && hub && (
+              <>
+                <ChevronRight className="size-3.5 opacity-40" />
+                <Link href={hub.href} className="font-medium text-foreground/70 transition-colors hover:text-foreground">
+                  {hub.label}
+                </Link>
+              </>
+            )}
             <ChevronRight className="size-3.5 opacity-40" />
             <span className="font-semibold tracking-tight text-foreground">{current?.label ?? "Oggi"}</span>
           </div>

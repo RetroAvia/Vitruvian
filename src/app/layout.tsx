@@ -24,16 +24,17 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
+  colorScheme: "dark light",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#090c14" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F8FA" },
+    { media: "(prefers-color-scheme: dark)", color: "#090B0E" },
   ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 }
 
-const PALETTE_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("vitruvian-ui");if(!raw)return;var data=JSON.parse(raw);var p=data&&data.state&&data.state.palette;var valid=["equilibrio","obsidian_gold","botanical","nordic_coral","cyber_cyan"];if(valid.indexOf(p)!==-1)document.documentElement.dataset.palette=p;}catch(e){}})();`
+const PALETTE_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("vitruvian-ui");if(!raw)return;var data=JSON.parse(raw);var p=data&&data.state&&data.state.palette;var map={precision_teal:"precision_teal",equilibrio:"precision_teal",cyber_cyan:"precision_teal",titanium_amber:"titanium_amber",obsidian_gold:"titanium_amber",nordic_coral:"titanium_amber",clinical_emerald:"clinical_emerald",botanical:"clinical_emerald"};document.documentElement.dataset.palette=map[p]||"precision_teal";}catch(e){}})();`
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -73,7 +73,13 @@ export function Onboarding() {
   async function save() {
     if (!valid || !sex) return
     try {
-      await update.mutateAsync({ display_name: name.trim() || null, sex, birth_date: birth, height_cm: h as number })
+      await update.mutateAsync({
+        display_name: name.trim() || null,
+        sex,
+        birth_date: birth,
+        height_cm: h as number,
+        experience_mode: mode,
+      })
       useUiStore.getState().setExperienceMode(mode)
       playSound("success")
       toast.success("Profilo pronto", { description: "Ora i calcoli usano i tuoi dati." })

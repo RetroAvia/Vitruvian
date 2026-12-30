@@ -7,14 +7,15 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
 
-import { isActivePath, MOBILE_NAV, NAV_GROUPS, SETTINGS_ITEM } from "@/config/nav"
+import { HUBS, isActivePath, isHubActive, MOBILE_NAV, SETTINGS_ITEM } from "@/config/nav"
+import { useExperienceTier } from "@/core/experience/use-experience-tier"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 import { PALETTES, useUiStore } from "@/stores/ui-store"
 
 import { openCommandPalette } from "./command-palette"
 
-/** Tab bar inferiore per smartphone (sotto il breakpoint lg) + foglio "Altro" con tutte le sezioni. */
+/** Dock inferiore mobile (4 Hub quotidiani + foglio "Esplora" con tutti gli Hub e le sotto-sezioni). */
 export function MobileNav() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -23,31 +24,34 @@ export function MobileNav() {
   const setSoundEnabled = useUiStore((s) => s.setSoundEnabled)
   const palette = useUiStore((s) => s.palette)
   const setPalette = useUiStore((s) => s.setPalette)
-  const experienceMode = useUiStore((s) => s.experienceMode)
-  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
-  const inMore = !MOBILE_NAV.some((i) => isActivePath(pathname, i.href))
+  const { mode: experienceMode, setMode: setExperienceMode } = useExperienceTier()
+  const inMore = !MOBILE_NAV.some((hub) => isHubActive(pathname, hub))
 
   const tab =
-    "relative flex h-[56px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10.5px] font-medium outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
+    "relative flex h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10.5px] font-medium outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
   const pill =
-    "absolute inset-x-1.5 inset-y-1 rounded-[14px] bg-foreground/[0.08] ring-1 ring-inset ring-foreground/[0.08] transition-all duration-200 ease-out dark:bg-white/[0.11] dark:ring-white/[0.12]"
+    "absolute inset-x-1.5 inset-y-1 rounded-xl bg-primary/12 ring-1 ring-inset ring-primary/20 transition-all duration-150 ease-out"
 
   return (
     <>
       <nav
         aria-label="Navigazione principale"
-        className="spatial-pill no-print fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-[24px] lg:hidden"
+        className="spatial-pill no-print fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-2xl lg:hidden"
       >
         <ul className="grid grid-cols-5 p-1">
-          {MOBILE_NAV.map((item) => {
-            const active = isActivePath(pathname, item.href)
-            const Icon = item.icon
+          {MOBILE_NAV.map((hub) => {
+            const active = isHubActive(pathname, hub)
+            const Icon = hub.icon
             return (
-              <li key={item.href} className="min-w-0">
-                <Link href={item.href} aria-current={active ? "page" : undefined} className={cn(tab, active ? "text-primary" : "text-muted-foreground")}>
+              <li key={hub.id} className="min-w-0">
+                <Link
+                  href={hub.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(tab, active ? "text-primary" : "text-muted-foreground")}
+                >
                   <span aria-hidden className={cn(pill, active ? "scale-100 opacity-100" : "scale-95 opacity-0")} />
                   <Icon className="relative size-[19px]" strokeWidth={active ? 2.2 : 1.75} />
-                  <span className="relative max-w-full truncate">{item.short}</span>
+                  <span className="relative max-w-full truncate">{hub.short}</span>
                 </Link>
               </li>
             )
@@ -72,22 +76,19 @@ export function MobileNav() {
 
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 lg:hidden" />
-          <DialogPrimitive.Content
-            className="animate-sheet-up glass-strong fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-t px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-2xl outline-none lg:hidden"
-          >
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 lg:hidden" />
+          <DialogPrimitive.Content className="animate-sheet-up glass-strong fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-2xl outline-none lg:hidden">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
             <div className="mb-3 flex items-center justify-between">
-              <DialogPrimitive.Title className="font-display text-lg font-semibold tracking-tight">Esplora</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="font-display text-lg font-semibold tracking-tight">Esplora Hub</DialogPrimitive.Title>
               <DialogPrimitive.Close className="grid size-8 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
                 <X className="size-4" />
                 <span className="sr-only">Chiudi</span>
               </DialogPrimitive.Close>
             </div>
-            <DialogPrimitive.Description className="sr-only">Navigazione completa dell&apos;app</DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">Navigazione completa dei 6 Hub di Vitruvian</DialogPrimitive.Description>
 
-            {/* Azioni rapide smartphone: ricerca, tema, suoni */}
-            <div className="mb-4 grid grid-cols-3 gap-2">
+            <div className="mb-3.5 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -132,17 +133,17 @@ export function MobileNav() {
               </button>
             </div>
 
-            {/* Livello interfaccia + Palette colori */}
             <div className="surface-inset mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5">
               <div className="spatial-segmented grid grid-cols-2 gap-1 rounded-xl p-0.5 text-[11px]" role="group" aria-label="Livello interfaccia">
                 <button
                   type="button"
+                  aria-pressed={experienceMode === "guided"}
                   onClick={() => {
                     setExperienceMode("guided")
                     playSound("tap")
                   }}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 font-medium transition-all",
+                    "rounded-lg px-2.5 py-1 font-medium transition-colors",
                     experienceMode === "guided" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                   )}
                 >
@@ -150,19 +151,20 @@ export function MobileNav() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={experienceMode === "pro"}
                   onClick={() => {
                     setExperienceMode("pro")
                     playSound("tap")
                   }}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 font-medium transition-all",
+                    "rounded-lg px-2.5 py-1 font-medium transition-colors",
                     experienceMode === "pro" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                   )}
                 >
                   Esperta
                 </button>
               </div>
-              <div className="flex items-center gap-1.5" role="group" aria-label="Palette colori">
+              <div className="flex items-center gap-2" role="group" aria-label="Accento interfaccia">
                 {PALETTES.map((p) => (
                   <button
                     key={p.id}
@@ -177,46 +179,88 @@ export function MobileNav() {
                       "size-6 rounded-full ring-2 ring-offset-2 ring-offset-background transition-transform active:scale-90",
                       palette === p.id ? "scale-105 ring-foreground" : "ring-transparent",
                     )}
-                    style={{ background: `linear-gradient(135deg, ${p.swatches[0]} 50%, ${p.swatches[1]} 50%)` }}
+                    style={{ background: p.swatches[0] }}
                   />
                 ))}
               </div>
             </div>
 
-            <div className="space-y-4">
-              {[...NAV_GROUPS, { label: "Account", items: [SETTINGS_ITEM] }].map((g) => (
-                <div key={g.label}>
-                  <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">{g.label}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {g.items.map((item) => {
-                      const active = isActivePath(pathname, item.href)
-                      const Icon = item.icon
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => setOpen(false)}
-                          aria-current={active ? "page" : undefined}
-                          className={cn(
-                            "flex min-h-[58px] items-center gap-2.5 rounded-2xl border p-3 outline-none transition-all active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring",
-                            active
-                              ? "border-primary/30 bg-foreground/[0.06] dark:bg-white/[0.08]"
-                              : "surface-inset hover:border-foreground/15",
-                          )}
-                        >
-                          <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", active ? "bg-primary/15 text-primary" : "bg-muted/60 text-muted-foreground")}>
-                            <Icon className="size-4" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">{item.label}</span>
-                            <span className="block truncate text-[11px] text-muted-foreground">{item.description}</span>
-                          </span>
-                        </Link>
-                      )
-                    })}
+            <div className="space-y-3">
+              {HUBS.filter((h) => h.items.length > 1).map((hub) => {
+                const HubIcon = hub.icon
+                const activeHub = isHubActive(pathname, hub)
+                return (
+                  <div
+                    key={hub.id}
+                    className={cn(
+                      "rounded-2xl border p-3",
+                      activeHub ? "border-primary/35 bg-primary/[0.04]" : "surface-inset",
+                    )}
+                  >
+                    <Link
+                      href={hub.href}
+                      onClick={() => setOpen(false)}
+                      className="mb-2.5 flex items-center gap-2.5 outline-none"
+                    >
+                      <span
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-xl",
+                          activeHub ? "bg-primary/15 text-primary" : "bg-card text-muted-foreground",
+                        )}
+                      >
+                        <HubIcon className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold leading-tight text-foreground">{hub.label}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{hub.description}</p>
+                      </div>
+                    </Link>
+                    <div className="flex flex-wrap gap-1.5">
+                      {hub.items.map((item) => {
+                        const active = isActivePath(pathname, item.href)
+                        const ItemIcon = item.icon
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setOpen(false)}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                              "inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors",
+                              active
+                                ? "border-primary/45 bg-primary/12 text-foreground"
+                                : "border-border bg-card text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            <ItemIcon className="size-3.5" />
+                            <span>{item.short}</span>
+                          </Link>
+                        )
+                      })}
+                    </div>
                   </div>
+                )
+              })}
+
+              <Link
+                href={SETTINGS_ITEM.href}
+                onClick={() => setOpen(false)}
+                aria-current={isActivePath(pathname, SETTINGS_ITEM.href) ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-2xl border p-3 transition-colors",
+                  isActivePath(pathname, SETTINGS_ITEM.href)
+                    ? "border-primary/35 bg-primary/[0.06]"
+                    : "surface-inset hover:border-foreground/15",
+                )}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-muted-foreground">
+                  <SETTINGS_ITEM.icon className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">{SETTINGS_ITEM.label}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{SETTINGS_ITEM.description}</p>
                 </div>
-              ))}
+              </Link>
             </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

@@ -5,6 +5,7 @@ import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 
 import { GlassCard } from "@/components/shared/glass-card"
+import { useExperienceTier } from "@/core/experience/use-experience-tier"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 import { COACH_TONES, PALETTES, useUiStore } from "@/stores/ui-store"
@@ -13,8 +14,7 @@ export function AppearanceCoachCard() {
   const { theme, setTheme } = useTheme()
   const palette = useUiStore((s) => s.palette)
   const setPalette = useUiStore((s) => s.setPalette)
-  const experienceMode = useUiStore((s) => s.experienceMode)
-  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
+  const { mode: experienceMode, setMode: setExperienceMode } = useExperienceTier()
   const coachTone = useUiStore((s) => s.coachTone)
   const setCoachTone = useUiStore((s) => s.setCoachTone)
   const autoCoachEnabled = useUiStore((s) => s.autoCoachEnabled)
@@ -69,10 +69,10 @@ export function AppearanceCoachCard() {
         </div>
       </div>
 
-      {/* 5 Palette */}
+      {/* 3 Accenti Precision Biometric */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Palette colori</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Accento interfaccia</p>
+        <div className="grid gap-2 sm:grid-cols-3">
           {PALETTES.map((p) => {
             const active = palette === p.id
             return (
@@ -85,9 +85,9 @@ export function AppearanceCoachCard() {
                   playSound("tap")
                 }}
                 className={cn(
-                  "flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all active:scale-[0.99]",
+                  "flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-colors active:scale-[0.99]",
                   active
-                    ? "border-neon/55 bg-neon/10 shadow-[0_0_20px_-12px_var(--neon)]"
+                    ? "border-primary/55 bg-primary/10"
                     : "surface-inset hover:border-foreground/20",
                 )}
               >

@@ -29,6 +29,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { ALL_NAV_ITEMS } from "@/config/nav"
+import { useExperienceTier } from "@/core/experience/use-experience-tier"
 import { useWorkoutSession } from "@/features/training/session/workout-session"
 import { playSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
@@ -62,8 +63,7 @@ export function CommandPalette() {
   const { resolvedTheme, setTheme } = useTheme()
   const soundEnabled = useUiStore((s) => s.soundEnabled)
   const setSoundEnabled = useUiStore((s) => s.setSoundEnabled)
-  const experienceMode = useUiStore((s) => s.experienceMode)
-  const setExperienceMode = useUiStore((s) => s.setExperienceMode)
+  const { mode: experienceMode, setMode: setExperienceMode } = useExperienceTier()
   const palette = useUiStore((s) => s.palette)
   const setPalette = useUiStore((s) => s.setPalette)
   const [open, setOpen] = useState(false)
