@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 import { bodyGeometry, toPoints, type BodyFigure, type View } from "./body-geometry"
 
-export type BodyMapMode = "measures" | "training" | "focus"
+export type BodyMapMode = "measures" | "training" | "focus" | "recovery"
 export type MuscleTone = "none" | "low" | "ok" | "optimal" | "high" | "weak" | "strong"
 
 export interface BodyMarker {

@@ -76,76 +76,97 @@ export function PlayerSetList({
             ((ex.bestInPlan.kind === "load" && isNum(ex.bestInPlan.e1rm) && isNum(setEst) && setEst > ex.bestInPlan.e1rm + 0.01) ||
               (ex.bestInPlan.kind === "reps" && isNum(ex.bestInPlan.reps) && isNum(parsedReps) && parsedReps > ex.bestInPlan.reps))
           return (
-            <div
-              key={i}
-              className={cn(
-                "grid items-center gap-1.5 rounded-xl p-1 transition-colors",
-                gridCols,
-                s.done ? "bg-gain/[0.08]" : active ? "bg-neon/[0.06] ring-1 ring-inset ring-neon/25" : "",
-              )}
-            >
-              <span
-                title={s.label}
+            <div key={i} className="space-y-1">
+              <div
                 className={cn(
-                  "relative grid size-7 place-items-center justify-self-center rounded-lg text-[11px] font-semibold tabular",
-                  s.type === 1 ? "bg-warn/15 text-warn" : s.type >= 2 && s.type <= 3 ? "bg-bia/15 text-bia" : s.type === 4 ? "bg-danger/15 text-danger" : "bg-accent/60",
+                  "grid items-center gap-1.5 rounded-xl p-1 transition-colors",
+                  gridCols,
+                  s.done ? "bg-gain/[0.08]" : active ? "bg-neon/[0.06] ring-1 ring-inset ring-neon/25" : "",
                 )}
               >
-                {SET_BADGE[s.type] ?? workingIndex(ex.sets, i)}
-                {isLivePr && (
-                  <span className="absolute -right-1.5 -top-1.5 rounded bg-warn px-1 text-[8px] font-bold leading-tight text-background" title="Record personale in questa serie!">
-                    PR
-                  </span>
-                )}
-              </span>
-              <button
-                type="button"
-                disabled={!prev || s.done}
-                onClick={() => prev && onUpdateSet(ex.key, i, { weight: isNum(prev[1]) ? num(prev[1]) : s.weight, reps: prev[0] ? String(prev[0]) : s.reps })}
-                className="min-w-0 rounded-lg px-1 py-0.5 text-left transition-colors enabled:hover:bg-accent/60 enabled:active:bg-accent"
-                aria-label={prev ? `Copia la serie precedente: ${fmtSet(prev)}` : "Nessun dato precedente"}
-              >
-                <span className={cn("block truncate text-sm tabular", prev ? "text-foreground/80" : "text-muted-foreground/50")}>{prev ? fmtSet(prev) : "—"}</span>
-                {s.target && <span className="block truncate text-[10px] text-muted-foreground">obiettivo {s.target}</span>}
-              </button>
-              <Input
-                aria-label={`${s.label}: carico`}
-                inputMode="decimal"
-                placeholder={prev?.[1] ? num(prev[1]) : "0"}
-                value={s.weight}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => onUpdateSet(ex.key, i, { weight: e.target.value })}
-                className="h-11 rounded-xl px-1 text-center text-base font-medium tabular"
-              />
-              <Input
-                aria-label={`${s.label}: ripetizioni`}
-                inputMode="numeric"
-                placeholder={repsPh}
-                value={s.reps}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => onUpdateSet(ex.key, i, { reps: e.target.value.replace(/[^\d]/g, "") })}
-                className={cn("h-11 rounded-xl px-1 text-center text-base font-medium tabular", repsPh.length >= 4 && "placeholder:text-xs")}
-              />
-              {showRpe && (
+                <span
+                  title={s.label}
+                  className={cn(
+                    "relative grid size-7 place-items-center justify-self-center rounded-lg text-[11px] font-semibold tabular",
+                    s.type === 1 ? "bg-warn/15 text-warn" : s.type >= 2 && s.type <= 3 ? "bg-bia/15 text-bia" : s.type === 4 ? "bg-danger/15 text-danger" : "bg-accent/60",
+                  )}
+                >
+                  {SET_BADGE[s.type] ?? workingIndex(ex.sets, i)}
+                  {isLivePr && (
+                    <span className="absolute -right-1.5 -top-1.5 rounded bg-warn px-1 text-[8px] font-bold leading-tight text-background" title="Record personale in questa serie!">
+                      PR
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  disabled={!prev || s.done}
+                  onClick={() => prev && onUpdateSet(ex.key, i, { weight: isNum(prev[1]) ? num(prev[1]) : s.weight, reps: prev[0] ? String(prev[0]) : s.reps })}
+                  className="min-w-0 rounded-lg px-1 py-0.5 text-left transition-colors enabled:hover:bg-accent/60 enabled:active:bg-accent"
+                  aria-label={prev ? `Copia la serie precedente: ${fmtSet(prev)}` : "Nessun dato precedente"}
+                >
+                  <span className={cn("block truncate text-sm tabular", prev ? "text-foreground/80" : "text-muted-foreground/50")}>{prev ? fmtSet(prev) : "—"}</span>
+                  {s.target && <span className="block truncate text-[10px] text-muted-foreground">obiettivo {s.target}</span>}
+                </button>
                 <Input
-                  aria-label={`${s.label}: RPE`}
+                  aria-label={`${s.label}: carico`}
                   inputMode="decimal"
-                  placeholder="–"
-                  value={s.rpe}
+                  placeholder={prev?.[1] ? num(prev[1]) : "0"}
+                  value={s.weight}
                   onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => onUpdateSet(ex.key, i, { rpe: e.target.value })}
-                  className="h-11 rounded-xl px-1 text-center tabular"
+                  onChange={(e) => onUpdateSet(ex.key, i, { weight: e.target.value })}
+                  className="h-11 rounded-xl px-1 text-center text-base font-medium tabular"
                 />
+                <Input
+                  aria-label={`${s.label}: ripetizioni`}
+                  inputMode="numeric"
+                  placeholder={repsPh}
+                  value={s.reps}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => onUpdateSet(ex.key, i, { reps: e.target.value.replace(/[^\d]/g, "") })}
+                  className={cn("h-11 rounded-xl px-1 text-center text-base font-medium tabular", repsPh.length >= 4 && "placeholder:text-xs")}
+                />
+                {showRpe && (
+                  <Input
+                    aria-label={`${s.label}: RPE`}
+                    inputMode="decimal"
+                    placeholder="–"
+                    value={s.rpe}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => onUpdateSet(ex.key, i, { rpe: e.target.value })}
+                    className="h-11 rounded-xl px-1 text-center tabular"
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-pressed={s.done}
+                  aria-label={`${s.label} completata`}
+                  onClick={() => onToggleSet(ex, i)}
+                  className={cn("grid h-11 place-items-center rounded-xl ring-1 ring-inset transition-all active:scale-95", s.done ? "bg-gain text-background ring-gain" : active ? "ring-neon/50 text-neon" : "ring-border hover:ring-neon/40")}
+                >
+                  {s.done ? <Check className="animate-pop size-5" strokeWidth={3} /> : <Check className="size-4 opacity-30" />}
+                </button>
+              </div>
+              {active && !s.done && (
+                <div className="flex items-center justify-end gap-1.5 px-1">
+                  <span className="mr-auto text-[10px] text-muted-foreground">Micro-ritocco carico</span>
+                  {[-2.5, 2.5].map((delta) => (
+                    <button
+                      key={delta}
+                      type="button"
+                      onClick={() => {
+                        const base = parseDecimal(s.weight) ?? prev?.[1] ?? 0
+                        const next = Math.max(0, Math.round((base + delta) * 4) / 4)
+                        onUpdateSet(ex.key, i, { weight: num(next) })
+                        playSound("tap")
+                      }}
+                      className="rounded-lg border border-border/70 bg-background/60 px-2 py-0.5 text-[11px] font-medium tabular text-muted-foreground transition-colors hover:border-neon/40 hover:text-foreground active:scale-95"
+                    >
+                      {delta > 0 ? `+${String(delta).replace(".", ",")}` : `−${String(Math.abs(delta)).replace(".", ",")}`} kg
+                    </button>
+                  ))}
+                </div>
               )}
-              <button
-                type="button"
-                aria-pressed={s.done}
-                aria-label={`${s.label} completata`}
-                onClick={() => onToggleSet(ex, i)}
-                className={cn("grid h-11 place-items-center rounded-xl ring-1 ring-inset transition-all active:scale-95", s.done ? "bg-gain text-background ring-gain" : active ? "ring-neon/50 text-neon" : "ring-border hover:ring-neon/40")}
-              >
-                {s.done ? <Check className="animate-pop size-5" strokeWidth={3} /> : <Check className="size-4 opacity-30" />}
-              </button>
             </div>
           )
         })}

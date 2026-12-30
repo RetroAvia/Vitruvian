@@ -8,9 +8,11 @@ import { MEDICAL_OUTCOME_LABELS } from "@/config/constants"
 import { useBiometricReport } from "@/features/biometrics/hooks/use-biometric-report"
 import { useHealthContext } from "@/features/advice/hooks/use-health-context"
 import { bpClass, latestValue } from "@/features/medical/engine/analysis"
+import { useRecentWorkoutDetails, useWorkouts } from "@/features/training/api/training"
 import { MUSCLE_KEYS, VOLUME_ZONES, type Muscle } from "@/features/training/engine/catalog"
+import { computeMuscleRecovery } from "@/features/training/engine/muscle-fatigue"
 import { latestSites } from "@/features/training/engine/physique"
-import { formatNumber, isNum } from "@/lib/format"
+import { formatNumber, isNum, todayISO } from "@/lib/format"
 import type { Checkup } from "@/types/domain"
 
 function readNumericSites(raw: Checkup["all_sites"]): Record<string, number> {
@@ -63,6 +65,8 @@ export function useBodyMapCardData() {
 export function useBodyData() {
   const health = useHealthContext()
   const { input } = health
+  const workoutsQ = useWorkouts()
+  const recentQ = useRecentWorkoutDetails()
 
   const data = useMemo(() => {
     if (!input) return null
@@ -87,6 +91,31 @@ export function useBodyData() {
       trainingTone[m] = v <= 0 ? "none" : v < VOLUME_ZONES.low ? "low" : v < VOLUME_ZONES.optimalMin ? "ok" : v > VOLUME_ZONES.high ? "high" : "optimal"
       focusTone[m] = weak.has(m) ? "weak" : v >= VOLUME_ZONES.optimalMin && v <= VOLUME_ZONES.optimalMax ? "strong" : "none"
       if (volume) labels[m] = `${formatNumber(v, v % 1 ? 1 : 0)} serie/settimana`
+    }
+
+    // recupero muscolare live (0–100%)
+    const recovery = computeMuscleRecovery({
+      workouts: workoutsQ.data ?? [],
+      recent: recentQ.data ?? [],
+      today: todayISO(),
+      health: input.health ?? null,
+    })
+    const recoveryTone: Partial<Record<Muscle, MuscleTone>> = {}
+    const recoveryLabels: Partial<Record<Muscle, string>> = {}
+    for (const m of MUSCLE_KEYS) {
+      const item = recovery[m]
+      recoveryTone[m] =
+        item.recoveryPct >= 80
+          ? "optimal"
+          : item.recoveryPct >= 55
+            ? "ok"
+            : item.recoveryPct >= 30
+              ? "low"
+              : "high"
+      recoveryLabels[m] =
+        item.estimatedReadyHours > 0
+          ? `${item.recoveryPct}% recuperato · pronto tra ~${item.estimatedReadyHours}h`
+          : `${item.recoveryPct}% recuperato · pronto`
     }
 
     const markers: BodyMarker[] = []
@@ -117,8 +146,8 @@ export function useBodyData() {
     }
 
     const figure: BodyFigure = input.profile?.sex === "female" ? "female" : "male"
-    return { figure, sites, deltas, trainingTone, focusTone, labels, markers, volume, bp, sys, dia, hr, ecg }
-  }, [input])
+    return { figure, sites, deltas, trainingTone, focusTone, recoveryTone, recovery, recoveryLabels, labels, markers, volume, bp, sys, dia, hr, ecg }
+  }, [input, workoutsQ.data, recentQ.data])
 
   return { ...health, body: data }
 }

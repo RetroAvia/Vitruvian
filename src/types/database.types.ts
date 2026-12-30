@@ -1975,6 +1975,99 @@ export type Database = {
         }
         Relationships: []
       }
+      training_mesocycles: {
+        Row: {
+          id: string
+          user_id: string
+          plan_id: string | null
+          name: string
+          goal: "hypertrophy" | "strength" | "recomp" | "fat_loss" | "peak"
+          weeks_total: number
+          deload_week: number | null
+          start_date: string
+          end_date: string | null
+          status: "active" | "completed" | "archived"
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          plan_id?: string | null
+          name: string
+          goal?: "hypertrophy" | "strength" | "recomp" | "fat_loss" | "peak"
+          weeks_total?: number
+          deload_week?: number | null
+          start_date: string
+          end_date?: string | null
+          status?: "active" | "completed" | "archived"
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          plan_id?: string | null
+          name?: string
+          goal?: "hypertrophy" | "strength" | "recomp" | "fat_loss" | "peak"
+          weeks_total?: number
+          deload_week?: number | null
+          start_date?: string
+          end_date?: string | null
+          status?: "active" | "completed" | "archived"
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      custom_exercises: {
+        Row: {
+          id: string
+          user_id: string
+          code: string
+          name: string
+          muscle_primary: string | null
+          muscles_secondary: string[]
+          pattern: string
+          equipment: string | null
+          cues: string[]
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          code: string
+          name: string
+          muscle_primary?: string | null
+          muscles_secondary?: string[]
+          pattern?: string
+          equipment?: string | null
+          cues?: string[]
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          code?: string
+          name?: string
+          muscle_primary?: string | null
+          muscles_secondary?: string[]
+          pattern?: string
+          equipment?: string | null
+          cues?: string[]
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
       schedule_rest_timer: {

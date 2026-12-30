@@ -26,6 +26,7 @@ import { fmtDelta, useBodyData, useBodyMapCardData } from "./use-body-data"
 const MODES: Array<{ value: BodyMapMode; label: string }> = [
   { value: "measures", label: "Misure" },
   { value: "training", label: "Allenamento" },
+  { value: "recovery", label: "Recupero" },
   { value: "focus", label: "Punti deboli" },
 ]
 
@@ -36,6 +37,12 @@ const LEGEND: Record<BodyMapMode, Array<{ cls: string; label: string }>> = {
     { cls: "bg-neon", label: `${VOLUME_ZONES.low}–${VOLUME_ZONES.optimalMin}` },
     { cls: "bg-gain", label: `${VOLUME_ZONES.optimalMin}–${VOLUME_ZONES.optimalMax}` },
     { cls: "bg-danger", label: `> ${VOLUME_ZONES.high}` },
+  ],
+  recovery: [
+    { cls: "bg-gain", label: "Pronto (≥80%)" },
+    { cls: "bg-neon", label: "In recupero (55–79%)" },
+    { cls: "bg-warn", label: "Affaticato (30–54%)" },
+    { cls: "bg-danger", label: "Sovraccarico (<30%)" },
   ],
   focus: [
     { cls: "bg-warn", label: "Da potenziare" },
@@ -158,8 +165,8 @@ export function BodyView() {
             mode={mode}
             sites={body.sites}
             deltas={body.deltas}
-            muscleTone={mode === "training" ? body.trainingTone : body.focusTone}
-            muscleLabel={body.labels}
+            muscleTone={mode === "training" ? body.trainingTone : mode === "recovery" ? body.recoveryTone : body.focusTone}
+            muscleLabel={mode === "recovery" ? body.recoveryLabels : body.labels}
             markers={body.markers}
             selected={selected}
             onSelect={setSelected}
@@ -189,6 +196,25 @@ export function BodyView() {
                   <X className="size-4" />
                 </button>
               </div>
+              {body.recovery && (() => {
+                const rec = body.recovery[selected]
+                const recTone = rec.recoveryPct >= 80 ? "bg-gain" : rec.recoveryPct >= 55 ? "bg-neon" : rec.recoveryPct >= 30 ? "bg-warn" : "bg-danger"
+                return (
+                  <div className="mt-3 space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                      <span>Recupero muscolare live</span>
+                      <span className="tabular font-medium text-foreground">
+                        {rec.recoveryPct}%
+                        {rec.recentSets72h > 0 ? ` · ${formatNumber(rec.recentSets72h, 1)} serie (72h)` : ""}
+                        {rec.estimatedReadyHours > 0 ? ` · ~${rec.estimatedReadyHours}h` : " · pronto"}
+                      </span>
+                    </div>
+                    <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <span aria-hidden className={cn("absolute inset-y-0 left-0 rounded-full transition-[width] duration-500", recTone)} style={{ width: `${Math.max(4, rec.recoveryPct)}%` }} />
+                    </div>
+                  </div>
+                )
+              })()}
               {body.volume && (() => {
                 const sets = Math.max(0, body.volume[selected] ?? 0)
                 const maxScale = 24
