@@ -10,6 +10,7 @@ import {
   evaluateDreamSoftAlert,
   extractActionSuggestions,
   isHighTensionDream,
+  summarizeDreamStudioKpis,
 } from "../dreams"
 
 function makeDream(overrides: Partial<DreamEntry> = {}): DreamEntry {
@@ -168,5 +169,51 @@ describe("dreams engine", () => {
       makeDream({ id: "b", dream_date: "2026-12-26", is_nightmare: true }),
     ]
     expect(evaluateDreamSoftAlert(spreadOut, "2026-12-30")).toBeNull()
+  })
+
+  it("buildDreamAiPrompt omits biometric lines when includeBiometrics is false while keeping recurring tags", () => {
+    const dream = makeDream({ id: "d-main", dream_date: "2026-12-30", tags: ["Università"] })
+    const ctx = buildDreamContext(dream, {
+      healthDays: [{ day: "2026-12-30", sleep_min: 360, steps: 5000, hrv_ms: 42, resting_hr: 60 }],
+      mentalLogs: [
+        { log_date: "2026-12-30", mood_score: 3, mental_clarity: 3, anxiety_score: 4, rumination_score: 4, energy_score: 3, stress_score: 4, caffeine_mg: 180 },
+      ],
+      recentDreams: [
+        dream,
+        makeDream({ id: "d-2", dream_date: "2026-12-25", tags: ["Controllo"] }),
+      ],
+    })
+    const prompt = buildDreamAiPrompt(dream, ctx, { includeBiometrics: false })
+
+    expect(prompt).toContain("non trovavo i miei appunti")
+    expect(prompt).toContain("Dati biometrici esclusi su scelta dell'utente")
+    expect(prompt).toContain("Tag ricorrenti nei sogni degli ultimi 30 giorni: Controllo")
+    expect(prompt).not.toContain("Sonno 6.0 h")
+    expect(prompt).not.toContain("HRV 42 ms")
+    expect(prompt).not.toContain("Check-in mentale del giorno")
+  })
+
+  it("summarizeDreamStudioKpis returns accurate empty and populated metrics", () => {
+    expect(summarizeDreamStudioKpis([], "2026-12-30")).toEqual({
+      total: 0,
+      last14Days: 0,
+      pendingAiCount: 0,
+      agitatedSharePct: null,
+      topTag: null,
+    })
+
+    const dreams = [
+      makeDream({ id: "1", dream_date: "2026-12-30", waking_emotion: "ansia", emotion_intensity: 4, tags: ["Controllo", "Università"], ai_analysis: null }),
+      makeDream({ id: "2", dream_date: "2026-12-20", waking_emotion: "calma", emotion_intensity: 2, tags: ["controllo"], ai_analysis: "Analisi salvata" }),
+      makeDream({ id: "3", dream_date: "2026-12-01", waking_emotion: "calma", emotion_intensity: 2, tags: ["Famiglia"], ai_analysis: "   " }),
+    ]
+
+    expect(summarizeDreamStudioKpis(dreams, "2026-12-30")).toEqual({
+      total: 3,
+      last14Days: 2,
+      pendingAiCount: 2,
+      agitatedSharePct: 33,
+      topTag: "Controllo",
+    })
   })
 })

@@ -257,7 +257,12 @@ function formatCheckinLine(label: string, snap: DreamCheckinSnapshot): string {
 }
 
 /** Genera il prompt strutturato pronto da incollare in Gemini per l'analisi psicologica del sogno. */
-export function buildDreamAiPrompt(dream: DreamEntry, ctx: DreamContext): string {
+export function buildDreamAiPrompt(
+  dream: DreamEntry,
+  ctx: DreamContext,
+  options?: { includeBiometrics?: boolean },
+): string {
+  const includeBiometrics = options?.includeBiometrics ?? true
   const emotionLabel = DREAM_EMOTION_MAP[dream.waking_emotion]?.label ?? dream.waking_emotion
   const activeFlags = DREAM_FLAGS.filter((f) => dream[f.key]).map((f) => f.label)
   const title = dream.title?.trim() || autoTitleFromDream(dream.content)
@@ -275,16 +280,22 @@ export function buildDreamAiPrompt(dream: DreamEntry, ctx: DreamContext): string
   }
 
   const contextLines: string[] = []
-  if (ctx.sleepHours != null || ctx.hrvMs != null || ctx.restingHr != null) {
-    const sleepParts: string[] = []
-    if (ctx.sleepHours != null) sleepParts.push(`Sonno ${ctx.sleepHours.toFixed(1)} h`)
-    if (ctx.sleepRecoveryScore != null) sleepParts.push(`stima recupero sonno ${ctx.sleepRecoveryScore}/100`)
-    if (ctx.hrvMs != null) sleepParts.push(`HRV ${ctx.hrvMs} ms`)
-    if (ctx.restingHr != null) sleepParts.push(`FC riposo ${ctx.restingHr} bpm`)
-    contextLines.push(`- Sonno & HRV (${dream.dream_date}): ${sleepParts.join(", ")}`)
+  if (includeBiometrics) {
+    if (ctx.sleepHours != null || ctx.hrvMs != null || ctx.restingHr != null) {
+      const sleepParts: string[] = []
+      if (ctx.sleepHours != null) sleepParts.push(`Sonno ${ctx.sleepHours.toFixed(1)} h`)
+      if (ctx.sleepRecoveryScore != null) sleepParts.push(`stima recupero sonno ${ctx.sleepRecoveryScore}/100`)
+      if (ctx.hrvMs != null) sleepParts.push(`HRV ${ctx.hrvMs} ms`)
+      if (ctx.restingHr != null) sleepParts.push(`FC riposo ${ctx.restingHr} bpm`)
+      contextLines.push(`- Sonno & HRV (${dream.dream_date}): ${sleepParts.join(", ")}`)
+    }
+    if (ctx.dayCheckin) contextLines.push(formatCheckinLine("Check-in mentale del giorno", ctx.dayCheckin))
+    if (ctx.prevEveningCheckin) contextLines.push(formatCheckinLine("Check-in sera precedente", ctx.prevEveningCheckin))
+  } else {
+    contextLines.push(
+      "- Dati biometrici esclusi su scelta dell'utente: concentrati sul racconto, sull'emozione al risveglio e sugli eventuali tag ricorrenti.",
+    )
   }
-  if (ctx.dayCheckin) contextLines.push(formatCheckinLine("Check-in mentale del giorno", ctx.dayCheckin))
-  if (ctx.prevEveningCheckin) contextLines.push(formatCheckinLine("Check-in sera precedente", ctx.prevEveningCheckin))
   if (ctx.recurringTags.length > 0) {
     contextLines.push(`- Tag ricorrenti nei sogni degli ultimi 30 giorni: ${ctx.recurringTags.join(", ")}`)
   }
@@ -495,5 +506,60 @@ export function evaluateDreamSoftAlert(
     recentTenseNights: tenseDates.size,
     headline: `${tenseDates.size} notti agitate negli ultimi 3 giorni`,
     detail: "Segnale informativo (non altera i punteggi fisici): valuta una breve decompressione serale o uno scarico nel diario.",
+  }
+}
+
+export interface DreamStudioKpis {
+  total: number
+  last14Days: number
+  pendingAiCount: number
+  agitatedSharePct: number | null
+  topTag: string | null
+}
+
+/** Sintesi numerica compatta per la KPI strip del Biometric Dream Studio. */
+export function summarizeDreamStudioKpis(
+  dreams: ReadonlyArray<DreamEntry>,
+  referenceDateISO?: string,
+): DreamStudioKpis {
+  const ref =
+    referenceDateISO ??
+    (() => {
+      const now = new Date()
+      const pad = (n: number) => String(n).padStart(2, "0")
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+    })()
+
+  let last14Days = 0
+  let pendingAiCount = 0
+  let agitatedCount = 0
+  const tagCounts = new Map<string, { label: string; count: number }>()
+
+  for (const d of dreams) {
+    const delta = daysBetween(d.dream_date, ref)
+    if (delta >= 0 && delta <= 14) last14Days += 1
+    if (!d.ai_analysis?.trim()) pendingAiCount += 1
+    if (isHighTensionDream(d)) agitatedCount += 1
+
+    for (const raw of d.tags ?? []) {
+      const label = raw.trim()
+      if (!label) continue
+      const key = label.toLowerCase()
+      const prev = tagCounts.get(key)
+      if (prev) prev.count += 1
+      else tagCounts.set(key, { label, count: 1 })
+    }
+  }
+
+  const topTagEntry = Array.from(tagCounts.values()).toSorted(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label, "it"),
+  )[0]
+
+  return {
+    total: dreams.length,
+    last14Days,
+    pendingAiCount,
+    agitatedSharePct: dreams.length === 0 ? null : Math.round((agitatedCount / dreams.length) * 100),
+    topTag: topTagEntry?.label ?? null,
   }
 }
