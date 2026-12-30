@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeftRight, Camera, Eye, EyeOff, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert, X } from "lucide-react"
+import { ArrowLeftRight, Camera, Eye, EyeOff, Layers, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert, X } from "lucide-react"
+import dynamic from "next/dynamic"
 import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
@@ -29,6 +30,11 @@ import {
   useUploadProgressPhoto,
 } from "../api/photos"
 import { BeforeAfterSlider } from "./before-after-slider"
+
+const GhostCameraDialog = dynamic(() => import("./ghost-camera-dialog").then((m) => m.GhostCameraDialog), {
+  ssr: false,
+  loading: () => null,
+})
 
 const CATEGORY_TABS: Array<{ id: "all" | PhotoCategory; label: string }> = [
   { id: "all", label: "Tutte" },
@@ -71,6 +77,15 @@ export function PhotosView() {
   const [uploadCat, setUploadCat] = useState<PhotoCategory>("physique")
   const [uploadAngle, setUploadAngle] = useState<PhotoAngle>("front")
   const [notes, setNotes] = useState("")
+  const [ghostOpen, setGhostOpen] = useState(false)
+
+  const latestMatchingPhoto = useMemo(
+    () =>
+      photos
+        .filter((p) => p.category === uploadCat && p.angle === uploadAngle)
+        .toSorted((a, b) => b.photo_date.localeCompare(a.photo_date))[0] ?? null,
+    [photos, uploadCat, uploadAngle],
+  )
 
   const filtered = useMemo(
     () =>
@@ -88,8 +103,9 @@ export function PhotosView() {
       if (p.thumb_path) out.push(p.thumb_path)
       if (compareIds.includes(p.id) || lightboxPhoto?.id === p.id) out.push(p.storage_path)
     }
+    if (ghostOpen && latestMatchingPhoto) out.push(latestMatchingPhoto.storage_path)
     return out
-  }, [filtered, compareIds, lightboxPhoto])
+  }, [filtered, compareIds, lightboxPhoto, ghostOpen, latestMatchingPhoto])
 
   const urlsQ = usePhotoSignedUrls(neededPaths)
   const signedUrls = urlsQ.data ?? {}
@@ -233,15 +249,32 @@ export function PhotosView() {
                 {upload.isPending ? "Caricamento..." : "Carica foto"}
               </Button>
             </div>
-            <div className="md:col-span-6">
+            <div className="flex flex-wrap items-center gap-2 md:col-span-6">
               <Input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Note opzionali (es. a digiuno al mattino, luce naturale, inizio ciclo creatina)..."
+                className="min-w-0 flex-1"
               />
+              {latestMatchingPhoto && (
+                <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-xl" onClick={() => setGhostOpen(true)}>
+                  <Layers className="size-3.5" />
+                  Guida Ghost Overlay
+                </Button>
+              )}
             </div>
           </form>
         </GlassCard>
+
+        {ghostOpen && latestMatchingPhoto && (
+          <GhostCameraDialog
+            open={ghostOpen}
+            onOpenChange={setGhostOpen}
+            referenceUrl={signedUrls[latestMatchingPhoto.storage_path] ?? signedUrls[latestMatchingPhoto.thumb_path ?? ""]}
+            referenceLabel={`${formatDate(latestMatchingPhoto.photo_date, "medium")} · ${ANGLE_LABELS[latestMatchingPhoto.angle as PhotoAngle] ?? latestMatchingPhoto.angle}`}
+            onCapture={(captured) => setFile(captured)}
+          />
+        )}
 
         {comparePair && (
           <GlassCard className="p-5">

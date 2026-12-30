@@ -23,6 +23,7 @@ import { SegmentsTable } from "./segments-table"
 const CircumferenceChart = dynamic(() => import("./circumference-chart").then((m) => m.CircumferenceChart), { ssr: false, loading: () => <Skeleton className="h-[420px] rounded-2xl" /> })
 const MetricSparklineCard = dynamic(() => import("./metric-sparkline-card").then((m) => m.MetricSparklineCard), { ssr: false, loading: () => <Skeleton className="h-40 rounded-2xl" /> })
 const RecompositionMap = dynamic(() => import("./recomposition-map").then((m) => m.RecompositionMap), { ssr: false, loading: () => <Skeleton className="h-[380px] rounded-2xl" /> })
+const N1CorrelationsCard = dynamic(() => import("./n1-correlations-card").then((m) => m.N1CorrelationsCard), { ssr: false, loading: () => <Skeleton className="h-44 rounded-2xl" /> })
 
 export function TrendsView() {
   const { report, isPending, error } = useBiometricReport()
@@ -125,6 +126,10 @@ export function TrendsView() {
           <MetricSparklineCard metric={METRICS.bmr} checkups={rows} segments={filteredSegments} color="var(--series-5)" step={50} />
           <MetricSparklineCard metric={METRICS.visceral} checkups={rows} segments={filteredSegments} color="var(--series-4)" />
           </div>
+        </section>
+
+        <section id="correlazioni" aria-labelledby="t-n1" className="scroll-mt-24">
+          <N1CorrelationsCard />
         </section>
 
         <section aria-labelledby="t-seg">

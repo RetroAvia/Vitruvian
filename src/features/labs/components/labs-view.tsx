@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { LAB_CATEGORY_LABELS } from "@/config/constants"
 import { derivedFlag } from "@/features/labs/engine/derived"
+import { evaluateOptimalRange, formatOptimalRangeLabel } from "@/features/labs/engine/optimal-ranges"
 import { analyzeLabs } from "@/features/labs/engine/report"
 import type { AnalyteSeries } from "@/features/labs/engine/series"
 import { useProfile } from "@/features/profile/api/profile"
@@ -46,6 +47,7 @@ export function LabsView() {
 
   const [category, setCategory] = useState<LabCategory | "all">("all")
   const [onlyOut, setOnlyOut] = useState(false)
+  const [rangeMode, setRangeMode] = useState<"clinical" | "optimal">("clinical")
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState<AnalyteSeries | null>(null)
   const [deleting, setDeleting] = useState<LabReport | null>(null)
@@ -217,6 +219,30 @@ export function LabsView() {
             >
               Solo fuori range
             </button>
+            <div className="spatial-segmented inline-flex items-center rounded-full p-0.5 text-[11px]" role="group" aria-label="Modalità range">
+              <button
+                type="button"
+                aria-pressed={rangeMode === "clinical"}
+                onClick={() => setRangeMode("clinical")}
+                className={cn(
+                  "rounded-full px-2.5 py-1 font-medium transition-colors",
+                  rangeMode === "clinical" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Clinico
+              </button>
+              <button
+                type="button"
+                aria-pressed={rangeMode === "optimal"}
+                onClick={() => setRangeMode("optimal")}
+                className={cn(
+                  "rounded-full px-2.5 py-1 font-medium transition-colors",
+                  rangeMode === "optimal" ? "bg-primary/15 text-primary shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Ottimale Atletico
+              </button>
+            </div>
           </div>
           <div className="relative w-full lg:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -241,7 +267,7 @@ export function LabsView() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {g.items.map((s) => (
-                  <AnalyteCard key={s.analyteId} s={s} onOpen={() => setOpen(s)} />
+                  <AnalyteCard key={s.analyteId} s={s} mode={rangeMode} sex={profileQ.data?.sex ?? null} onOpen={() => setOpen(s)} />
                 ))}
               </div>
             </section>
@@ -285,8 +311,19 @@ export function LabsView() {
   )
 }
 
-function AnalyteCard({ s, onOpen }: { s: AnalyteSeries; onOpen: () => void }) {
+function AnalyteCard({
+  s,
+  mode,
+  sex,
+  onOpen,
+}: {
+  s: AnalyteSeries
+  mode: "clinical" | "optimal"
+  sex: "male" | "female" | null
+  onOpen: () => void
+}) {
   const v = s.latest.value
+  const optimal = mode === "optimal" ? evaluateOptimalRange({ code: s.code, name: s.name, value: v, sex }) : null
   const range =
     isNum(s.latest.refLow) && isNum(s.latest.refHigh)
       ? `${formatNumber(s.latest.refLow, s.digits)}–${formatNumber(s.latest.refHigh, s.digits)}`
@@ -307,7 +344,7 @@ function AnalyteCard({ s, onOpen }: { s: AnalyteSeries; onOpen: () => void }) {
           <p className="truncate text-sm font-medium">{s.name}</p>
           <p className="text-[11px] text-muted-foreground">
             {formatDate(s.latest.date, "medium")}
-            {range && ` · range ${range}`}
+            {range && ` · clinico ${range}`}
           </p>
         </div>
         <LabStatusBadge flag={s.latest.flag} />
@@ -324,6 +361,20 @@ function AnalyteCard({ s, onOpen }: { s: AnalyteSeries; onOpen: () => void }) {
           className="h-9 w-28 shrink-0"
         />
       </div>
+      {optimal && (
+        <p
+          className={cn(
+            "mt-1.5 rounded-lg px-2 py-1 text-[10.5px] font-medium",
+            optimal.status === "optimal"
+              ? "bg-gain/10 text-gain"
+              : "bg-warn/10 text-warn",
+          )}
+          title={optimal.note}
+        >
+          Ottimale ({formatOptimalRangeLabel(optimal)}):{" "}
+          {optimal.status === "optimal" ? "centrato" : optimal.status === "suboptimal_low" ? "sotto target atletico" : "sopra target atletico"}
+        </p>
+      )}
       <p className="mt-1 text-[11px] text-muted-foreground">
         {s.delta !== null
           ? `${formatSigned(s.delta, s.digits)} vs precedente`
