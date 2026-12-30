@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils"
 import { useUiStore } from "@/stores/ui-store"
 
 import { DAY_CONTEXT_META, DAY_CONTEXT_OPTIONS, resolveDayContext, type ResolvedDayContext } from "../engine/day-context"
+import { AdaptiveProtocolCard } from "./adaptive-protocol-card"
 import { ExecutionScoreCard } from "./execution-score-card"
 import { QuickActionsBar } from "./quick-actions-bar"
 import { TodayCard } from "./today-card"
@@ -307,6 +308,7 @@ export function DashboardView() {
           )}
 
           <VitruvianStateCard />
+          <AdaptiveProtocolCard hasActiveWorkout={hasActiveWorkout} />
           <UnifiedRoutineCard />
 
           {resolvedContext === "morning" && (

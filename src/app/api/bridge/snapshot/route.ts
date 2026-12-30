@@ -1,4 +1,5 @@
 import { summarizeHealth } from "@/features/health/engine/health"
+import { computeAdaptiveProtocol } from "@/features/dashboard/engine/adaptive-protocol"
 import { computeMindBodyReadiness } from "@/features/mental/engine/readiness"
 import { todayISO } from "@/lib/format"
 import { resolveOwnerUserId, verifyBridgeBearer } from "@/lib/server/bridge-auth"
@@ -53,10 +54,19 @@ export async function GET(request: Request) {
     cognitiveLoad: todayCog,
   })
 
+  const adaptiveProtocol = computeAdaptiveProtocol({
+    readinessScore: readiness.score ?? null,
+    physicalScore: readiness.physicalScore ?? null,
+    mentalScore: readiness.mentalScore ?? null,
+    sleepHours: exactTodayHealth?.sleep_min != null ? exactTodayHealth.sleep_min / 60 : null,
+    hour: Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Rome" }).format(new Date())),
+  })
+
   return Response.json({
     ok: true,
     today,
     readiness,
+    adaptive_protocol: adaptiveProtocol,
     health_today: todayHealth,
     health_days: healthDays.slice(0, 14),
     mental_today: todayMental,
